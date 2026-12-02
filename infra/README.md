@@ -1,0 +1,44 @@
+# Infraestructura local
+
+Este compose levanta una versión recortada de Supabase para Nortia. Está pensado
+para un solo equipo, no para producción.
+
+## Servicios
+
+| Servicio | Imagen | Puerto | Memoria |
+| --- | --- | --- | --- |
+| `db` | `supabase/postgres:17.6.1.136` | `5432` (solo local) | 1 GB |
+| `studio` | `supabase/studio` | vía Kong | 512 MB |
+| `realtime` | `supabase/realtime` | vía Kong | 384 MB |
+| `auth` | `supabase/gotrue` | vía Kong | 256 MB |
+| `storage` | `supabase/storage-api` | vía Kong | 256 MB |
+| `kong` | `kong:3.9.5` | `8010` | 256 MB |
+| `rest` | `postgrest/postgrest` | vía Kong | 192 MB |
+| `meta` | `supabase/postgres-meta` | interno | 192 MB |
+
+Total: **3 GB** (3072 MB), el tope que pediste.
+
+## Puertas de entrada
+
+- `http://localhost:8010` → Supabase Studio (con usuario y contraseña).
+- `http://localhost:8010/auth/v1` → registro e inicio de sesión.
+- `http://localhost:8010/rest/v1` → API de la base de datos.
+- `http://localhost:8010/storage/v1` → archivos y fotos.
+- `http://localhost:8010/realtime/v1` → avisos en vivo.
+
+## Archivos importantes
+
+- `docker-compose.yml`: los servicios, límites y dependencias.
+- `volumes/api/kong.template.yml`: rutas de entrada.
+- `volumes/db/*.sql`: preparación inicial de la base (roles, JWT, Realtime).
+- `scripts/init.sh`: crea `.env`, genera llaves y contraseñas.
+
+Los datos se guardan en volúmenes con nombre (`db-data`, `db-config`,
+`storage-data`). `pnpm supabase:down` los conserva; `pnpm supabase:reset` los
+borra.
+
+## Nota sobre las versiones
+
+Las imágenes están fijadas a versiones concretas para que el arranque sea
+repetible. En simple: no cambian solas de un día para otro. Cuando queramos
+actualizar, lo haremos a propósito y probaremos.

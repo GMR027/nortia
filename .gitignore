@@ -1,0 +1,28 @@
+# Dependencias y compilados
+node_modules/
+dist/
+coverage/
+.vite/
+
+# Variables de entorno (la plantilla sí se versiona)
+.env
+.env.*
+!.env.example
+
+# Pruebas
+playwright-report/
+test-results/
+
+# Sistema
+.DS_Store
+*.log
+
+# Carpetas de trabajo de Supabase Studio
+infra/volumes/snippets/*
+!infra/volumes/snippets/.gitkeep
+infra/volumes/functions/*
+!infra/volumes/functions/.gitkeep
+
+# Datos locales (por si alguien cambia los volúmenes con nombre por carpetas)
+infra/volumes/db/data/
+infra/volumes/storage/

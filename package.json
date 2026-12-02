@@ -1,0 +1,27 @@
+{
+  "name": "nortia",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nortia: mapas y navegación simples, con datos libres.",
+  "packageManager": "pnpm@10.32.1",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @nortia/web dev",
+    "dev:admin": "pnpm --filter @nortia/admin dev",
+    "build": "pnpm -r --if-present build",
+    "test": "pnpm -r --if-present test",
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install chromium",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "setup": "bash infra/scripts/init.sh",
+    "supabase:up": "docker compose --env-file .env -f infra/docker-compose.yml up -d",
+    "supabase:down": "docker compose --env-file .env -f infra/docker-compose.yml down",
+    "supabase:reset": "docker compose --env-file .env -f infra/docker-compose.yml down -v",
+    "supabase:logs": "docker compose --env-file .env -f infra/docker-compose.yml logs -f --tail=100"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}
