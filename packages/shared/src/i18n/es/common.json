@@ -1,0 +1,27 @@
+{
+  "appName": "Nortia",
+  "language": "Idioma",
+  "spanish": "Español",
+  "english": "English",
+  "close": "Cerrar",
+  "cancel": "Cancelar",
+  "save": "Guardar",
+  "loading": "Cargando…",
+  "retry": "Volver a intentar",
+  "info": "Información",
+  "credits": "Créditos",
+  "admin": {
+    "eyebrow": "Nortia · administración",
+    "documentTitle": "Nortia · Panel",
+    "title": "El panel está tomando forma",
+    "subtitle": "Aquí vivirán las herramientas del equipo. Por ahora es una base tranquila, sin datos reales ni conexiones activas.",
+    "modulesTitle": "Lo que vendrá",
+    "modules": {
+      "notices": "Avisos y versiones de la app",
+      "reports": "Reportes de fotos y lugares",
+      "tickets": "Tickets de soporte",
+      "exports": "Exportaciones y bitácora"
+    },
+    "footer": "Esta pantalla todavía no pide contraseña. La protección llegará junto con el inicio de sesión del equipo."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "appName": "Nortia",
+  "language": "Language",
+  "spanish": "Español",
+  "english": "English",
+  "close": "Close",
+  "cancel": "Cancel",
+  "save": "Save",
+  "loading": "Loading…",
+  "retry": "Try again",
+  "info": "Information",
+  "credits": "Credits",
+  "admin": {
+    "eyebrow": "Nortia · administration",
+    "documentTitle": "Nortia · Admin",
+    "title": "The panel is taking shape",
+    "subtitle": "The team's tools will live here. For now it is a calm base, with no real data or active connections.",
+    "modulesTitle": "What is coming",
+    "modules": {
+      "notices": "Notices and app versions",
+      "reports": "Photo and place reports",
+      "tickets": "Support tickets",
+      "exports": "Exports and audit log"
+    },
+    "footer": "This screen does not ask for a password yet. Protection will arrive with team sign-in."
+  }
+}

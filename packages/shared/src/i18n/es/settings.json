@@ -1,0 +1,19 @@
+{
+  "title": "Ajustes",
+  "language": "Idioma",
+  "measurement": "Medidas",
+  "metric": "Métrico (km, m)",
+  "imperial": "Imperial (mi, ft)",
+  "performance": "Rendimiento",
+  "performanceAuto": "Automático",
+  "performanceFast": "Modo rápido",
+  "performanceDetail": "Más detalle",
+  "textSize": "Tamaño del texto",
+  "textSizeNormal": "Normal",
+  "textSizeLarge": "Texto más grande",
+  "highContrast": "Alto contraste",
+  "notifications": "Notificaciones",
+  "offline": "Mapas sin conexión",
+  "account": "Cuenta",
+  "privacy": "Privacidad y datos"
+}

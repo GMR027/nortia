@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Map, NavigationControl, ScaleControl, setWorkerUrl } from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { EMPTY_STYLE, INITIAL_VIEW } from '../map/config'
@@ -9,6 +10,7 @@ setWorkerUrl(maplibreWorkerUrl)
 
 export function MapView() {
   const containerRef = useRef<HTMLDivElement>(null)
+  const { t } = useTranslation('map')
 
   useEffect(() => {
     const container = containerRef.current
@@ -36,7 +38,7 @@ export function MapView() {
       ref={containerRef}
       className="absolute inset-0"
       role="application"
-      aria-label={`Mapa de ${INITIAL_VIEW.city}`}
+      aria-label={t('ariaLabel', { city: INITIAL_VIEW.city })}
     />
   )
 }

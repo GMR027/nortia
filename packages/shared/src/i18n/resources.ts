@@ -1,0 +1,40 @@
+import type { Resource } from 'i18next'
+import enAuth from './en/auth.json'
+import enCommon from './en/common.json'
+import enErrors from './en/errors.json'
+import enLegal from './en/legal.json'
+import enMap from './en/map.json'
+import enNotifications from './en/notifications.json'
+import enSettings from './en/settings.json'
+import esAuth from './es/auth.json'
+import esCommon from './es/common.json'
+import esErrors from './es/errors.json'
+import esLegal from './es/legal.json'
+import esMap from './es/map.json'
+import esNotifications from './es/notifications.json'
+import esSettings from './es/settings.json'
+
+/**
+ * Todos los textos de la app viven aquí, separados por idioma y por tema.
+ * En simple: es el diccionario que la app consulta para hablar español o inglés.
+ */
+export const resources: Resource = {
+  es: {
+    common: esCommon,
+    auth: esAuth,
+    map: esMap,
+    settings: esSettings,
+    notifications: esNotifications,
+    legal: esLegal,
+    errors: esErrors,
+  },
+  en: {
+    common: enCommon,
+    auth: enAuth,
+    map: enMap,
+    settings: enSettings,
+    notifications: enNotifications,
+    legal: enLegal,
+    errors: enErrors,
+  },
+}

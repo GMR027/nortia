@@ -1,25 +1,3 @@
 @import "tailwindcss";
-
-@theme {
-  --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
-  --color-map-night: #151a1e;
-  --color-map-ink: #101417;
-  --color-map-panel: #1e252a;
-  --color-map-line: #3a444b;
-  --color-champagne: #e8c37a;
-  --color-paper: #f4f1e8;
-}
-
-html,
-body,
-#root {
-  height: 100%;
-}
-
-body {
-  margin: 0;
-  background-color: var(--color-map-night);
-  color: var(--color-paper);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-}
+@import "./styles/tokens.css";
+@config "../tailwind.config.ts";

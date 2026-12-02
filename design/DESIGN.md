@@ -1,0 +1,132 @@
+# Nortia · Sistema de diseño
+
+> Generado y guardado con Google Stitch.
+> Proyecto: `projects/12199248311642043325` · Sistema: `assets/14975675800963080260`
+
+**Versión:** 1.0
+
+## 1. Dirección
+
+Nortia se siente como la navegación de un Mercedes-Benz de 2013: sobria, precisa y tranquila. La información importante aparece de inmediato; lo demás se aparta. El mapa es nocturno, con azul profundo y grises cálidos. El amarillo se reserva para la ruta y las acciones principales, nunca para decorar.
+
+Principios:
+1. Legibilidad antes que espectáculo.
+2. Un solo acento fuerte: el amarillo de ruta.
+3. Alto contraste y objetivos táctiles de 44 px como mínimo.
+4. El color nunca es la única señal: siempre va acompañado de texto o icono.
+5. Movimiento corto y discreto; se apaga en equipos de gama baja o con movimiento reducido.
+
+## 2. Paleta
+
+| Token | Hex | Uso |
+| --- | --- | --- |
+| mercedes-navy | #0b1a2b | Fondo principal y superficies de mapa. |
+| mercedes-navy-deep | #07111c | Fondo profundo, barra superior, paneles. |
+| mercedes-graphite | #1a2430 | Superficie elevada, tarjetas. |
+| mercedes-steel | #2b3a49 | Bordes y separadores. |
+| mercedes-silver | #aab6c2 | Texto secundario. |
+| mercedes-mist | #d7dde2 | Texto de apoyo y etiquetas. |
+| mercedes-paper | #f4f1e8 | Texto principal. |
+| mercedes-amber | #f2c200 | Ruta, acción principal, foco de atención. |
+| mercedes-amber-soft | #ffd84d | Hover y estados activos del amarillo. |
+| mercedes-blue-gray | #5c7186 | Acento moderno de UI, bordes activos. |
+| mercedes-blue-gray-soft | #8fa3b5 | Acento de texto sobre azul. |
+| meridiano-focus | #9cc4ff | Anillo de foco y ubicación actual. |
+| success | #2f9e6f | Confirmaciones. |
+| warning | #e0a100 | Avisos. |
+| danger | #c44545 | Errores y acciones destructivas. |
+
+Reglas:
+- Texto principal sobre navy: paper (#f4f1e8). Contraste alto.
+- Texto sobre amarillo: navy-deep o #1b1600. Nunca blanco.
+- Texto secundario: silver, solo sobre navy o graphite.
+- El azul-gris se usa para acentos de UI, no para texto pequeño.
+- Prohibido usar el amarillo como fondo de bloques grandes.
+
+## 3. Tipografía
+
+Familia: **Inter** (variable), con respaldo en Segoe UI, system-ui y sans-serif.
+
+| Nivel | Tamaño | Peso | Altura | Uso |
+| --- | --- | --- | --- | --- |
+| display | 40 px | 600 | 1.1 | Bienvenida, cifras grandes. |
+| headline | 32 px | 600 | 1.2 | Título de pantalla. |
+| title | 24 px | 600 | 1.3 | Título de panel. |
+| body-large | 18 px | 400 | 1.5 | Texto principal en escritorio. |
+| body | 16 px | 400 | 1.5 | Texto principal en móvil. |
+| label | 16 px | 600 | 1.4 | Botones, pestañas, campos. |
+| caption | 16 px | 500 | 1.4 | Créditos y metadatos en móvil; 14 px permitido solo en escritorio. |
+
+Reglas:
+- En móvil, ningún texto funcional baja de 16 px.
+- Títulos con letter-spacing -0.01em; etiquetas en mayúsculas con 0.06em.
+- No usar más de dos pesos en una misma tarjeta.
+
+## 4. Espaciado, radios y sombras
+
+Escala: 4, 8, 12, 16, 24, 32, 48, 64 px.
+- Margen de pantalla: 16 px móvil, 24 px tableta, 32 px escritorio.
+- Relleno de tarjeta: 16 px móvil, 24 px escritorio.
+- Separación entre bloques: 16 o 24 px.
+- Objetivo táctil mínimo: 44 x 44 px.
+
+Radios: 4 px chips, 8 px botones y campos, 12 px tarjetas, 16 px hojas, full para píldoras y avatares.
+
+Sombras:
+- panel: 0 12px 32px rgba(0, 0, 0, 0.35)
+- flotante: 0 8px 24px rgba(0, 0, 0, 0.28)
+- Nunca sombras de colores ni brillos.
+
+## 5. Componentes
+
+**Botón principal:** fondo amber, texto navy-deep, radio 8, altura mínima 44, label 16/600, relleno 12x20. Hover amber-soft. Foco con anillo meridiano-focus de 2 px.
+
+**Botón secundario:** fondo transparente, borde 1 px steel, texto paper. Hover graphite. Mismo tamaño y foco.
+
+**Panel de mapa:** fondo graphite al 96 %, borde 1 px steel, radio 12, sombra panel. Título title; cuerpo body; acciones separadas por 12 px.
+
+**Chip de estado:** fondo navy-deep, borde steel, texto mist, radio full, altura 32 mínima. Siempre con texto; el color acompaña, no sustituye.
+
+**Selector de idioma:** control segmentado o select de 44 px de alto, fondo graphite, borde steel, texto paper. Opciones con nombre completo: Español, English. Nunca solo banderas.
+
+**Botón de información (i):** circular de 44 px, fondo graphite, borde steel, texto paper, etiqueta accesible "Información y créditos".
+
+**Crédito de OpenStreetMap:** siempre visible en la esquina inferior derecha del mapa, fondo navy-deep al 90 %, texto paper, enlace subrayado. En móvil, 16 px.
+
+## 6. Mapa
+
+- Fondo: #101820. Carreteras y etiquetas se definirán con los tiles de La Paz.
+- Ruta: #f2c200, 5 px, con borde navy-deep de 2 px para contraste.
+- Ubicación actual: #9cc4ff con halo navy-deep.
+- POIs: texto mist; nunca más de 12 etiquetas simultáneas en móvil.
+- 3D solo en gama alta y si el usuario lo permite.
+- El amarillo no se usa para edificios, agua ni zonas.
+
+## 7. Accesibilidad
+
+- Contraste mínimo AA: 4.5:1 para texto normal y 3:1 para texto grande.
+- Foco visible siempre: anillo de 2 px #9cc4ff y separación de 2 px.
+- No depender solo del color: añadir icono o texto a estados y errores.
+- Modo de alto contraste: texto #ffffff, bordes #ffffff, texto secundario #d7dde2.
+- Texto más grande: aumentar body a 18 px y title a 28 px, sin romper el diseño.
+- Respetar prefers-reduced-motion; en gama baja, desactivar animaciones.
+- Mensajes amables: explicar qué pasó y qué puede hacer la persona; nunca mostrar códigos técnicos.
+
+## 8. Movimiento
+
+- Cambios de estado: 150 ms ease-out.
+- Paneles y hojas: 250 ms ease-out.
+- Sin rebotes, sin giros, sin destellos.
+- En gama media o baja: solo fundidos de opacidad; en gama baja, sin animación.
+
+## 9. Sí y no
+
+Sí: fondos profundos, un acento amarillo, texto grande, bordes finos, iconos con etiqueta, espacio en blanco.
+No: degradados llamativos, neón, sombras de color, más de dos acentos, iconos sin texto, letra pequeña, amarillo como fondo extenso.
+
+## 10. Implementación
+
+- Los valores viven en tokens CSS con prefijo `--nortia-`.
+- Tailwind expone clases semánticas: `bg-map-primary`, `bg-map-surface`, `text-map-text`, `text-mercedes-accent`, `border-map-border`, `ring-focus`.
+- Ningún componente escribe un hex directamente; siempre usa un token.
+- Este documento es la fuente de verdad visual de Nortia.

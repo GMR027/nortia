@@ -1,0 +1,9 @@
+{
+  "title": "Notifications",
+  "empty": "You have no notices right now.",
+  "markRead": "Mark as read",
+  "markAllRead": "Mark all as read",
+  "newPlace": "There is a new place near you.",
+  "routeReady": "Your route is ready.",
+  "offlineReady": "Your offline map is ready."
+}

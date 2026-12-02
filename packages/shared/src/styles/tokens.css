@@ -1,0 +1,144 @@
+/* ─────────────────────────────────────────────────────────────
+   Nortia · tokens de diseño
+   Fuente: design/DESIGN.md (generado con Google Stitch).
+   En simple: aquí están los colores, tamaños y sombras oficiales.
+   Ningún componente debe escribir un hex directamente.
+   ───────────────────────────────────────────────────────────── */
+
+:root {
+  /* Paleta Mercedes 2013 */
+  --nortia-mercedes-navy: #0b1a2b;
+  --nortia-mercedes-navy-deep: #07111c;
+  --nortia-mercedes-graphite: #1a2430;
+  --nortia-mercedes-steel: #2b3a49;
+  --nortia-mercedes-silver: #aab6c2;
+  --nortia-mercedes-mist: #d7dde2;
+  --nortia-mercedes-paper: #f4f1e8;
+  --nortia-mercedes-amber: #f2c200;
+  --nortia-mercedes-amber-soft: #ffd84d;
+  --nortia-mercedes-blue-gray: #5c7186;
+  --nortia-mercedes-blue-gray-soft: #8fa3b5;
+  --nortia-mercedes-focus: #9cc4ff;
+  --nortia-mercedes-success: #2f9e6f;
+  --nortia-mercedes-warning: #e0a100;
+  --nortia-mercedes-danger: #c44545;
+
+  /* Tokens semánticos de mapa y UI */
+  --nortia-color-map-primary: var(--nortia-mercedes-navy);
+  --nortia-color-map-primary-strong: var(--nortia-mercedes-navy-deep);
+  --nortia-color-map-surface: #101820;
+  --nortia-color-map-elevated: #16222e;
+  --nortia-color-map-border: var(--nortia-mercedes-steel);
+  --nortia-color-map-text: var(--nortia-mercedes-paper);
+  --nortia-color-map-muted: var(--nortia-mercedes-silver);
+  --nortia-color-mercedes-accent: var(--nortia-mercedes-amber);
+  --nortia-color-mercedes-accent-soft: var(--nortia-mercedes-amber-soft);
+  --nortia-color-mercedes-blue-gray: var(--nortia-mercedes-blue-gray);
+  --nortia-color-mercedes-blue-gray-soft: var(--nortia-mercedes-blue-gray-soft);
+  --nortia-color-ui-accent: var(--nortia-mercedes-blue-gray);
+  --nortia-color-focus: var(--nortia-mercedes-focus);
+  --nortia-color-success: var(--nortia-mercedes-success);
+  --nortia-color-warning: var(--nortia-mercedes-warning);
+  --nortia-color-danger: var(--nortia-mercedes-danger);
+  --nortia-color-accent-contrast: #1b1600;
+
+  /* Tipografía */
+  --nortia-font-sans: "Inter Variable", "Inter", "Segoe UI", system-ui, sans-serif;
+  --nortia-text-caption: 0.875rem;
+  --nortia-text-body: 1rem;
+  --nortia-text-body-lg: 1.125rem;
+  --nortia-text-title: 1.5rem;
+  --nortia-text-headline: 2rem;
+  --nortia-text-display: 2.5rem;
+
+  /* Espaciado */
+  --nortia-space-1: 0.25rem;
+  --nortia-space-2: 0.5rem;
+  --nortia-space-3: 0.75rem;
+  --nortia-space-4: 1rem;
+  --nortia-space-6: 1.5rem;
+  --nortia-space-8: 2rem;
+  --nortia-space-12: 3rem;
+  --nortia-space-16: 4rem;
+
+  /* Radios */
+  --nortia-radius-sm: 0.25rem;
+  --nortia-radius-md: 0.5rem;
+  --nortia-radius-lg: 0.75rem;
+  --nortia-radius-xl: 1rem;
+
+  /* Sombras */
+  --nortia-shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --nortia-shadow-floating: 0 8px 24px rgba(0, 0, 0, 0.28);
+
+  /* Movimiento */
+  --nortia-duration-fast: 150ms;
+  --nortia-duration-panel: 250ms;
+}
+
+html {
+  color-scheme: dark;
+  height: 100%;
+}
+
+body {
+  min-height: 100%;
+  margin: 0;
+  background-color: var(--nortia-color-map-primary);
+  color: var(--nortia-color-map-text);
+  font-family: var(--nortia-font-sans);
+  font-size: var(--nortia-text-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  min-height: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:focus-visible {
+  outline: 2px solid var(--nortia-color-focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--nortia-mercedes-amber);
+  color: var(--nortia-mercedes-navy-deep);
+}
+
+/* Alto contraste: se activa con data-contrast="high" en <html>. */
+[data-contrast="high"] {
+  --nortia-color-map-text: #ffffff;
+  --nortia-color-map-muted: var(--nortia-mercedes-mist);
+  --nortia-color-map-border: #ffffff;
+  --nortia-color-map-elevated: var(--nortia-mercedes-navy);
+  --nortia-color-map-surface: #05080b;
+}
+
+/* Texto más grande: se activa con data-text-size="large" en <html>. */
+[data-text-size="large"] {
+  --nortia-text-caption: 1rem;
+  --nortia-text-body: 1.125rem;
+  --nortia-text-body-lg: 1.25rem;
+  --nortia-text-title: 1.75rem;
+  --nortia-text-headline: 2.25rem;
+  --nortia-text-display: 2.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

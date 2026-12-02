@@ -14,7 +14,7 @@ export const EMPTY_STYLE: StyleSpecification = {
       id: 'background',
       type: 'background',
       paint: {
-        'background-color': '#151a1e',
+        'background-color': '#101820',
       },
     },
   ],

@@ -1,0 +1,19 @@
+{
+  "title": "Settings",
+  "language": "Language",
+  "measurement": "Measurements",
+  "metric": "Metric (km, m)",
+  "imperial": "Imperial (mi, ft)",
+  "performance": "Performance",
+  "performanceAuto": "Automatic",
+  "performanceFast": "Fast mode",
+  "performanceDetail": "More detail",
+  "textSize": "Text size",
+  "textSizeNormal": "Normal",
+  "textSizeLarge": "Larger text",
+  "highContrast": "High contrast",
+  "notifications": "Notifications",
+  "offline": "Offline maps",
+  "account": "Account",
+  "privacy": "Privacy and data"
+}

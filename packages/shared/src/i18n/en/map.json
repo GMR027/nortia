@@ -1,0 +1,7 @@
+{
+  "eyebrow": "Nortia · test map",
+  "title": "Nortia is taking off 🚀",
+  "subtitle": "{{city}}, {{state}}. Open map, no accounts, no rush.",
+  "ariaLabel": "Map of {{city}}",
+  "cityLabel": "{{city}}, {{state}}"
+}

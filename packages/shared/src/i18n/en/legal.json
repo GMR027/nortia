@@ -1,0 +1,10 @@
+{
+  "osmCredit": "© OpenStreetMap contributors",
+  "osmCreditLabel": "OpenStreetMap copyright",
+  "creditsTitle": "Credits",
+  "osm": "Map data: OpenStreetMap",
+  "valhalla": "Routing: Valhalla",
+  "wikipedia": "Text: Wikipedia",
+  "piper": "Voice: Piper TTS",
+  "fullCredits": "View all credits"
+}

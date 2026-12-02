@@ -1,44 +1,51 @@
-import { APP_NAME } from '@nortia/shared'
+import { useEffect } from 'react'
+import { LocaleSwitcher } from '@nortia/shared/i18n'
+import { useTranslation } from 'react-i18next'
 
-const modules = [
-  'Avisos y versiones de la app',
-  'Reportes de fotos y lugares',
-  'Tickets de soporte',
-  'Exportaciones y bitácora',
-]
+const moduleKeys = ['notices', 'reports', 'tickets', 'exports'] as const
 
 export default function App() {
+  const { t } = useTranslation('common')
+
+  useEffect(() => {
+    document.title = t('admin.documentTitle')
+  }, [t])
+
   return (
-    <main className="min-h-dvh bg-map-night px-5 py-10 text-paper sm:px-8">
+    <main className="min-h-dvh bg-map-primary px-5 py-10 text-map-text sm:px-8">
       <div className="mx-auto w-full max-w-3xl">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-champagne">
-          {APP_NAME} · administración
-        </p>
-        <h1 className="mt-3 text-3xl font-semibold leading-tight sm:text-4xl">
-          El panel está tomando forma
-        </h1>
-        <p className="mt-3 max-w-xl text-base leading-relaxed text-paper/75">
-          Aquí vivirán las herramientas del equipo. Por ahora es una base tranquila, sin
-          datos reales ni conexiones activas.
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-base font-semibold uppercase tracking-[0.22em] text-mercedes-accent">
+              {t('admin.eyebrow')}
+            </p>
+            <h1 className="mt-3 text-headline font-semibold leading-tight sm:text-display">
+              {t('admin.title')}
+            </h1>
+          </div>
+          <LocaleSwitcher />
+        </header>
+
+        <p className="mt-3 max-w-xl text-body-lg leading-relaxed text-map-muted">
+          {t('admin.subtitle')}
         </p>
 
-        <section className="mt-8 rounded-2xl border border-white/10 bg-map-panel p-5 shadow-xl sm:p-6">
-          <h2 className="text-lg font-semibold">Lo que vendrá</h2>
+        <section className="mt-8 rounded-xl border border-map-border bg-map-elevated p-5 shadow-panel sm:p-6">
+          <h2 className="text-title font-semibold">{t('admin.modulesTitle')}</h2>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {modules.map((module) => (
+            {moduleKeys.map((key) => (
               <li
-                key={module}
-                className="rounded-xl border border-map-line/70 bg-map-ink/40 px-4 py-3 text-base text-paper/85"
+                key={key}
+                className="rounded-lg border border-map-border/70 bg-map-primary-strong/40 px-4 py-3 text-body text-map-text/90"
               >
-                {module}
+                {t(`admin.modules.${key}`)}
               </li>
             ))}
           </ul>
         </section>
 
-        <p className="mt-8 text-sm leading-relaxed text-paper/50">
-          Esta pantalla todavía no pide contraseña. La protección llegará junto con el
-          inicio de sesión del equipo.
+        <p className="mt-8 text-body leading-relaxed text-map-muted">
+          {t('admin.footer')}
         </p>
       </div>
     </main>

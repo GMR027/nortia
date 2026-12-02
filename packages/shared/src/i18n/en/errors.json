@@ -1,0 +1,10 @@
+{
+  "generic": "Something did not go as expected. Please try again in a moment.",
+  "network": "No internet. You can use the downloaded map or wait for the connection to return.",
+  "locationDenied": "We could not use your location. You can keep using the map and turn it on later in Settings.",
+  "notFound": "We could not find that place. Try another name.",
+  "routeFailed": "We could not calculate the route. Check the destination or try again.",
+  "offlineUnavailable": "That map is not downloaded yet. Connect to download it.",
+  "permission": "We need your permission to continue. You can change it in Settings.",
+  "unknown": "We could not complete the action. Please try again."
+}

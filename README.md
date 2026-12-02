@@ -87,7 +87,8 @@ al final de `pnpm setup`; también queda guardada en `.env` como
 3. **Studio abre:** entra a http://localhost:8010, escribe el usuario y la
    contraseña, y verás el panel de Supabase.
 
-4. **La app abre:** entra a http://localhost:5173. Debes ver el texto
+4. **La app abre:** entra a http://localhost:5173. La primera vez te pedirá
+   elegir idioma; elige **Español**. Después debes ver el texto
    **"Nortia está despegando 🚀"**, un fondo oscuro y, abajo a la derecha,
    **"© OpenStreetMap contributors"**.
 
@@ -102,8 +103,8 @@ al final de `pnpm setup`; también queda guardada en `.env` como
    pnpm build
    ```
 
-7. **La prueba de navegador pasa** (abre la app de verdad, revisa el mapa y el
-   crédito):
+7. **La prueba de navegador pasa** (abre la app de verdad, revisa el mapa, el
+   crédito y el cambio de idioma):
 
    ```bash
    pnpm test:e2e
@@ -114,6 +115,11 @@ al final de `pnpm setup`; también queda guardada en `.env` como
    ```bash
    pnpm test:e2e:install
    ```
+
+8. **El idioma cambia al instante:** en la app, cambia el selector a **English**.
+   El título debe pasar a **"Nortia is taking off 🚀"** sin recargar la página.
+   Vuelve a **Español** y haz lo mismo en el panel:
+   `pnpm dev:admin` → http://localhost:5174.
 
 > El mapa se ve vacío a propósito: todavía no hay tiles (las "fotos" del mapa).
 > En la siguiente parte generaremos los de La Paz.
@@ -148,13 +154,18 @@ Nortia/
 │  ├─ web/            # la app de mapas (React + Vite + MapLibre)
 │  └─ admin/          # el panel del equipo
 ├─ packages/
-│  └─ shared/         # datos y reglas que comparten las dos apps
+│  └─ shared/
+│     ├─ src/i18n/    # textos es/en y selector de idioma
+│     └─ src/styles/  # tokens oficiales de Nortia
 ├─ infra/
 │  ├─ docker-compose.yml
 │  ├─ scripts/init.sh
 │  └─ volumes/        # configuración de Supabase
 ├─ design/
-│  └─ README.md       # cómo diseñar con Google Stitch
+│  ├─ DESIGN.md       # sistema de diseño generado con Stitch
+│  └─ README.md       # cómo diseñar pantallas nuevas
+├─ apps/web/tailwind.config.ts
+├─ apps/admin/tailwind.config.ts
 ├─ .env.example       # plantilla de configuración
 └─ README.md
 ```
@@ -162,6 +173,12 @@ Nortia/
 El paquete `shared` usa **Zod** para validar datos. En simple: Zod es un
 "revisor" que avisa si un dato viene mal escrito antes de que llegue a la app.
 La ciudad inicial ya está validada ahí.
+
+Los textos viven en `packages/shared/src/i18n/es` y `.../en`, separados en
+`common`, `auth`, `map`, `settings`, `notifications`, `legal` y `errors`.
+Los tokens de color, letra y espacio viven en
+`packages/shared/src/styles/tokens.css` y se convierten en clases como
+`bg-map-primary` gracias a `tailwind.config.ts`.
 
 ---
 
@@ -191,19 +208,41 @@ se pierden. Si usas `pnpm supabase:reset`, sí se borran.
 
 ---
 
-## 7. Google Stitch
+## 7. Idiomas y diseño
+
+**Idiomas.** La primera visita pregunta si quieres español o inglés. La elección
+se guarda en el navegador y se puede cambiar en cualquier momento con el
+selector del mapa o del panel. El español es el idioma de respaldo.
+
+- Textos: `packages/shared/src/i18n/es/*.json` y `.../en/*.json`.
+- Arranque: `apps/web/src/i18n/index.ts` y `apps/admin/src/i18n/index.ts`.
+- Selector: `packages/shared/src/i18n/LocaleSwitcher.tsx`.
+- Primera visita: `packages/shared/src/i18n/LocaleGate.tsx`.
+
+Para añadir un texto nuevo, agrégalo a los dos idiomas en el mismo namespace y
+úsalo con `useTranslation('map')`, `useTranslation('common')`, etc. En simple:
+cada pantalla tiene su propio “cajón” de textos y debe existir en español y en
+inglés.
+
+**Diseño.** El sistema **Nortia · Mercedes 2013** está creado en Google Stitch:
+
+- Proyecto: https://stitch.withgoogle.com/projects/12199248311642043325
+- Documento local: [`design/DESIGN.md`](design/DESIGN.md)
+- Tokens: `packages/shared/src/styles/tokens.css`
+- Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
+  `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
-servidor MCP de tu editor. En `.env` guardamos una copia de referencia para que
-no se te pierda:
+servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
 
 ```env
 STITCH_API_KEY=tu-clave-aqui
 ```
 
+En este equipo la clave del `.env` y la del MCP ya están sincronizadas. Si
+cambias de equipo, pega la clave en ambos sitios: `.env` y configuración MCP.
+
 El flujo para una pantalla nueva está en [`design/README.md`](design/README.md).
-Cuando Stitch genere `DESIGN.md`, sus colores, tipografías y espaciados se
-copiarán a los tokens de Tailwind (`@theme` en `src/index.css`).
 
 ---
 
@@ -243,19 +282,27 @@ crédito confirman que la app cargó.
 **Stitch dice "API key not valid"**
 
 La clave del servidor MCP de tu editor no es válida. La app no se ve afectada.
-Pega una clave nueva en la configuración MCP y reinicia el editor. También puedes
-dejarla en `.env` como referencia.
+Pega la misma clave que tienes en `.env` dentro de la configuración MCP
+(`~/.config/opencode/opencode.json`, cabecera `X-Goog-Api-Key`) y reinicia el
+editor si hace falta.
+
+**Veo textos como `map.title` o `common.spanish`**
+
+Falta una traducción o el componente está usando el namespace equivocado. No es
+un error visible para una persona usuaria: solo aparece mientras desarrollamos.
+Revisa que la clave exista en `es` y en `en`, y que el componente use
+`useTranslation('map')` o el namespace que corresponda.
 
 ---
 
 ## 9. Pruebas y calidad
 
-- **Vitest** prueba la configuración de la ciudad y del mapa. En simple: revisa
-  que los datos clave no se rompan.
-- **Playwright** abre la app en un navegador de verdad y comprueba que el título,
-  la ciudad, el mapa y el crédito de OpenStreetMap estén visibles, sin errores en
-  la consola. En simple: es como si una persona abriera la página y revisara que
-  todo esté ahí.
+- **Vitest** prueba la configuración de la ciudad, del mapa y de los idiomas.
+  En simple: revisa que los datos clave no se rompan.
+- **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
+  primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
+  el crédito de OpenStreetMap, sin errores en la consola. En simple: es como si
+  una persona abriera las dos páginas y revisara que todo esté ahí.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 
@@ -275,7 +322,7 @@ Valhalla, Wikipedia y Piper.
 
 ## 11. Git
 
-El proyecto ya tiene su primer commit local. Para conectarlo a GitHub:
+El proyecto ya tiene sus commits locales. Para conectarlo a GitHub:
 
 ```bash
 git remote add origin git@github.com:TU-USUARIO/nortia.git
