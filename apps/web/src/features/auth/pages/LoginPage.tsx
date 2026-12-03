@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../AuthContext'
@@ -14,7 +14,12 @@ import { MailhogLink } from '../MailhogLink'
 
 export function LoginPage() {
   const { t } = useTranslation(['auth', 'errors'])
-  const { signIn, resendVerification } = useAuth()
+  const {
+    signIn,
+    resendVerification,
+    discardLocalSession,
+    sendEmailOtp,
+  } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
@@ -28,6 +33,16 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false)
 
   const resetSuccess = searchParams.get('reset') === '1'
+  const authNotice =
+    typeof window !== 'undefined'
+      ? window.sessionStorage.getItem('nortia.authNotice')
+      : null
+  const allSessionsClosed =
+    searchParams.get('allSessions') === '1' || authNotice === 'allSessions'
+
+  useEffect(() => {
+    if (authNotice) window.sessionStorage.removeItem('nortia.authNotice')
+  }, [authNotice])
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -52,6 +67,27 @@ export function LoginPage() {
         } else {
           setServerError(key)
         }
+        return
+      }
+
+      if (result.twoFactorMethod === 'email') {
+        await discardLocalSession()
+        const { error: codeError } = await sendEmailOtp(parsed.data.email)
+
+        if (codeError) {
+          setServerError(mapAuthError(codeError))
+          return
+        }
+
+        navigate(
+          `/login/2fa?method=email&email=${encodeURIComponent(parsed.data.email)}`,
+          { replace: true },
+        )
+        return
+      }
+
+      if (result.requiresTotp) {
+        navigate('/login/2fa?method=totp', { replace: true })
         return
       }
 
@@ -129,12 +165,12 @@ export function LoginPage() {
       }
     >
       <form onSubmit={handleSubmit} noValidate className="grid gap-5">
-        {resetSuccess ? (
+        {resetSuccess || allSessionsClosed ? (
           <p
             role="status"
             className="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-base leading-snug text-success"
           >
-            {t('passwordUpdated')}
+            {resetSuccess ? t('passwordUpdated') : t('allSessionsClosed')}
           </p>
         ) : null}
 

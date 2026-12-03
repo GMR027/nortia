@@ -16,5 +16,9 @@
   "authSessionExpired": "Tu sesión terminó. Entra de nuevo para seguir.",
   "authResetExpired": "El enlace ya no sirve. Pide uno nuevo.",
   "authUnknown": "No pudimos completar la acción. Inténtalo de nuevo.",
-  "authNetwork": "Sin internet. Revisa tu conexión e inténtalo de nuevo."
+  "authNetwork": "Sin internet. Revisa tu conexión e inténtalo de nuevo.",
+  "authInvalidCode": "Ese código no es correcto. Revísalo e inténtalo otra vez.",
+  "authCodeExpired": "El código ya venció. Pide uno nuevo para continuar.",
+  "authBackupLocked": "Demasiados intentos con códigos de respaldo. Espera unos minutos o usa otro método.",
+  "authMfaUnavailable": "La protección en dos pasos no está disponible ahora. Inténtalo de nuevo en un momento."
 }

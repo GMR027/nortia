@@ -1,10 +1,13 @@
-import type { AuthError } from '@supabase/supabase-js'
+type FriendlyError = {
+  code?: string | null
+  message: string
+}
 
 /**
  * Convierte los errores de Supabase en claves de traducción amables.
  * La app nunca muestra el mensaje técnico original.
  */
-export function mapAuthError(error: AuthError | null | undefined): string {
+export function mapAuthError(error: FriendlyError | null | undefined): string {
   if (!error) return 'errors:authUnknown'
 
   const code = (error.code ?? '').toLowerCase()
@@ -41,6 +44,41 @@ export function mapAuthError(error: AuthError | null | undefined): string {
     message.includes('rate limit')
   ) {
     return 'errors:authRateLimited'
+  }
+
+  if (
+    code === 'mfa_verification_failed' ||
+    code === 'mfa_verification_rejected' ||
+    code === 'invalid_totp_code' ||
+    message.includes('invalid totp')
+  ) {
+    return 'errors:authInvalidCode'
+  }
+
+  if (
+    code === 'mfa_challenge_expired' ||
+    code === 'otp_expired' ||
+    message.includes('token has expired') ||
+    message.includes('challenge has expired')
+  ) {
+    return 'errors:authCodeExpired'
+  }
+
+  if (
+    code === 'mfa_recovery_codes_locked' ||
+    message.includes('recovery code') && message.includes('locked')
+  ) {
+    return 'errors:authBackupLocked'
+  }
+
+  if (
+    code === 'mfa_factor_not_found' ||
+    code === 'mfa_recovery_codes_sole_factor' ||
+    code === 'mfa_recovery_codes_verify_not_enabled' ||
+    code === 'mfa_recovery_codes_enroll_not_enabled' ||
+    message.includes('mfa')
+  ) {
+    return 'errors:authMfaUnavailable'
   }
 
   if (message.includes('network') || message.includes('fetch')) {

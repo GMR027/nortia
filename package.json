@@ -27,6 +27,7 @@
     "db:rls-test": "node infra/scripts/rls-test.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2"
+    "@playwright/test": "^1.65.2",
+    "otplib": "^13.6.0"
   }
 }

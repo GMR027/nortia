@@ -16,5 +16,9 @@
   "authSessionExpired": "Your session ended. Sign in again to continue.",
   "authResetExpired": "The link no longer works. Request a new one.",
   "authUnknown": "We could not complete the action. Please try again.",
-  "authNetwork": "No internet. Check your connection and try again."
+  "authNetwork": "No internet. Check your connection and try again.",
+  "authInvalidCode": "That code is not right. Check it and try again.",
+  "authCodeExpired": "That code expired. Request a new one to continue.",
+  "authBackupLocked": "Too many backup code attempts. Wait a few minutes or use another method.",
+  "authMfaUnavailable": "Two-step protection is not available right now. Please try again in a moment."
 }

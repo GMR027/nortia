@@ -4,3 +4,32 @@ export type Profile = {
   role: 'user' | 'admin'
   onboarded_at: string | null
 }
+
+export type TwoFactorMethod = 'none' | 'email' | 'totp'
+
+export type TotpFactor = {
+  id: string
+  friendlyName: string | null
+  status: 'verified' | 'unverified'
+}
+
+export type AuthenticationLevel = {
+  currentLevel: string | null
+  nextLevel: string | null
+}
+
+export type SessionInfo = {
+  id: string
+  created_at: string | null
+  updated_at: string | null
+  user_agent: string | null
+  ip: string | null
+  aal: string | null
+  is_current: boolean
+}
+
+export type TotpEnrollment = {
+  factorId: string
+  qrCode: string
+  secret: string
+}

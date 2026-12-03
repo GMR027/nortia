@@ -15,8 +15,11 @@ para un solo equipo, no para producción.
 | `kong` | `kong:3.9.5` | `8010` | 256 MB |
 | `rest` | `postgrest/postgrest` | vía Kong | 192 MB |
 | `meta` | `supabase/postgres-meta` | interno | 192 MB |
+| `mailhog` | `mailhog/mailhog` | `1025` SMTP / `8025` web | 64 MB |
+| `mail-templates` | `nginx:alpine` | interno | 16 MB |
 
-Total: **3 GB** (3072 MB), el tope que pediste.
+Total de Supabase: **3 GB** (3072 MB), el tope que pediste. Mailhog y
+`mail-templates` son servicios de apoyo y suman **80 MB** aparte.
 
 ## Puertas de entrada
 
@@ -25,19 +28,29 @@ Total: **3 GB** (3072 MB), el tope que pediste.
 - `http://localhost:8010/rest/v1` → API de la base de datos.
 - `http://localhost:8010/storage/v1` → archivos y fotos.
 - `http://localhost:8010/realtime/v1` → avisos en vivo.
+- `http://localhost:8025` → Mailhog, el buzón local de correo.
+
+## Correo local
+
+Auth envía todo a Mailhog. La plantilla de `volumes/templates/magic-link.html`
+muestra el código de 6 dígitos del 2FA. `SMTP_MAX_FREQUENCY=1s` y
+`RATE_LIMIT_EMAIL_SENT=100` son valores cómodos para desarrollo; no los uses
+tal cual en producción.
 
 ## Archivos importantes
 
 - `docker-compose.yml`: los servicios, límites y dependencias.
 - `volumes/api/kong.template.yml`: rutas de entrada.
+- `volumes/templates/*.html`: plantillas que Auth lee por HTTP.
 - `volumes/db/*.sql`: preparación inicial de la base (roles, JWT, Realtime).
 - `scripts/init.sh`: crea `.env`, genera llaves y contraseñas.
 - `scripts/db.sh`: aplica migraciones, resetea, revisa y marca admins.
 
 ## Migraciones
 
-- `supabase/migrations/0001_extensions.sql` … `0009_seed.sql`: el esquema de
-  Nortia, sus índices, triggers, RLS, buckets de Storage y semillas.
+- `supabase/migrations/0001_extensions.sql` … `0011_security.sql`: el esquema de
+  Nortia, sus índices, triggers, RLS, buckets de Storage, semillas y el estado
+  de 2FA/sesiones.
 - `supabase/backfill.sql`: crea perfiles y preferencias para cuentas que ya
   existían.
 - `supabase/check.sql`: comprueba tablas, RLS, funciones, semillas y Storage.

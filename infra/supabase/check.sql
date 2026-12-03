@@ -115,6 +115,20 @@ begin
     raise exception 'Falta profiles.onboarded_at. Aplica la migración 0010.';
   end if;
 
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'user_settings'
+      and column_name = 'two_factor_method'
+  ) then
+    raise exception 'Falta user_settings.two_factor_method. Aplica la migración 0011.';
+  end if;
+
+  if to_regprocedure('public.list_my_sessions()') is null then
+    raise exception 'Falta public.list_my_sessions(). Aplica la migración 0011.';
+  end if;
+
   if to_regclass('storage.buckets') is null then
     raise exception 'Falta el esquema storage. Levanta Supabase con pnpm supabase:up.';
   end if;

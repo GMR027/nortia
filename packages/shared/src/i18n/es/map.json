@@ -10,6 +10,7 @@
   "authSignIn": "Entrar",
   "authSignUp": "Crear cuenta",
   "authSignOut": "Salir",
+  "securitySettings": "Seguridad",
   "greeting": "Hola, {{name}}",
   "guestTitle": "Crea una cuenta gratis",
   "guestBody": "Guarda tus lugares y vuelve a ellos desde cualquier dispositivo.",

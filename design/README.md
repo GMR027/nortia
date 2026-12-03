@@ -3,10 +3,14 @@
 El sistema **Nortia · Mercedes 2013** ya está creado en Stitch:
 https://stitch.withgoogle.com/projects/12199248311642043325
 
-Las pantallas de autenticación, onboarding y aviso para invitados viven en el
-proyecto **Nortia · Pantallas**:
+Las pantallas de autenticación, onboarding, seguridad y aviso para invitados
+viven en el proyecto **Nortia · Pantallas**:
 https://stitch.withgoogle.com/projects/816058515176461134
 El sistema usado allí es `assets/a304e3be7aed44a4bde12ae51f5b3c34` (Nortia).
+
+Las pantallas de esta parte son: **Ajustes · Seguridad**, **Verificación en dos
+pasos**, **Activar app de autenticación**, **Códigos de respaldo**, **Activar
+protección por correo** y **Dispositivos y sesiones**.
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.

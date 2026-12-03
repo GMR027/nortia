@@ -9,7 +9,8 @@ type FormFieldProps = {
   error?: string
   hint?: string
   disabled?: boolean
-  inputMode?: 'text' | 'email'
+  inputMode?: 'text' | 'email' | 'numeric'
+  maxLength?: number
 }
 
 export function FormField({
@@ -24,6 +25,7 @@ export function FormField({
   hint,
   disabled = false,
   inputMode,
+  maxLength,
 }: FormFieldProps) {
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
 
@@ -41,6 +43,7 @@ export function FormField({
         placeholder={placeholder}
         disabled={disabled}
         inputMode={inputMode}
+        maxLength={maxLength}
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy}
         className="mt-2 min-h-12 w-full rounded-lg border border-map-border bg-map-primary-strong px-4 py-3 text-base text-map-text placeholder:text-map-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"

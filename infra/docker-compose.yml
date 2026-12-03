@@ -78,6 +78,17 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
 
+  # Plantillas de correo que Auth lee por HTTP.
+  mail-templates:
+    container_name: nortia-mail-templates
+    image: nginx:alpine
+    restart: unless-stopped
+    mem_limit: 16m
+    memswap_limit: 16m
+    logging: *default-logging
+    volumes:
+      - ./volumes/templates:/usr/share/nginx/html:ro
+
   # Inicio de sesión y registro de personas.
   auth:
     container_name: nortia-auth
@@ -90,6 +101,8 @@ services:
       db:
         condition: service_healthy
       mailhog:
+        condition: service_started
+      mail-templates:
         condition: service_started
     environment:
       GOTRUE_API_HOST: 0.0.0.0
@@ -123,6 +136,16 @@ services:
       GOTRUE_SMTP_PASS: ${SMTP_PASS}
       GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME}
       GOTRUE_MAILER_EXTERNAL_HOSTS: ${MAILER_EXTERNAL_HOSTS:-localhost:5173,localhost:8010}
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: ${MAILER_TEMPLATES_MAGIC_LINK:-http://mail-templates/magic-link.html}
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: ${MAILER_SUBJECTS_MAGIC_LINK:-Tu código de acceso a Nortia / Your Nortia sign-in code}
+      GOTRUE_SMTP_MAX_FREQUENCY: ${SMTP_MAX_FREQUENCY:-1s}
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: ${RATE_LIMIT_EMAIL_SENT:-100}
+
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: ${MFA_TOTP_ENABLED:-true}
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: ${MFA_TOTP_ENABLED:-true}
+      GOTRUE_MFA_RECOVERY_CODES_ENROLL_ENABLED: ${MFA_RECOVERY_CODES_ENABLED:-true}
+      GOTRUE_MFA_RECOVERY_CODES_VERIFY_ENABLED: ${MFA_RECOVERY_CODES_ENABLED:-true}
+      GOTRUE_MFA_RECOVERY_CODES_COUNT: ${MFA_RECOVERY_CODES_COUNT:-8}
     healthcheck:
       test:
         [

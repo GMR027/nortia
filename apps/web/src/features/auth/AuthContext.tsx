@@ -9,11 +9,22 @@ import {
 } from 'react'
 import type { AuthError, Session, User } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
-import type { Profile } from './types'
+import type {
+  AuthenticationLevel,
+  Profile,
+  SessionInfo,
+  TotpEnrollment,
+  TotpFactor,
+  TwoFactorMethod,
+} from './types'
+
+type FriendlyError = { message: string; code?: string | null }
 
 type SignInResult = {
   error: AuthError | null
   profile: Profile | null
+  twoFactorMethod: TwoFactorMethod
+  requiresTotp: boolean
 }
 
 type SignUpResult = {
@@ -23,7 +34,19 @@ type SignUpResult = {
 }
 
 type SimpleResult = {
-  error: AuthError | null
+  error: FriendlyError | null
+}
+
+type VerifyEmailResult = {
+  error: FriendlyError | null
+  profile: Profile | null
+}
+
+type SecurityState = {
+  method: TwoFactorMethod
+  factors: TotpFactor[]
+  hasRecoveryCodes: boolean
+  aal: AuthenticationLevel | null
 }
 
 type AuthContextValue = {
@@ -33,76 +56,165 @@ type AuthContextValue = {
   loading: boolean
   isGuest: boolean
   isVerified: boolean
+  twoFactorMethod: TwoFactorMethod
+  factors: TotpFactor[]
+  hasRecoveryCodes: boolean
+  aal: AuthenticationLevel | null
+  requiresTotp: boolean
   signIn: (email: string, password: string) => Promise<SignInResult>
   signUp: (email: string, password: string, locale: string) => Promise<SignUpResult>
   signOut: () => Promise<void>
+  discardLocalSession: () => Promise<void>
   resetPassword: (email: string) => Promise<SimpleResult>
   updatePassword: (password: string) => Promise<SimpleResult>
   resendVerification: (email: string) => Promise<SimpleResult>
   refreshProfile: () => Promise<Profile | null>
+  refreshSecurity: () => Promise<void>
+  enrollTotp: () => Promise<{
+    error: FriendlyError | null
+    enrollment: TotpEnrollment | null
+  }>
+  verifyTotp: (factorId: string, code: string) => Promise<SimpleResult>
+  unenrollTotp: (factorId: string) => Promise<SimpleResult>
+  generateRecoveryCodes: () => Promise<{
+    error: FriendlyError | null
+    codes: string[]
+  }>
+  regenerateRecoveryCodes: () => Promise<{
+    error: FriendlyError | null
+    codes: string[]
+  }>
+  unenrollRecoveryCodes: () => Promise<SimpleResult>
+  getRecoveryCodesStatus: () => Promise<{
+    error: FriendlyError | null
+    remaining: number
+    total: number
+  }>
+  verifyRecoveryCode: (code: string) => Promise<SimpleResult>
+  sendEmailOtp: (email: string) => Promise<SimpleResult>
+  verifyEmailOtp: (email: string, token: string) => Promise<VerifyEmailResult>
+  setTwoFactorMethod: (method: TwoFactorMethod) => Promise<SimpleResult>
+  listSessions: () => Promise<{
+    error: FriendlyError | null
+    sessions: SessionInfo[]
+  }>
+  signOutEverywhere: () => Promise<SimpleResult>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
+
+const EMPTY_SECURITY: SecurityState = {
+  method: 'none',
+  factors: [],
+  hasRecoveryCodes: false,
+  aal: null,
+}
+
+async function fetchProfile(userId: string): Promise<Profile | null> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, display_name, role, onboarded_at')
+    .eq('id', userId)
+    .maybeSingle()
+
+  if (error) {
+    // No mostramos esto en la interfaz; es información para desarrollo.
+    console.warn('No pudimos cargar el perfil:', error.message)
+    return null
+  }
+
+  return (data as Profile | null) ?? null
+}
+
+async function fetchSecurity(userId: string): Promise<SecurityState> {
+  const [settingsResult, factorsResult, aalResult] = await Promise.all([
+    supabase
+      .from('user_settings')
+      .select('two_factor_method')
+      .eq('user_id', userId)
+      .maybeSingle(),
+    supabase.auth.mfa.listFactors(),
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+  ])
+
+  const method =
+    (settingsResult.data?.two_factor_method as TwoFactorMethod | undefined) ?? 'none'
+
+  const factors: TotpFactor[] = (factorsResult.data?.all ?? [])
+    .filter((factor) => factor.factor_type === 'totp')
+    .map((factor) => ({
+      id: factor.id,
+      friendlyName: factor.friendly_name ?? null,
+      status: factor.status === 'verified' ? 'verified' : 'unverified',
+    }))
+
+  const hasRecoveryCodes = (factorsResult.data?.all ?? []).some(
+    (factor) =>
+      factor.factor_type === 'recovery_code' && factor.status === 'verified',
+  )
+
+  const aal = aalResult.data
+    ? {
+        currentLevel: aalResult.data.currentLevel,
+        nextLevel: aalResult.data.nextLevel,
+      }
+    : null
+
+  return { method, factors, hasRecoveryCodes, aal }
+}
+
+function hasPendingTotp(security: SecurityState): boolean {
+  return security.method === 'totp' && security.aal?.nextLevel === 'aal2' && security.aal?.currentLevel !== 'aal2'
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [security, setSecurity] = useState<SecurityState>(EMPTY_SECURITY)
   const [loading, setLoading] = useState(true)
 
-  const fetchProfile = useCallback(async (userId: string): Promise<Profile | null> => {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, display_name, role, onboarded_at')
-      .eq('id', userId)
-      .maybeSingle()
-
-    if (error) {
-      // No mostramos esto en la interfaz; es información para desarrollo.
-      console.warn('No pudimos cargar el perfil:', error.message)
-      return null
-    }
-
-    return (data as Profile | null) ?? null
-  }, [])
-
-  useEffect(() => {
-    let active = true
-
-    const initialize = async () => {
-      const { data } = await supabase.auth.getSession()
-      if (!active) return
-
-      setSession(data.session)
-      setUser(data.session?.user ?? null)
-
-      if (data.session?.user) {
-        const nextProfile = await fetchProfile(data.session.user.id)
-        if (!active) return
-        setProfile(nextProfile)
-      }
-
-      setLoading(false)
-    }
-
-    void initialize()
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!active) return
+  const applySession = useCallback(
+    async (nextSession: Session | null, active = true) => {
+      if (!active) return null
 
       setSession(nextSession)
       setUser(nextSession?.user ?? null)
 
       if (!nextSession?.user) {
         setProfile(null)
-        setLoading(false)
-        return
+        setSecurity(EMPTY_SECURITY)
+        return null
       }
 
-      void fetchProfile(nextSession.user.id).then((nextProfile) => {
-        if (!active) return
-        setProfile(nextProfile)
-        setLoading(false)
+      const [nextProfile, nextSecurity] = await Promise.all([
+        fetchProfile(nextSession.user.id),
+        fetchSecurity(nextSession.user.id),
+      ])
+
+      if (!active) return null
+
+      setProfile(nextProfile)
+      setSecurity(nextSecurity)
+      return { profile: nextProfile, security: nextSecurity }
+    },
+    [],
+  )
+
+  useEffect(() => {
+    let active = true
+
+    const initialize = async () => {
+      const { data } = await supabase.auth.getSession()
+      await applySession(data.session, active)
+      if (active) setLoading(false)
+    }
+
+    void initialize()
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      void applySession(nextSession, active).finally(() => {
+        if (active) setLoading(false)
       })
     })
 
@@ -110,22 +222,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false
       listener.subscription.unsubscribe()
     }
-  }, [fetchProfile])
+  }, [applySession])
 
   const signIn = useCallback(
     async (email: string, password: string): Promise<SignInResult> => {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
 
       if (error) {
-        return { error, profile: null }
+        return { error, profile: null, twoFactorMethod: 'none', requiresTotp: false }
       }
 
-      const nextProfile = data.user ? await fetchProfile(data.user.id) : null
-      setProfile(nextProfile)
+      const applied = await applySession(data.session)
+      const nextProfile = applied?.profile ?? null
+      const nextSecurity = applied?.security ?? EMPTY_SECURITY
 
-      return { error: null, profile: nextProfile }
+      return {
+        error: null,
+        profile: nextProfile,
+        twoFactorMethod: nextSecurity.method,
+        requiresTotp: hasPendingTotp(nextSecurity),
+      }
     },
-    [fetchProfile],
+    [applySession],
   )
 
   const signUp = useCallback(
@@ -149,10 +267,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: 'local' })
     setSession(null)
     setUser(null)
     setProfile(null)
+    setSecurity(EMPTY_SECURITY)
+  }, [])
+
+  const discardLocalSession = useCallback(async () => {
+    await supabase.auth.signOut({ scope: 'local' })
+    setSession(null)
+    setUser(null)
+    setProfile(null)
+    setSecurity(EMPTY_SECURITY)
   }, [])
 
   const resetPassword = useCallback(async (email: string): Promise<SimpleResult> => {
@@ -180,14 +307,194 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = useCallback(async (): Promise<Profile | null> => {
     if (!user?.id) return null
-
     const nextProfile = await fetchProfile(user.id)
     setProfile(nextProfile)
     return nextProfile
-  }, [fetchProfile, user?.id])
+  }, [user?.id])
+
+  const refreshSecurity = useCallback(async () => {
+    if (!user?.id) {
+      setSecurity(EMPTY_SECURITY)
+      return
+    }
+
+    const nextSecurity = await fetchSecurity(user.id)
+    setSecurity(nextSecurity)
+  }, [user?.id])
+
+  const enrollTotp = useCallback(async () => {
+    const { data, error } = await supabase.auth.mfa.enroll({
+      factorType: 'totp',
+      friendlyName: `Nortia ${Date.now()}`,
+    })
+
+    if (error) return { error, enrollment: null }
+    if (!data.totp) {
+      return {
+        error: { message: 'No pudimos preparar la app de autenticación.' },
+        enrollment: null,
+      }
+    }
+
+    return {
+      error: null,
+      enrollment: {
+        factorId: data.id,
+        qrCode: data.totp.qr_code,
+        secret: data.totp.secret,
+      },
+    }
+  }, [])
+
+  const verifyTotp = useCallback(
+    async (factorId: string, code: string): Promise<SimpleResult> => {
+      const challenge = await supabase.auth.mfa.challenge({ factorId })
+      if (challenge.error) return { error: challenge.error }
+
+      const { error } = await supabase.auth.mfa.verify({
+        factorId,
+        challengeId: challenge.data.id,
+        code,
+      })
+
+      if (!error) await refreshSecurity()
+      return { error }
+    },
+    [refreshSecurity],
+  )
+
+  const unenrollTotp = useCallback(
+    async (factorId: string): Promise<SimpleResult> => {
+      const { error } = await supabase.auth.mfa.unenroll({ factorId })
+      if (!error) await refreshSecurity()
+      return { error }
+    },
+    [refreshSecurity],
+  )
+
+  const generateRecoveryCodes = useCallback(async () => {
+    const { data, error } = await supabase.auth.mfa.recoveryCodes.generate({
+      friendlyName: 'Códigos de respaldo',
+    })
+
+    if (!error) await refreshSecurity()
+    return { error, codes: data?.codes ?? [] }
+  }, [refreshSecurity])
+
+  const regenerateRecoveryCodes = useCallback(async () => {
+    const { data, error } = await supabase.auth.mfa.recoveryCodes.regenerate()
+
+    if (!error) await refreshSecurity()
+    return { error, codes: data?.codes ?? [] }
+  }, [refreshSecurity])
+
+  const unenrollRecoveryCodes = useCallback(async (): Promise<SimpleResult> => {
+    const { error } = await supabase.auth.mfa.recoveryCodes.unenroll()
+    if (!error) await refreshSecurity()
+    return { error }
+  }, [refreshSecurity])
+
+  const getRecoveryCodesStatus = useCallback(async () => {
+    const { data, error } = await supabase.auth.mfa.recoveryCodes.getStatus()
+    return {
+      error,
+      remaining: data?.remaining ?? 0,
+      total: data?.total ?? 0,
+    }
+  }, [])
+
+  const verifyRecoveryCode = useCallback(
+    async (code: string): Promise<SimpleResult> => {
+      const { error } = await supabase.auth.mfa.recoveryCodes.verify({ code })
+
+      if (!error) {
+        await supabase.auth.refreshSession()
+        await refreshSecurity()
+      }
+
+      return { error }
+    },
+    [refreshSecurity],
+  )
+
+  const sendEmailOtp = useCallback(async (email: string): Promise<SimpleResult> => {
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: {
+        shouldCreateUser: false,
+      },
+    })
+    return { error }
+  }, [])
+
+  const verifyEmailOtp = useCallback(
+    async (email: string, token: string): Promise<VerifyEmailResult> => {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email,
+        token,
+        type: 'email',
+      })
+
+      if (error) return { error, profile: null }
+
+      const nextProfile = data.user ? await fetchProfile(data.user.id) : null
+      setSession(data.session)
+      setUser(data.user)
+      setProfile(nextProfile)
+
+      if (data.user) {
+        const nextSecurity = await fetchSecurity(data.user.id)
+        setSecurity(nextSecurity)
+      }
+
+      return { error: null, profile: nextProfile }
+    },
+    [],
+  )
+
+  const setTwoFactorMethod = useCallback(
+    async (method: TwoFactorMethod): Promise<SimpleResult> => {
+      if (!user?.id) {
+        return { error: { message: 'Tu sesión terminó. Entra de nuevo para seguir.' } }
+      }
+
+      const { error } = await supabase
+        .from('user_settings')
+        .update({ two_factor_method: method })
+        .eq('user_id', user.id)
+
+      if (!error) {
+        setSecurity((current) => ({ ...current, method }))
+      }
+
+      return { error }
+    },
+    [user?.id],
+  )
+
+  const listSessions = useCallback(async () => {
+    const { data, error } = await supabase.rpc('list_my_sessions')
+
+    return {
+      error,
+      sessions: (data ?? []) as SessionInfo[],
+    }
+  }, [])
+
+  const signOutEverywhere = useCallback(async (): Promise<SimpleResult> => {
+    const { error } = await supabase.auth.signOut({ scope: 'global' })
+    if (!error) {
+      setSession(null)
+      setUser(null)
+      setProfile(null)
+      setSecurity(EMPTY_SECURITY)
+    }
+    return { error }
+  }, [])
 
   const isGuest = !session
   const isVerified = Boolean(user?.email_confirmed_at)
+  const requiresTotp = Boolean(session && hasPendingTotp(security))
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -197,13 +504,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       isGuest,
       isVerified,
+      twoFactorMethod: security.method,
+      factors: security.factors,
+      hasRecoveryCodes: security.hasRecoveryCodes,
+      aal: security.aal,
+      requiresTotp,
       signIn,
       signUp,
       signOut,
+      discardLocalSession,
       resetPassword,
       updatePassword,
       resendVerification,
       refreshProfile,
+      refreshSecurity,
+      enrollTotp,
+      verifyTotp,
+      unenrollTotp,
+      generateRecoveryCodes,
+      regenerateRecoveryCodes,
+      unenrollRecoveryCodes,
+      getRecoveryCodesStatus,
+      verifyRecoveryCode,
+      sendEmailOtp,
+      verifyEmailOtp,
+      setTwoFactorMethod,
+      listSessions,
+      signOutEverywhere,
     }),
     [
       session,
@@ -212,13 +539,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       isGuest,
       isVerified,
+      security.method,
+      security.factors,
+      security.hasRecoveryCodes,
+      security.aal,
+      requiresTotp,
       signIn,
       signUp,
       signOut,
+      discardLocalSession,
       resetPassword,
       updatePassword,
       resendVerification,
       refreshProfile,
+      refreshSecurity,
+      enrollTotp,
+      verifyTotp,
+      unenrollTotp,
+      generateRecoveryCodes,
+      regenerateRecoveryCodes,
+      unenrollRecoveryCodes,
+      getRecoveryCodesStatus,
+      verifyRecoveryCode,
+      sendEmailOtp,
+      verifyEmailOtp,
+      setTwoFactorMethod,
+      listSessions,
+      signOutEverywhere,
     ],
   )
 

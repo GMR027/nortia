@@ -14,5 +14,8 @@ export const supabase = createClient(url ?? 'http://localhost:8010', anonKey ?? 
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
+    experimental: {
+      recoveryCodes: true,
+    },
   },
 })

@@ -4,7 +4,8 @@ Mapas y navegación simples, con datos libres de OpenStreetMap.
 La primera ciudad de prueba es **La Paz, Baja California Sur**.
 
 Esta parte incluye el mapa base, las cuentas con verificación por correo, la
-recuperación de contraseña y el onboarding. Todavía no hay rutas, búsqueda ni voz.
+recuperación de contraseña, el onboarding y la protección en dos pasos con
+códigos de respaldo y sesiones. Todavía no hay rutas, búsqueda ni voz.
 
 ---
 
@@ -78,8 +79,8 @@ recuperación de contraseña. No se envía nada a Internet.
 
    Debes ver los servicios `nortia-db`, `nortia-auth`, `nortia-rest`,
    `nortia-realtime`, `nortia-storage`, `nortia-meta`, `nortia-studio`,
-   `nortia-kong` y `nortia-mailhog`. Los que tengan chequeo deben decir
-   `healthy` o `running`.
+   `nortia-kong`, `nortia-mailhog` y `nortia-mail-templates`. Los que tengan
+   chequeo deben decir `healthy` o `running`.
 
 2. **La API de acceso responde:**
 
@@ -106,6 +107,12 @@ recuperación de contraseña. No se envía nada a Internet.
    clic en el enlace de confirmación. La app te llevará al onboarding y, al
    terminar, al mapa.
 
+   **Opcional: protección en dos pasos.** En el mapa entra a **Seguridad**.
+   Puedes activar un código por correo o una app de autenticación. Si eliges la
+   app, se muestran 8 códigos de respaldo de un solo uso. La próxima vez que
+   entres, la app pedirá el segundo paso. En **Dispositivos conectados** puedes
+   cerrar todas las sesiones.
+
 6. **El crédito lleva al sitio correcto:** haz clic en el crédito y debe abrir
    `openstreetmap.org/copyright` en otra pestaña.
 
@@ -118,8 +125,8 @@ recuperación de contraseña. No se envía nada a Internet.
    ```
 
 8. **La prueba de navegador pasa** (abre la app de verdad, revisa el mapa, el
-   crédito, el cambio de idioma, el registro con Mailhog y el aviso para
-   invitados):
+   crédito, el cambio de idioma, el registro con Mailhog, el aviso para
+   invitados, la recuperación de contraseña, el 2FA y las sesiones):
 
    ```bash
    pnpm test:e2e
@@ -186,7 +193,7 @@ incluidas las cuentas y los archivos. Úsalo solo cuando quieras empezar de cero
 Nortia/
 ├─ apps/
 │  ├─ web/            # la app de mapas (React + Vite + MapLibre)
-│  │  └─ src/features # auth, onboarding y mapa
+│  │  └─ src/features # auth, onboarding, mapa y seguridad
 │  └─ admin/          # el panel del equipo
 ├─ e2e/               # pruebas de navegador (Playwright)
 ├─ packages/
@@ -195,7 +202,7 @@ Nortia/
 │     └─ src/styles/  # tokens oficiales de Nortia
 ├─ infra/
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0010
+│  │  ├─ migrations/  # 0001–0011
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -203,7 +210,7 @@ Nortia/
 │  │  ├─ db.sh        # migrate, reset, check, admin
 │  │  └─ rls-test.mjs # prueba RLS y Storage
 │  ├─ docker-compose.yml
-│  └─ volumes/        # configuración de Supabase
+│  └─ volumes/        # configuración de Supabase y plantillas de correo
 ├─ design/
 │  ├─ DESIGN.md       # sistema de diseño generado con Stitch
 │  └─ README.md       # cómo diseñar pantallas nuevas
@@ -229,8 +236,9 @@ Los tokens de color, letra y espacio viven en
 
 Usamos una versión recortada de Supabase: **8 servicios de Supabase** y un tope
 total de **3 GB de memoria**. El servicio extra se llama `meta`; es un pequeño ayudante
-que Studio necesita para leer las tablas. **Mailhog** es aparte: recibe los
-correos locales y usa 64 MB.
+que Studio necesita para leer las tablas. **Mailhog** y **mail-templates** son
+aparte: reciben los correos y sirven la plantilla del código; usan 80 MB en
+total y no cuentan dentro de los 3 GB de Supabase.
 
 | Servicio | Para qué sirve | Tope |
 | --- | --- | --- |
@@ -242,14 +250,18 @@ correos locales y usa 64 MB.
 | `kong` | Puerta de entrada. | 256 MB |
 | `rest` | API automática de la base. | 192 MB |
 | `meta` | Ayudante de Studio. | 192 MB |
-| `mailhog` | Recibe los correos de registro y recuperación. | 64 MB |
+| `mailhog` | Recibe los correos de registro, recuperación y 2FA. | 64 MB |
+| `mail-templates` | Sirve la plantilla del código por correo. | 16 MB |
 
 No hay correos reales en local: **Mailhog** los guarda en
 http://localhost:8025. El registro requiere confirmar el correo
 (`ENABLE_EMAIL_AUTOCONFIRM=false`). GoTrue habla con Mailhog en
 `mailhog:1025` sin usuario ni contraseña, porque Mailhog no usa TLS en local.
 Los enlaces de verificación pasan por Kong (`http://localhost:8010/verify`) y
-vuelven a la app (`http://localhost:5173/verify`).
+vuelven a la app (`http://localhost:5173/verify`). El código de 6 dígitos del
+2FA usa la plantilla de `infra/volumes/templates/magic-link.html`. En local
+bajamos la espera entre correos a **1 segundo** (`SMTP_MAX_FREQUENCY=1s`) para
+poder probar el flujo sin esperar; en producción debe volver a un valor seguro.
 
 Los datos viven en volúmenes de Docker. Si apagas con `pnpm supabase:down`, no
 se pierden. Si usas `pnpm supabase:reset`, sí se borran.
@@ -277,6 +289,7 @@ pnpm db:check
 | `0008_storage.sql` | 5 buckets, límites, tipos permitidos y políticas de Storage. |
 | `0009_seed.sql` | 12 categorías de POI (incluida recarga EV) y 4 ajustes globales. |
 | `0010_onboarding.sql` | `profiles.onboarded_at`: cuándo terminó el onboarding cada persona. |
+| `0011_security.sql` | Método de 2FA en `user_settings` y función segura para listar sesiones. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -350,9 +363,11 @@ comprobaciones**.
 | `/register` | Sin cuenta | Crear cuenta con correo y contraseña. |
 | `/verify` | Sin verificar | Explica el correo, reenvía el enlace y recibe la confirmación. |
 | `/login` | Sin cuenta | Entrar. |
+| `/login/2fa` | Contraseña correcta | Pedir el código de la app, del correo o un código de respaldo. |
 | `/forgot-password` | Sin cuenta | Pedir un enlace de recuperación. |
 | `/reset-password` | Enlace válido | Crear una contraseña nueva. |
 | `/onboarding` | Cuenta verificada | Idioma, ubicación, rendimiento y cierre. |
+| `/settings/security` | Cuenta verificada | Activar 2FA, ver códigos de respaldo y cerrar sesiones. |
 
 **Reglas de esta parte:**
 
@@ -368,6 +383,13 @@ comprobaciones**.
   **Entrar** y **Recuperar contraseña**.
 - El botón **Guardar lugar** es una demostración: una cuenta verificada ve
   **"Pronto podrás guardar"**.
+- La **protección en dos pasos es opcional**. Se puede usar un código por correo
+  o una app de autenticación (TOTP). Al activar la app se generan **8 códigos de
+  respaldo** de un solo uso.
+- Para desactivar TOTP o cambiar a correo, la app pide un código actual de la
+  app. Así se evita que una sesión robada quite la protección.
+- **Cerrar todas las sesiones** revoca los refresh tokens; las otras pestañas
+  tendrán que entrar de nuevo cuando renueven la sesión.
 - Los mensajes de error son amables; los detalles técnicos solo quedan en la
   consola de desarrollo.
 
@@ -380,6 +402,19 @@ comprobaciones**.
 
 La recuperación usa el mismo camino con `redirect_to=/reset-password`. Los
 enlaces se configuran con `SITE_URL` y `ADDITIONAL_REDIRECT_URLS` en `.env`.
+
+El **2FA por correo** usa el OTP de 6 dígitos de Supabase. La plantilla
+`magic-link.html` muestra el código en vez de un enlace. Al entrar, la app cierra
+la sesión temporal de la contraseña y solo la abre cuando el código es correcto.
+
+El **TOTP** usa el MFA nativo de Supabase: Supabase genera el QR, guarda el
+secreto y valida el código. Los códigos de respaldo también son nativos. La app
+nunca guarda esos secretos en sus propias tablas.
+
+> **Nota de seguridad:** el código por correo es una compuerta del flujo de
+> entrada de la app. TOTP sí usa la verificación AAL2 de Supabase. Para esta
+> etapa local se eligió esa compuerta simple; endurecer el correo con reglas RLS
+> exigiría tocar todas las políticas y quedó fuera de este alcance.
 
 ---
 
@@ -409,9 +444,11 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 11 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 17 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
-rendimiento, cierre del onboarding y aviso para invitados.
+rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
+verificación en dos pasos, activación de la app de autenticación, activación por
+correo, códigos de respaldo y dispositivos conectados.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -480,6 +517,35 @@ grep DASHBOARD_PASSWORD .env
    `SMTP_HOST=mailhog`, `SMTP_PORT=1025` y `SMTP_USER`/`SMTP_PASS` vacíos.
    Mailhog local no usa TLS, así que GoTrue debe conectar sin autenticación.
 
+**No llega el código de 6 dígitos del 2FA**
+
+Comprueba que `nortia-mail-templates` esté encendido y que Auth pueda leer la
+plantilla:
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml ps mail-templates
+docker exec nortia-auth wget -qO- http://mail-templates/magic-link.html
+```
+
+Si el segundo comando falla, revisa `infra/volumes/templates/magic-link.html`.
+Si cambiaste la plantilla, recrea Auth:
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml up -d --force-recreate auth
+```
+
+**No puedo desactivar la app de autenticación**
+
+Es intencional: la app pide el código actual antes de quitar TOTP. Si los
+códigos de respaldo existen, la app los borra y vuelve a verificar el código
+para que Supabase permita quitar el factor. Si el código cambió mientras tanto,
+escribe el nuevo y vuelve a intentar.
+
+**Cerré todas las sesiones y otra pestaña sigue mostrando la cuenta**
+
+El refresh token ya no sirve, pero el access token puede seguir vivo hasta que
+vence. La otra pestaña pedirá entrar de nuevo cuando intente renovar la sesión.
+
 **La consola dice `supabaseKey is required`**
 
 Faltan `VITE_SUPABASE_URL` o `VITE_SUPABASE_ANON_KEY` en `.env`. Corre
@@ -542,9 +608,12 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
   registro completo: crea la cuenta, lee el enlace en Mailhog, verifica, pasa el
   onboarding, llega al mapa, prueba el aviso de invitado, el correo repetido y
-  la recuperación. Al terminar borra la cuenta y los correos de prueba. Para esa
-  prueba deben estar encendidos Supabase y Mailhog. En simple: es como si una
-  persona abriera las páginas y recorriera el flujo real.
+  la recuperación. También activa 2FA por correo, activa TOTP, entra con un
+  código de app y con un código de respaldo, cambia de método, lo desactiva y
+  comprueba que cerrar todas las sesiones invalida el refresh token. Al terminar
+  borra la cuenta y los correos de prueba. Para esa prueba deben estar encendidos
+  Supabase, Mailhog y `mail-templates`. En simple: es como si una persona
+  abriera las páginas y recorriera el flujo real.
 - **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers, semillas,
   buckets y políticas de Storage. En simple: es el control de calidad de la
   base de datos.

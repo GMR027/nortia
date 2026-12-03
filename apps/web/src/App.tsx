@@ -7,40 +7,56 @@ import { LoginPage } from './features/auth/pages/LoginPage'
 import { VerifyPage } from './features/auth/pages/VerifyPage'
 import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage'
 import { ResetPasswordPage } from './features/auth/pages/ResetPasswordPage'
+import { TwoFactorPage } from './features/auth/pages/TwoFactorPage'
+import { MfaGate } from './features/auth/MfaGate'
 import { OnboardingGuard } from './features/onboarding/OnboardingGuard'
 import { OnboardingPage } from './features/onboarding/OnboardingPage'
 import { MapPage } from './features/map/MapPage'
+import { SecurityPage } from './features/security/SecurityPage'
 
 export default function App() {
   return (
     <BrowserRouter>
       <LocaleGate>
         <AuthProvider>
-          <Routes>
-            <Route path="/" element={<Navigate to="/map" replace />} />
-            <Route
-              path="/map"
-              element={
-                <OnboardingGuard>
-                  <MapPage />
-                </OnboardingGuard>
-              }
-            />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/verify" element={<VerifyPage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
-            <Route
-              path="/onboarding"
-              element={
-                <RequireAuth>
-                  <OnboardingPage />
-                </RequireAuth>
-              }
-            />
-            <Route path="*" element={<Navigate to="/map" replace />} />
-          </Routes>
+          <MfaGate>
+            <Routes>
+              <Route path="/" element={<Navigate to="/map" replace />} />
+              <Route
+                path="/map"
+                element={
+                  <OnboardingGuard>
+                    <MapPage />
+                  </OnboardingGuard>
+                }
+              />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/login/2fa" element={<TwoFactorPage />} />
+              <Route path="/verify" element={<VerifyPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route
+                path="/onboarding"
+                element={
+                  <RequireAuth>
+                    <OnboardingPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/settings/security"
+                element={
+                  <RequireAuth>
+                    <OnboardingGuard>
+                      <SecurityPage />
+                    </OnboardingGuard>
+                  </RequireAuth>
+                }
+              />
+              <Route path="*" element={<Navigate to="/map" replace />} />
+            </Routes>
+          </MfaGate>
         </AuthProvider>
       </LocaleGate>
     </BrowserRouter>
