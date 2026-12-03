@@ -4,8 +4,9 @@ Mapas y navegación simples, con datos libres de OpenStreetMap.
 La primera ciudad de prueba es **La Paz, Baja California Sur**.
 
 Esta parte incluye el mapa base, las cuentas con verificación por correo, la
-recuperación de contraseña, el onboarding y la protección en dos pasos con
-códigos de respaldo y sesiones. Todavía no hay rutas, búsqueda ni voz.
+recuperación de contraseña, el onboarding, la protección en dos pasos, el perfil
+con avatar y usuario único, la exportación de datos y la eliminación de cuenta.
+Todavía no hay rutas, búsqueda ni voz.
 
 ---
 
@@ -79,8 +80,9 @@ recuperación de contraseña. No se envía nada a Internet.
 
    Debes ver los servicios `nortia-db`, `nortia-auth`, `nortia-rest`,
    `nortia-realtime`, `nortia-storage`, `nortia-meta`, `nortia-studio`,
-   `nortia-kong`, `nortia-mailhog` y `nortia-mail-templates`. Los que tengan
-   chequeo deben decir `healthy` o `running`.
+   `nortia-kong`, `nortia-mailhog`, `nortia-mail-templates` y
+   `nortia-functions`. Los que tengan chequeo deben decir `healthy` o
+   `running`.
 
 2. **La API de acceso responde:**
 
@@ -112,6 +114,11 @@ recuperación de contraseña. No se envía nada a Internet.
    app, se muestran 8 códigos de respaldo de un solo uso. La próxima vez que
    entres, la app pedirá el segundo paso. En **Dispositivos conectados** puedes
    cerrar todas las sesiones.
+
+   **Opcional: perfil y datos.** En **Ajustes → Perfil** cambia tu nombre,
+   usuario único, foto e idioma. La foto se recorta a 400 × 400. En
+   **Ajustes → Zona de peligro** puedes descargar un ZIP con tus datos (válido
+   24 horas) o eliminar tu cuenta escribiendo `ELIMINAR` y confirmando.
 
 6. **El crédito lleva al sitio correcto:** haz clic en el crédito y debe abrir
    `openstreetmap.org/copyright` en otra pestaña.
@@ -193,7 +200,7 @@ incluidas las cuentas y los archivos. Úsalo solo cuando quieras empezar de cero
 Nortia/
 ├─ apps/
 │  ├─ web/            # la app de mapas (React + Vite + MapLibre)
-│  │  └─ src/features # auth, onboarding, mapa y seguridad
+│  │  └─ src/features # auth, onboarding, mapa, seguridad y perfil
 │  └─ admin/          # el panel del equipo
 ├─ e2e/               # pruebas de navegador (Playwright)
 ├─ packages/
@@ -202,7 +209,7 @@ Nortia/
 │     └─ src/styles/  # tokens oficiales de Nortia
 ├─ infra/
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0011
+│  │  ├─ migrations/  # 0001–0012
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -210,7 +217,7 @@ Nortia/
 │  │  ├─ db.sh        # migrate, reset, check, admin
 │  │  └─ rls-test.mjs # prueba RLS y Storage
 │  ├─ docker-compose.yml
-│  └─ volumes/        # configuración de Supabase y plantillas de correo
+│  └─ volumes/        # configuración de Supabase, plantillas y funciones Edge
 ├─ design/
 │  ├─ DESIGN.md       # sistema de diseño generado con Stitch
 │  └─ README.md       # cómo diseñar pantallas nuevas
@@ -234,11 +241,11 @@ Los tokens de color, letra y espacio viven en
 
 ## 6. Supabase local, sin sustos
 
-Usamos una versión recortada de Supabase: **8 servicios de Supabase** y un tope
-total de **3 GB de memoria**. El servicio extra se llama `meta`; es un pequeño ayudante
-que Studio necesita para leer las tablas. **Mailhog** y **mail-templates** son
-aparte: reciben los correos y sirven la plantilla del código; usan 80 MB en
-total y no cuentan dentro de los 3 GB de Supabase.
+Usamos una versión recortada de Supabase: **9 servicios de Supabase** y un tope
+total de **3.25 GB (3328 MB)**. El servicio `meta` es un pequeño ayudante que
+Studio necesita para leer las tablas; `functions` ejecuta las exportaciones y el
+borrado de cuenta. **Mailhog** y **mail-templates** son aparte: reciben los
+correos y sirven la plantilla del código; usan 80 MB en total.
 
 | Servicio | Para qué sirve | Tope |
 | --- | --- | --- |
@@ -250,6 +257,7 @@ total y no cuentan dentro de los 3 GB de Supabase.
 | `kong` | Puerta de entrada. | 256 MB |
 | `rest` | API automática de la base. | 192 MB |
 | `meta` | Ayudante de Studio. | 192 MB |
+| `functions` | Exportación ZIP y borrado de cuenta. | 256 MB |
 | `mailhog` | Recibe los correos de registro, recuperación y 2FA. | 64 MB |
 | `mail-templates` | Sirve la plantilla del código por correo. | 16 MB |
 
@@ -290,6 +298,7 @@ pnpm db:check
 | `0009_seed.sql` | 12 categorías de POI (incluida recarga EV) y 4 ajustes globales. |
 | `0010_onboarding.sql` | `profiles.onboarded_at`: cuándo terminó el onboarding cada persona. |
 | `0011_security.sql` | Método de 2FA en `user_settings` y función segura para listar sesiones. |
+| `0012_profile_exports.sql` | `profiles.username` único, disponibilidad de usuario y exportación de datos. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -367,7 +376,9 @@ comprobaciones**.
 | `/forgot-password` | Sin cuenta | Pedir un enlace de recuperación. |
 | `/reset-password` | Enlace válido | Crear una contraseña nueva. |
 | `/onboarding` | Cuenta verificada | Idioma, ubicación, rendimiento y cierre. |
+| `/settings/profile` | Cuenta verificada | Nombre, usuario único, avatar de 400 × 400 e idioma. |
 | `/settings/security` | Cuenta verificada | Activar 2FA, ver códigos de respaldo y cerrar sesiones. |
+| `/settings/danger-zone` | Cuenta verificada | Exportar los datos o eliminar la cuenta. |
 
 **Reglas de esta parte:**
 
@@ -390,6 +401,14 @@ comprobaciones**.
   app. Así se evita que una sesión robada quite la protección.
 - **Cerrar todas las sesiones** revoca los refresh tokens; las otras pestañas
   tendrán que entrar de nuevo cuando renueven la sesión.
+- El **usuario** es único y privado. Se guarda en minúsculas, con 3 a 24
+  caracteres, números o guion bajo. El avatar se recorta a **400 × 400** y se
+  guarda como JPEG.
+- **Exportar mis datos** genera un ZIP con perfil, ajustes, lugares, fotos,
+  recorridos y aceptaciones legales. La descarga vence a las **24 horas**.
+- **Eliminar mi cuenta** pide escribir `ELIMINAR` y una confirmación final.
+  Borra la cuenta, sus datos y sus archivos; deja una auditoría con el correo
+  hasheado y la fecha de aceptación de ToS si existe.
 - Los mensajes de error son amables; los detalles técnicos solo quedan en la
   consola de desarrollo.
 
@@ -415,6 +434,25 @@ nunca guarda esos secretos en sus propias tablas.
 > entrada de la app. TOTP sí usa la verificación AAL2 de Supabase. Para esta
 > etapa local se eligió esa compuerta simple; endurecer el correo con reglas RLS
 > exigiría tocar todas las políticas y quedó fuera de este alcance.
+
+**Exportación y borrado.** Las funciones viven en
+`infra/volumes/functions/` y se ejecutan en el contenedor `nortia-functions`
+(Edge Runtime). La exportación:
+- Reúne los datos con la función `export_user_data` (solo `service_role`).
+- Descarga las fotos y el avatar, y crea el ZIP en memoria.
+- Limita el archivo a **50 MB** (`EXPORT_MAX_BYTES`) y lo sube a `user-exports`.
+- Devuelve una URL firmada válida **24 horas** y registra la fila en
+  `data_exports`.
+
+El borrado:
+- Verifica la sesión, limpia los archivos de Storage y elimina `auth.users`.
+- Guarda en `admin_audit_log` un `email_hash` con HMAC-SHA256 (nunca el correo
+  claro), la fecha de aceptación de ToS si existe y la fecha de borrado.
+- La clave para hashear vive en `DELETION_HASH_SECRET`; no se expone al
+  navegador.
+
+Si actualizas desde la parte 3.2, corre `pnpm run setup` para que se genere
+`DELETION_HASH_SECRET` en tu `.env`; el valor no se comparte con el navegador.
 
 ---
 
@@ -444,11 +482,12 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 17 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 21 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
-correo, códigos de respaldo y dispositivos conectados.
+correo, códigos de respaldo, dispositivos conectados, perfil, zona de peligro,
+exportación lista y confirmación de eliminación.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -583,6 +622,30 @@ Porque el CLI de Supabase no está instalado y nuestro Supabase es un Docker
 propio. El equivalente es `pnpm db:reset`; hace lo mismo con las tablas de
 Nortia sin tocar `auth`, `storage` ni `realtime`.
 
+**No puedo exportar o eliminar mi cuenta**
+
+Comprueba que `nortia-functions` esté encendido:
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml ps functions
+docker compose --env-file .env -f infra/docker-compose.yml logs --tail=100 functions
+```
+
+Si cambiaste el código de una función, reinicia el contenedor; Edge Runtime
+cachea los trabajadores:
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml restart functions
+```
+
+También revisa que `.env` tenga `DELETION_HASH_SECRET` y que
+`SUPABASE_PUBLIC_URL` sea `http://localhost:8010`.
+
+**La descarga de la exportación da 403 o conexión rechazada**
+
+La URL firmada debe apuntar a `http://localhost:8010`, no a la dirección interna
+`kong:8000`. Revisa `SUPABASE_PUBLIC_URL` y reinicia `functions` y `kong`.
+
 **Stitch dice "API key not valid"**
 
 La clave del servidor MCP de tu editor no es válida. La app no se ve afectada.
@@ -610,10 +673,14 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   onboarding, llega al mapa, prueba el aviso de invitado, el correo repetido y
   la recuperación. También activa 2FA por correo, activa TOTP, entra con un
   código de app y con un código de respaldo, cambia de método, lo desactiva y
-  comprueba que cerrar todas las sesiones invalida el refresh token. Al terminar
-  borra la cuenta y los correos de prueba. Para esa prueba deben estar encendidos
-  Supabase, Mailhog y `mail-templates`. En simple: es como si una persona
-  abriera las páginas y recorriera el flujo real.
+  comprueba que cerrar todas las sesiones invalida el refresh token. También
+  edita el perfil, comprueba que el usuario único rechaza duplicados, sube un
+  avatar y verifica que mida 400 × 400. Por último exporta un ZIP con lugares,
+  foto, track y aceptación legal, y elimina una cuenta comprobando la cascada,
+  el borrado de Storage y la auditoría con el correo hasheado. Al terminar borra
+  las cuentas y los correos de prueba. Para esas pruebas deben estar encendidos
+  Supabase, Mailhog, `mail-templates` y `functions`. En simple: es como si una
+  persona abriera las páginas y recorriera el flujo real.
 - **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers, semillas,
   buckets y políticas de Storage. En simple: es el control de calidad de la
   base de datos.

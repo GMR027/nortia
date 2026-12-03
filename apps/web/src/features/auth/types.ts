@@ -1,6 +1,8 @@
 export type Profile = {
   id: string
   display_name: string | null
+  username: string | null
+  avatar_url: string | null
   role: 'user' | 'admin'
   onboarded_at: string | null
 }

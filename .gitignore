@@ -20,8 +20,7 @@ test-results/
 # Carpetas de trabajo de Supabase Studio
 infra/volumes/snippets/*
 !infra/volumes/snippets/.gitkeep
-infra/volumes/functions/*
-!infra/volumes/functions/.gitkeep
+# Las funciones Edge sí se versionan: son código de Nortia.
 
 # Datos locales (por si alguien cambia los volúmenes con nombre por carpetas)
 infra/volumes/db/data/

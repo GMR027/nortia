@@ -96,6 +96,39 @@ services:
           credentials: false
           max_age: 3600
 
+  # Funciones Edge: exportar datos y borrar cuenta.
+  - name: functions-v1
+    url: http://functions:9000/
+    routes:
+      - name: functions-v1-all
+        strip_path: true
+        paths:
+          - /functions/v1/
+    plugins:
+      - name: cors
+        config:
+          origins:
+            - '*'
+          methods:
+            - GET
+            - POST
+            - OPTIONS
+          headers:
+            - Accept
+            - Authorization
+            - Content-Type
+            - apikey
+            - x-client-info
+            - accept-profile
+            - content-profile
+            - x-retry-count
+            - x-supabase-api-version
+          exposed_headers:
+            - Content-Range
+            - Range
+          credentials: false
+          max_age: 3600
+
   # API automática de la base de datos.
   - name: rest-v1
     url: http://rest:3000/

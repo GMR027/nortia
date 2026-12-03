@@ -11,6 +11,7 @@
   "authSignUp": "Create account",
   "authSignOut": "Sign out",
   "securitySettings": "Security",
+  "settings": "Settings",
   "greeting": "Hi, {{name}}",
   "guestTitle": "Create a free account",
   "guestBody": "Save your places and come back to them from any device.",

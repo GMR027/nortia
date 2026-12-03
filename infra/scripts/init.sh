@@ -132,7 +132,7 @@ if is_empty "$DASHBOARD_PASSWORD"; then
 fi
 
 # Secretos internos de los servicios.
-for KEY in PG_META_CRYPTO_KEY SECRET_KEY_BASE REALTIME_RELEASE_COOKIE S3_PROTOCOL_ACCESS_KEY_SECRET; do
+for KEY in PG_META_CRYPTO_KEY SECRET_KEY_BASE REALTIME_RELEASE_COOKIE S3_PROTOCOL_ACCESS_KEY_SECRET DELETION_HASH_SECRET; do
   VALUE="$(get_env "$KEY")"
   if is_empty "$VALUE"; then
     set_env "$KEY" "$(random_hex 32)"

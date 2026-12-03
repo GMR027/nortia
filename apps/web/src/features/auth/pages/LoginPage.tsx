@@ -33,12 +33,15 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false)
 
   const resetSuccess = searchParams.get('reset') === '1'
-  const authNotice =
+  const [authNotice] = useState<string | null>(() =>
     typeof window !== 'undefined'
       ? window.sessionStorage.getItem('nortia.authNotice')
-      : null
+      : null,
+  )
   const allSessionsClosed =
     searchParams.get('allSessions') === '1' || authNotice === 'allSessions'
+  const accountDeleted =
+    searchParams.get('accountDeleted') === '1' || authNotice === 'accountDeleted'
 
   useEffect(() => {
     if (authNotice) window.sessionStorage.removeItem('nortia.authNotice')
@@ -165,12 +168,16 @@ export function LoginPage() {
       }
     >
       <form onSubmit={handleSubmit} noValidate className="grid gap-5">
-        {resetSuccess || allSessionsClosed ? (
+        {resetSuccess || allSessionsClosed || accountDeleted ? (
           <p
             role="status"
             className="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-base leading-snug text-success"
           >
-            {resetSuccess ? t('passwordUpdated') : t('allSessionsClosed')}
+            {accountDeleted
+              ? t('accountDeleted')
+              : resetSuccess
+                ? t('passwordUpdated')
+                : t('allSessionsClosed')}
           </p>
         ) : null}
 

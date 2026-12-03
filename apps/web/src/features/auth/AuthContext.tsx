@@ -65,6 +65,7 @@ type AuthContextValue = {
   signUp: (email: string, password: string, locale: string) => Promise<SignUpResult>
   signOut: () => Promise<void>
   discardLocalSession: () => Promise<void>
+  clearSession: () => void
   resetPassword: (email: string) => Promise<SimpleResult>
   updatePassword: (password: string) => Promise<SimpleResult>
   resendVerification: (email: string) => Promise<SimpleResult>
@@ -113,7 +114,7 @@ const EMPTY_SECURITY: SecurityState = {
 async function fetchProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, display_name, role, onboarded_at')
+    .select('id, display_name, username, avatar_url, role, onboarded_at')
     .eq('id', userId)
     .maybeSingle()
 
@@ -165,6 +166,16 @@ async function fetchSecurity(userId: string): Promise<SecurityState> {
 
 function hasPendingTotp(security: SecurityState): boolean {
   return security.method === 'totp' && security.aal?.nextLevel === 'aal2' && security.aal?.currentLevel !== 'aal2'
+}
+
+function clearStoredAuthSession() {
+  if (typeof window === 'undefined') return
+
+  for (const key of Object.keys(window.localStorage)) {
+    if (key.startsWith('sb-') && key.includes('-auth-token')) {
+      window.localStorage.removeItem(key)
+    }
+  }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -267,15 +278,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut({ scope: 'local' })
-    setSession(null)
-    setUser(null)
-    setProfile(null)
-    setSecurity(EMPTY_SECURITY)
+    try {
+      await supabase.auth.signOut({ scope: 'local' })
+    } finally {
+      clearStoredAuthSession()
+      setSession(null)
+      setUser(null)
+      setProfile(null)
+      setSecurity(EMPTY_SECURITY)
+    }
   }, [])
 
   const discardLocalSession = useCallback(async () => {
-    await supabase.auth.signOut({ scope: 'local' })
+    try {
+      await supabase.auth.signOut({ scope: 'local' })
+    } finally {
+      clearStoredAuthSession()
+      setSession(null)
+      setUser(null)
+      setProfile(null)
+      setSecurity(EMPTY_SECURITY)
+    }
+  }, [])
+
+  const clearSession = useCallback(() => {
+    supabase.auth.stopAutoRefresh()
+    clearStoredAuthSession()
     setSession(null)
     setUser(null)
     setProfile(null)
@@ -484,6 +512,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOutEverywhere = useCallback(async (): Promise<SimpleResult> => {
     const { error } = await supabase.auth.signOut({ scope: 'global' })
     if (!error) {
+      clearStoredAuthSession()
       setSession(null)
       setUser(null)
       setProfile(null)
@@ -513,6 +542,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUp,
       signOut,
       discardLocalSession,
+      clearSession,
       resetPassword,
       updatePassword,
       resendVerification,
@@ -548,6 +578,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUp,
       signOut,
       discardLocalSession,
+      clearSession,
       resetPassword,
       updatePassword,
       resendVerification,

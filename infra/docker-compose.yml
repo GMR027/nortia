@@ -364,6 +364,29 @@ services:
       retries: 6
       start_period: 30s
 
+  # Funciones Edge para exportar datos y borrar la cuenta.
+  # En simple: pequeñas tareas de servidor que necesitan permisos especiales.
+  functions:
+    container_name: nortia-functions
+    image: supabase/edge-runtime:v1.80.0
+    restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 256m
+    logging: *default-logging
+    environment:
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL}
+      JWT_SECRET: ${JWT_SECRET}
+      DELETION_HASH_SECRET: ${DELETION_HASH_SECRET}
+      EXPORT_MAX_BYTES: ${EXPORT_MAX_BYTES:-52428800}
+      VERIFY_JWT: "false"
+    volumes:
+      - ./volumes/functions:/home/deno/functions
+      - deno-cache:/root/.cache/deno
+    command: ["start", "--main-service", "/home/deno/functions/main"]
+
   # La puerta de entrada: recibe las peticiones y las reparte.
   # En simple: es la recepcionista que sabe a qué oficina va cada visita.
   kong:
@@ -383,6 +406,8 @@ services:
       storage:
         condition: service_started
       studio:
+        condition: service_started
+      functions:
         condition: service_started
     environment:
       KONG_DATABASE: "off"
@@ -418,3 +443,4 @@ volumes:
   db-data:
   db-config:
   storage-data:
+  deno-cache:

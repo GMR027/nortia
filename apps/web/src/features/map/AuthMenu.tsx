@@ -38,8 +38,8 @@ export function AuthMenu() {
       <span className="max-w-[14rem] truncate text-base text-map-muted">
         {t('greeting', { name })}
       </span>
-      <Link to="/settings/security" className={textLinkClass}>
-        {t('securitySettings')}
+      <Link to="/settings/profile" className={textLinkClass}>
+        {t('settings')}
       </Link>
       <button type="button" className={secondaryLinkClass} onClick={() => void handleSignOut()}>
         {t('authSignOut')}

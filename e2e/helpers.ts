@@ -100,6 +100,7 @@ export async function waitForEmailCode(
 export async function createConfirmedUser(
   email: string,
   password: string,
+  username?: string,
 ): Promise<string> {
   const env = readEnv()
   const baseUrl = env.SUPABASE_URL
@@ -125,7 +126,33 @@ export async function createConfirmedUser(
 
   const data = (await response.json()) as { id: string }
 
-  await fetch(`${baseUrl}/rest/v1/profiles?id=eq.${data.id}`, {
+  await fetch(`${baseUrl}/rest/v1/profiles?on_conflict=id`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=minimal',
+    },
+    body: JSON.stringify({
+      id: data.id,
+      display_name: email.split('@')[0],
+      onboarded_at: new Date().toISOString(),
+      ...(username ? { username } : {}),
+    }),
+  })
+
+  return data.id
+}
+
+export async function setUsername(userId: string, username: string): Promise<void> {
+  const env = readEnv()
+  const baseUrl = env.SUPABASE_URL
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SERVICE_ROLE_KEY
+
+  if (!baseUrl || !serviceKey) return
+
+  await fetch(`${baseUrl}/rest/v1/profiles?id=eq.${userId}`, {
     method: 'PATCH',
     headers: {
       apikey: serviceKey,
@@ -133,10 +160,36 @@ export async function createConfirmedUser(
       'Content-Type': 'application/json',
       Prefer: 'return=minimal',
     },
-    body: JSON.stringify({ onboarded_at: new Date().toISOString() }),
+    body: JSON.stringify({ username }),
   })
+}
 
-  return data.id
+export async function getProfile(userId: string): Promise<{
+  display_name: string | null
+  username: string | null
+  avatar_url: string | null
+} | null> {
+  const env = readEnv()
+  const baseUrl = env.SUPABASE_URL
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SERVICE_ROLE_KEY
+
+  if (!baseUrl || !serviceKey) return null
+
+  const response = await fetch(
+    `${baseUrl}/rest/v1/profiles?select=display_name,username,avatar_url&id=eq.${userId}`,
+    {
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+    },
+  )
+
+  if (!response.ok) return null
+  const data = (await response.json()) as Array<{
+    display_name: string | null
+    username: string | null
+    avatar_url: string | null
+  }>
+
+  return data[0] ?? null
 }
 
 export async function setTwoFactorMethod(
@@ -169,6 +222,43 @@ export async function deleteUser(userId: string): Promise<void> {
   if (!baseUrl || !serviceKey) return
 
   try {
+    const objectsResponse = await fetch(
+      `${baseUrl}/rest/v1/objects?select=bucket_id,name&name=like.${encodeURIComponent(`${userId}/%`)}`,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          'Accept-Profile': 'storage',
+        },
+      },
+    )
+
+    if (objectsResponse.ok) {
+      const objects = (await objectsResponse.json()) as Array<{
+        bucket_id: string
+        name: string
+      }>
+
+      const byBucket = new Map<string, string[]>()
+      for (const object of objects) {
+        const paths = byBucket.get(object.bucket_id) ?? []
+        paths.push(object.name)
+        byBucket.set(object.bucket_id, paths)
+      }
+
+      for (const [bucket, paths] of byBucket) {
+        for (const path of paths) {
+          await fetch(`${baseUrl}/storage/v1/object/${bucket}/${path}`, {
+            method: 'DELETE',
+            headers: {
+              apikey: serviceKey,
+              Authorization: `Bearer ${serviceKey}`,
+            },
+          })
+        }
+      }
+    }
+
     await fetch(`${baseUrl}/auth/v1/admin/users/${userId}`, {
       method: 'DELETE',
       headers: {

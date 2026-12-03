@@ -13,6 +13,8 @@ import { OnboardingGuard } from './features/onboarding/OnboardingGuard'
 import { OnboardingPage } from './features/onboarding/OnboardingPage'
 import { MapPage } from './features/map/MapPage'
 import { SecurityPage } from './features/security/SecurityPage'
+import { ProfilePage } from './features/profile/ProfilePage'
+import { DangerZonePage } from './features/settings/DangerZonePage'
 
 export default function App() {
   return (
@@ -44,12 +46,33 @@ export default function App() {
                   </RequireAuth>
                 }
               />
+              <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
+              <Route
+                path="/settings/profile"
+                element={
+                  <RequireAuth>
+                    <OnboardingGuard>
+                      <ProfilePage />
+                    </OnboardingGuard>
+                  </RequireAuth>
+                }
+              />
               <Route
                 path="/settings/security"
                 element={
                   <RequireAuth>
                     <OnboardingGuard>
                       <SecurityPage />
+                    </OnboardingGuard>
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/settings/danger-zone"
+                element={
+                  <RequireAuth>
+                    <OnboardingGuard>
+                      <DangerZonePage />
                     </OnboardingGuard>
                   </RequireAuth>
                 }

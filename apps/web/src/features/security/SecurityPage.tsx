@@ -7,6 +7,7 @@ import { mapAuthError } from '../auth/authErrors'
 import { FormAlert } from '../auth/FormAlert'
 import { FormField } from '../auth/FormField'
 import { MailhogLink } from '../auth/MailhogLink'
+import { SettingsNav } from '../settings/SettingsNav'
 import type { SessionInfo, TotpEnrollment } from '../auth/types'
 
 const primaryButtonClass =
@@ -748,6 +749,8 @@ export function SecurityPage() {
             {t('settings:securitySubtitle')}
           </p>
         </header>
+
+        <SettingsNav />
 
         <div className="mt-6 grid gap-5">
           {twoFactorMethod === 'none' ? (

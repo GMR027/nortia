@@ -15,11 +15,13 @@ para un solo equipo, no para producción.
 | `kong` | `kong:3.9.5` | `8010` | 256 MB |
 | `rest` | `postgrest/postgrest` | vía Kong | 192 MB |
 | `meta` | `supabase/postgres-meta` | interno | 192 MB |
+| `functions` | `supabase/edge-runtime:v1.80.0` | vía Kong | 256 MB |
 | `mailhog` | `mailhog/mailhog` | `1025` SMTP / `8025` web | 64 MB |
 | `mail-templates` | `nginx:alpine` | interno | 16 MB |
 
-Total de Supabase: **3 GB** (3072 MB), el tope que pediste. Mailhog y
-`mail-templates` son servicios de apoyo y suman **80 MB** aparte.
+Total de Supabase: **3.25 GB** (3328 MB). Mailhog y `mail-templates` son
+servicios de apoyo y suman **80 MB** aparte. El aumento de 256 MB corresponde a
+Edge Functions, aprobado para que el ZIP de exportación tenga memoria suficiente.
 
 ## Puertas de entrada
 
@@ -28,6 +30,7 @@ Total de Supabase: **3 GB** (3072 MB), el tope que pediste. Mailhog y
 - `http://localhost:8010/rest/v1` → API de la base de datos.
 - `http://localhost:8010/storage/v1` → archivos y fotos.
 - `http://localhost:8010/realtime/v1` → avisos en vivo.
+- `http://localhost:8010/functions/v1` → funciones Edge.
 - `http://localhost:8025` → Mailhog, el buzón local de correo.
 
 ## Correo local
@@ -42,15 +45,16 @@ tal cual en producción.
 - `docker-compose.yml`: los servicios, límites y dependencias.
 - `volumes/api/kong.template.yml`: rutas de entrada.
 - `volumes/templates/*.html`: plantillas que Auth lee por HTTP.
+- `volumes/functions/`: router y funciones Edge (`export-data`, `delete-account`).
 - `volumes/db/*.sql`: preparación inicial de la base (roles, JWT, Realtime).
 - `scripts/init.sh`: crea `.env`, genera llaves y contraseñas.
 - `scripts/db.sh`: aplica migraciones, resetea, revisa y marca admins.
 
 ## Migraciones
 
-- `supabase/migrations/0001_extensions.sql` … `0011_security.sql`: el esquema de
-  Nortia, sus índices, triggers, RLS, buckets de Storage, semillas y el estado
-  de 2FA/sesiones.
+- `supabase/migrations/0001_extensions.sql` … `0012_profile_exports.sql`: el
+  esquema de Nortia, sus índices, triggers, RLS, buckets de Storage, semillas,
+  el estado de 2FA/sesiones y el perfil/exportación.
 - `supabase/backfill.sql`: crea perfiles y preferencias para cuentas que ya
   existían.
 - `supabase/check.sql`: comprueba tablas, RLS, funciones, semillas y Storage.
@@ -77,6 +81,25 @@ otro stack.
 Los datos se guardan en volúmenes con nombre (`db-data`, `db-config`,
 `storage-data`). `pnpm supabase:down` los conserva; `pnpm supabase:reset` los
 borra. `pnpm db:reset` solo reconstruye las tablas de la app.
+
+## Funciones Edge
+
+El contenedor `functions` usa `supabase/edge-runtime:v1.80.0`, monta
+`volumes/functions` y escucha dentro de Docker en el puerto 9000. Kong publica
+`/functions/v1/`. Las funciones verifican el JWT de la persona; el borrado usa
+la clave de servicio solo dentro del contenedor.
+
+Variables propias en `.env`:
+
+- `DELETION_HASH_SECRET`: clave para hashear el correo en la auditoría.
+  `pnpm run setup` la genera si falta.
+- `EXPORT_MAX_BYTES`: tamaño máximo del ZIP (50 MB por defecto).
+
+Edge Runtime cachea los trabajadores. Después de cambiar una función:
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml restart functions
+```
 
 ## Nota sobre las versiones
 
