@@ -85,7 +85,8 @@ al final de `pnpm setup`; también queda guardada en `.env` como
    Debe devolver un texto parecido a `{"name":"GoTrue", ...}`.
 
 3. **Studio abre:** entra a http://localhost:8010, escribe el usuario y la
-   contraseña, y verás el panel de Supabase.
+   contraseña, y verás el panel de Supabase. En **Table Editor** deben aparecer
+   las 20 tablas de Nortia.
 
 4. **La app abre:** entra a http://localhost:5173. La primera vez te pedirá
    elegir idioma; elige **Español**. Después debes ver el texto
@@ -121,6 +122,15 @@ al final de `pnpm setup`; también queda guardada en `.env` como
    Vuelve a **Español** y haz lo mismo en el panel:
    `pnpm dev:admin` → http://localhost:5174.
 
+9. **La base está completa:**
+
+   ```bash
+   pnpm db:check
+   ```
+
+   Debe mostrar **20 tablas**, **12 categorías**, **4 ajustes** y **RLS activo**.
+   En Studio → Table Editor deben aparecer todas las tablas.
+
 > El mapa se ve vacío a propósito: todavía no hay tiles (las "fotos" del mapa).
 > En la siguiente parte generaremos los de La Paz.
 
@@ -134,15 +144,21 @@ pnpm dev:admin       # panel en 5174
 pnpm supabase:up     # encender Supabase
 pnpm supabase:down   # apagar Supabase (no borra datos)
 pnpm supabase:logs   # ver qué está pasando
-pnpm supabase:reset  # borrar datos y empezar de cero (¡cuidado!)
+pnpm supabase:reset  # borrar TODO el stack, cuentas y archivos (¡cuidado!)
+pnpm db:migrate      # aplicar migraciones pendientes
+pnpm db:reset        # borrar y reconstruir solo las tablas de Nortia
+pnpm db:check        # revisar tablas, RLS y semillas
+pnpm db:admin tu@correo.com # marcar una cuenta como administradora
 pnpm test            # pruebas rápidas (Vitest)
 pnpm test:e2e        # prueba la pantalla en un navegador real (Playwright)
 pnpm typecheck       # revisar tipos de TypeScript
 pnpm build           # compilar para producción
 ```
 
-`pnpm supabase:reset` borra la base de datos y los archivos subidos. Úsalo solo
-cuando quieras empezar limpio.
+`pnpm db:reset` es el comando normal para la base de Nortia: borra las tablas de
+la app, pero conserva las cuentas de Auth, Storage y las extensiones.
+`pnpm supabase:reset` es más destructivo: borra todos los volúmenes de Docker,
+incluidas las cuentas y los archivos. Úsalo solo cuando quieras empezar de cero.
 
 ---
 
@@ -158,8 +174,14 @@ Nortia/
 │     ├─ src/i18n/    # textos es/en y selector de idioma
 │     └─ src/styles/  # tokens oficiales de Nortia
 ├─ infra/
+│  ├─ supabase/
+│  │  ├─ migrations/  # 0001–0008
+│  │  ├─ backfill.sql # perfiles para cuentas existentes
+│  │  └─ check.sql    # revisión del esquema
+│  ├─ scripts/
+│  │  ├─ init.sh
+│  │  └─ db.sh        # migrate, reset, check, admin
 │  ├─ docker-compose.yml
-│  ├─ scripts/init.sh
 │  └─ volumes/        # configuración de Supabase
 ├─ design/
 │  ├─ DESIGN.md       # sistema de diseño generado con Stitch
@@ -208,7 +230,63 @@ se pierden. Si usas `pnpm supabase:reset`, sí se borran.
 
 ---
 
-## 7. Idiomas y diseño
+## 7. Base de datos y migraciones
+
+Las tablas viven en `infra/supabase/migrations/` y se aplican con:
+
+```bash
+pnpm db:migrate
+pnpm db:check
+```
+
+| Archivo | Contenido |
+| --- | --- |
+| `0001_extensions.sql` | PostGIS, `pgcrypto` y `uuid-ossp` en el esquema `extensions`. |
+| `0002_enums.sql` | Roles, estados, modos de viaje y formatos. |
+| `0003_tables.sql` | Las 20 tablas con relaciones y timestamps. |
+| `0004_indexes.sql` | Índices normales, únicos, parciales y geográficos. |
+| `0005_triggers.sql` | `updated_at`, alta de perfil y preferencias. |
+| `0006_functions.sql` | `is_admin()`, `log_admin_action()` y protecciones. |
+| `0007_rls.sql` | Reglas de quién puede ver y cambiar cada fila. |
+| `0008_seed.sql` | 12 categorías de POI (incluida recarga EV) y 4 ajustes globales. |
+
+**`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
+las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
+perfiles y preferencias de las cuentas existentes. Pide confirmación; puedes
+saltarla con `pnpm db:reset -- --yes`.
+
+Es el equivalente a `supabase db reset` en nuestro Docker propio. El comando
+oficial no se usa porque el CLI no está instalado y podría levantar otro Supabase.
+
+**Primer administrador.** Después de registrar tu cuenta:
+
+```bash
+pnpm db:admin tu@correo.com
+```
+
+Eso cambia `profiles.role` a `admin`. Si haces un reset, los roles se pierden;
+las cuentas se conservan y basta con volver a ejecutar el comando.
+
+**RLS (seguridad por fila).** *En simple: son las reglas que deciden qué filas
+puede ver o cambiar cada persona.* Cada usuario ve sus perfiles, ajustes,
+lugares, fotos, tracks y tickets. El contenido público (categorías, avisos,
+legales, regiones y ajustes públicos) lo ve todo el mundo. El admin modera fotos,
+reportes, contenido y soporte; los tracks siguen siendo privados.
+
+**Verificación:**
+
+```bash
+pnpm db:check
+```
+
+Debe mostrar **20 tablas**, **RLS activo en las 20**, **12 categorías** y
+**4 ajustes globales**. En Studio → **Table Editor** deben aparecer las tablas.
+También verás `schema_migrations`: es la libreta interna del sistema de
+migraciones, no una tabla de la app.
+
+---
+
+## 8. Idiomas y diseño
 
 **Idiomas.** La primera visita pregunta si quieres español o inglés. La elección
 se guarda en el navegador y se puede cambiar en cualquier momento con el
@@ -246,7 +324,7 @@ El flujo para una pantalla nueva está en [`design/README.md`](design/README.md)
 
 ---
 
-## 8. Si algo no funciona
+## 9. Si algo no funciona
 
 **Docker no responde**
 
@@ -279,6 +357,32 @@ grep DASHBOARD_PASSWORD .env
 Es lo esperado en esta parte: el estilo no tiene tiles todavía. El texto y el
 crédito confirman que la app cargó.
 
+**El reset borró mi rol de admin**
+
+Las cuentas se conservan, pero los roles viven en las tablas de Nortia. Vuelve a
+ejecutar:
+
+```bash
+pnpm db:admin tu@correo.com
+```
+
+**Una migración falla o quiero empezar limpio**
+
+```bash
+pnpm db:reset
+pnpm db:check
+```
+
+`pnpm db:reset` borra solo las tablas de Nortia. Si el problema es de volúmenes,
+claves o cuentas, `pnpm supabase:reset` borra todo el stack y hay que volver a
+configurar. No uses el segundo si quieres conservar tus cuentas.
+
+**¿Por qué no uso `supabase db reset`?**
+
+Porque el CLI de Supabase no está instalado y nuestro Supabase es un Docker
+propio. El equivalente es `pnpm db:reset`; hace lo mismo con las tablas de
+Nortia sin tocar `auth`, `storage` ni `realtime`.
+
 **Stitch dice "API key not valid"**
 
 La clave del servidor MCP de tu editor no es válida. La app no se ve afectada.
@@ -295,7 +399,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
 
 ---
 
-## 9. Pruebas y calidad
+## 10. Pruebas y calidad
 
 - **Vitest** prueba la configuración de la ciudad, del mapa y de los idiomas.
   En simple: revisa que los datos clave no se rompan.
@@ -303,12 +407,14 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. En simple: es como si
   una persona abriera las dos páginas y revisara que todo esté ahí.
+- **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers y semillas.
+  En simple: es el control de calidad de la base de datos.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 
 ---
 
-## 10. Créditos legales
+## 11. Créditos legales
 
 El mapa siempre muestra:
 
@@ -320,7 +426,7 @@ Valhalla, Wikipedia y Piper.
 
 ---
 
-## 11. Git
+## 12. Git
 
 El proyecto ya tiene sus commits locales. Para conectarlo a GitHub:
 

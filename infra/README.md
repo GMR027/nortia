@@ -32,10 +32,33 @@ Total: **3 GB** (3072 MB), el tope que pediste.
 - `volumes/api/kong.template.yml`: rutas de entrada.
 - `volumes/db/*.sql`: preparación inicial de la base (roles, JWT, Realtime).
 - `scripts/init.sh`: crea `.env`, genera llaves y contraseñas.
+- `scripts/db.sh`: aplica migraciones, resetea, revisa y marca admins.
+
+## Migraciones
+
+- `supabase/migrations/0001_extensions.sql` … `0008_seed.sql`: el esquema de
+  Nortia, sus índices, triggers, RLS y semillas.
+- `supabase/backfill.sql`: crea perfiles y preferencias para cuentas que ya
+  existían.
+- `supabase/check.sql`: comprueba tablas, RLS, funciones y semillas.
+
+Comandos:
+
+```bash
+pnpm db:migrate
+pnpm db:reset
+pnpm db:check
+pnpm db:admin tu@correo.com
+```
+
+`0001` se aplica con `supabase_admin` porque PostGIS necesita superusuario; el
+resto con `postgres`. `pnpm db:reset` borra solo el esquema `public` y conserva
+`auth`, `storage`, `realtime` y las extensiones. `supabase db reset` no se usa
+porque el CLI no está instalado y podría levantar otro stack.
 
 Los datos se guardan en volúmenes con nombre (`db-data`, `db-config`,
 `storage-data`). `pnpm supabase:down` los conserva; `pnpm supabase:reset` los
-borra.
+borra. `pnpm db:reset` solo reconstruye las tablas de la app.
 
 ## Nota sobre las versiones
 

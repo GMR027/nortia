@@ -19,7 +19,11 @@
     "supabase:up": "docker compose --env-file .env -f infra/docker-compose.yml up -d",
     "supabase:down": "docker compose --env-file .env -f infra/docker-compose.yml down",
     "supabase:reset": "docker compose --env-file .env -f infra/docker-compose.yml down -v",
-    "supabase:logs": "docker compose --env-file .env -f infra/docker-compose.yml logs -f --tail=100"
+    "supabase:logs": "docker compose --env-file .env -f infra/docker-compose.yml logs -f --tail=100",
+    "db:migrate": "bash infra/scripts/db.sh migrate",
+    "db:reset": "bash infra/scripts/db.sh reset",
+    "db:check": "bash infra/scripts/db.sh check",
+    "db:admin": "bash infra/scripts/db.sh admin"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2"
