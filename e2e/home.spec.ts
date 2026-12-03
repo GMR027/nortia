@@ -40,14 +40,14 @@ test('cambia entre español e inglés sin recargar', async ({ page }) => {
     page.getByRole('heading', { name: 'Nortia está despegando 🚀' }),
   ).toBeVisible()
 
-  await page.getByRole('combobox').selectOption('en')
+  await page.getByRole('combobox').first().selectOption('en')
   await expect(
     page.getByRole('heading', { name: 'Nortia is taking off 🚀' }),
   ).toBeVisible()
   await expect(page.getByText('Nortia · test map')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 
-  await page.getByRole('combobox').selectOption('es')
+  await page.getByRole('combobox').first().selectOption('es')
   await expect(
     page.getByRole('heading', { name: 'Nortia está despegando 🚀' }),
   ).toBeVisible()

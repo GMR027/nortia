@@ -11,8 +11,8 @@ El sistema usado allí es `assets/a304e3be7aed44a4bde12ae51f5b3c34` (Nortia).
 Las pantallas de esta parte son: **Ajustes · Seguridad**, **Verificación en dos
 pasos**, **Activar app de autenticación**, **Códigos de respaldo**, **Activar
 protección por correo**, **Dispositivos y sesiones**, **Ajustes · Perfil**,
-**Ajustes · Zona de peligro**, **Exportación lista** y **Confirmar eliminación
-de cuenta**.
+**Ajustes · Zona de peligro**, **Exportación lista**, **Confirmar eliminación de
+cuenta**, **Mapa principal**, **Créditos e información** y **Ajustes · Mapa**.
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.

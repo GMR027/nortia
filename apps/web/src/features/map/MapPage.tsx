@@ -2,11 +2,46 @@ import { useState } from 'react'
 import { INITIAL_CITY } from '@nortia/shared'
 import { LocaleSwitcher } from '@nortia/shared/i18n'
 import { useTranslation } from 'react-i18next'
-import { MapView } from '../../components/MapView'
 import { Attribution } from '../../components/Attribution'
 import { useAuth } from '../auth/AuthContext'
 import { AuthMenu } from './AuthMenu'
+import { MapControls } from './MapControls'
+import { useMap } from './MapContext'
+import { MapView } from './MapView'
 import { SavePlacePrompt, type SavePromptMode } from './SavePlacePrompt'
+
+function SelectionCard() {
+  const { t } = useTranslation('map')
+  const { selectedPoint, setSelectedPoint } = useMap()
+
+  if (!selectedPoint) return null
+
+  return (
+    <div
+      role="status"
+      className="absolute bottom-36 left-1/2 z-30 w-[min(22rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-xl border border-map-border bg-map-primary-strong/95 p-3 text-map-text shadow-panel backdrop-blur"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-base font-semibold">{t('selectionTitle')}</p>
+          <p className="mt-1 text-base text-map-muted">
+            {t('selectionCoordinates', {
+              lat: selectedPoint.latitude.toFixed(5),
+              lng: selectedPoint.longitude.toFixed(5),
+            })}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSelectedPoint(null)}
+          className="min-h-10 shrink-0 rounded-lg px-2 text-base text-map-muted underline decoration-map-muted/40 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          {t('selectionClose')}
+        </button>
+      </div>
+    </div>
+  )
+}
 
 export function MapPage() {
   const { t } = useTranslation('map')
@@ -63,6 +98,8 @@ export function MapPage() {
         </section>
       </div>
 
+      <MapControls />
+      <SelectionCard />
       <Attribution />
 
       {prompt ? <SavePlacePrompt mode={prompt} onClose={() => setPrompt(null)} /> : null}

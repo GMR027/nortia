@@ -96,12 +96,25 @@ Sombras:
 
 ## 6. Mapa
 
-- Fondo: #101820. Carreteras y etiquetas se definirán con los tiles de La Paz.
-- Ruta: #f2c200, 5 px, con borde navy-deep de 2 px para contraste.
-- Ubicación actual: #9cc4ff con halo navy-deep.
+Estilo **Mercedes 2013** (claro, por defecto):
+
+| Uso | Hex |
+| --- | --- |
+| Fondo / papel | `#e8e6df` |
+| Agua | `#a8c5d4` |
+| Carretera principal | `#ffffff` |
+| Borde de carretera | `#c8b878` |
+| Carretera secundaria | `#f5f2ea` |
+| Ruta | `#f2c200` |
+| Etiquetas | `#2e2e2e` / halo `#ffffff` |
+
+- **Noche:** fondo `#0b1a2b`, agua `#12364b`, carreteras `#2b3a49` y etiquetas `#e8e6df`.
+- **Satélite:** Sentinel-2 cloudless de EOX con etiquetas blancas y halo `#07111c`.
+- Ruta: `#f2c200`, 6 px, con borde blanco de 3 px para contraste.
+- Ubicación actual: `#9cc4ff` con halo navy-deep.
 - POIs: texto mist; nunca más de 12 etiquetas simultáneas en móvil.
-- 3D solo en gama alta y si el usuario lo permite.
-- El amarillo no se usa para edificios, agua ni zonas.
+- **3D disponible:** botón en el mapa, inicia en 2D y usa relieve AWS Terrain.
+- **Rotación activa:** la brújula vuelve al norte. El amarillo no se usa para edificios, agua ni zonas.
 
 ## 7. Accesibilidad
 

@@ -3,10 +3,10 @@
 Mapas y navegación simples, con datos libres de OpenStreetMap.
 La primera ciudad de prueba es **La Paz, Baja California Sur**.
 
-Esta parte incluye el mapa base, las cuentas con verificación por correo, la
-recuperación de contraseña, el onboarding, la protección en dos pasos, el perfil
-con avatar y usuario único, la exportación de datos y la eliminación de cuenta.
-Todavía no hay rutas, búsqueda ni voz.
+Esta parte incluye el mapa base con estilos Mercedes, noche y satélite, las
+cuentas con verificación por correo, la recuperación de contraseña, el onboarding,
+la protección en dos pasos, el perfil con avatar y usuario único, la exportación
+de datos y la eliminación de cuenta. Todavía no hay rutas, búsqueda ni voz.
 
 ---
 
@@ -97,10 +97,11 @@ recuperación de contraseña. No se envía nada a Internet.
    las 20 tablas de Nortia.
 
 4. **La app abre:** entra a http://localhost:5173. La primera vez te pedirá
-   elegir idioma; elige **Español**. Después debes ver el texto
-   **"Nortia está despegando 🚀"**, un fondo oscuro y, abajo a la derecha,
-   **"© OpenStreetMap contributors"**. Sin cuenta puedes explorar el mapa;
-   **Guardar lugar** te pedirá crear una cuenta.
+   elegir idioma; elige **Español**. Después debes ver las calles de La Paz con
+   el estilo Mercedes, el texto **"Nortia está despegando 🚀"** y, abajo a la
+   derecha, **"© OpenStreetMap contributors"**. Sin cuenta puedes explorar el
+   mapa; **Guardar lugar** te pedirá crear una cuenta. Prueba los controles de
+   zoom, la brújula, el botón **3D**, el selector de estilo y **Créditos**.
 
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
@@ -162,8 +163,10 @@ recuperación de contraseña. No se envía nada a Internet.
    comprobaciones** de seguridad y Storage. En Studio → Table Editor deben
    aparecer todas las tablas.
 
-> El mapa se ve vacío a propósito: todavía no hay tiles (las "fotos" del mapa).
-> En la siguiente parte generaremos los de La Paz.
+> Las calles, las etiquetas y el satélite se piden a OpenFreeMap y EOX. Usan
+> datos libres y no piden clave, pero **necesitan internet**. El relieve usa los
+> tiles públicos de AWS Terrain. Cuando generemos los tiles locales de La Paz,
+> el mismo estilo podrá apuntar a ellos sin cambiar la interfaz.
 
 ---
 
@@ -209,7 +212,7 @@ Nortia/
 │     └─ src/styles/  # tokens oficiales de Nortia
 ├─ infra/
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0012
+│  │  ├─ migrations/  # 0001–0013
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -299,6 +302,7 @@ pnpm db:check
 | `0010_onboarding.sql` | `profiles.onboarded_at`: cuándo terminó el onboarding cada persona. |
 | `0011_security.sql` | Método de 2FA en `user_settings` y función segura para listar sesiones. |
 | `0012_profile_exports.sql` | `profiles.username` único, disponibilidad de usuario y exportación de datos. |
+| `0013_map_preferences.sql` | Preferencias `map_style`, relieve y 3D en `user_settings`. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -377,6 +381,7 @@ comprobaciones**.
 | `/reset-password` | Enlace válido | Crear una contraseña nueva. |
 | `/onboarding` | Cuenta verificada | Idioma, ubicación, rendimiento y cierre. |
 | `/settings/profile` | Cuenta verificada | Nombre, usuario único, avatar de 400 × 400 e idioma. |
+| `/settings/map` | Cuenta verificada | Estilo del mapa y relieve. |
 | `/settings/security` | Cuenta verificada | Activar 2FA, ver códigos de respaldo y cerrar sesiones. |
 | `/settings/danger-zone` | Cuenta verificada | Exportar los datos o eliminar la cuenta. |
 
@@ -458,6 +463,26 @@ Si actualizas desde la parte 3.2, corre `pnpm run setup` para que se genere
 
 ## 9. Idiomas y diseño
 
+**Mapas.** El mapa usa MapLibre y tres estilos propios:
+
+- `apps/web/src/features/map/styles/mercedes2013.json`: fondo `#e8e6df`, agua
+  `#a8c5d4`, carreteras blancas con borde `#c8b878`, secundarias `#f5f2ea` y
+  ruta `#f2c200`.
+- `dark.json`: fondo azul marino, menos brillo y las mismas capas.
+- `satellite.json`: imagen de Sentinel-2 con etiquetas y ruta encima.
+
+Los tiles vienen de **OpenFreeMap** (calles, etiquetas y glifos Noto Sans), el
+satélite de **EOX Sentinel-2 cloudless** y el relieve de **AWS Terrain Tiles**.
+Son servicios públicos gratuitos sin clave, pero requieren internet. La licencia
+del satélite EOX es para uso no comercial; si el proyecto pasa a comercial, hay
+que cambiar de proveedor o usar tiles locales.
+
+El botón **i** abre la lista completa de créditos. El crédito de OpenStreetMap
+sigue siempre visible; en satélite también se muestra el crédito de EOX. La
+rotación está activa y la brújula vuelve al norte. **3D** inclina el mapa y
+activa el relieve; el estilo y el relieve se guardan en `user_settings`, y los
+invitados los recuerdan solo en su navegador.
+
 **Idiomas.** La primera visita pregunta si quieres español o inglés. La elección
 se guarda en el navegador y se puede cambiar en cualquier momento con el
 selector del mapa o del panel. El español es el idioma de respaldo.
@@ -482,12 +507,13 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 21 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 24 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
 correo, códigos de respaldo, dispositivos conectados, perfil, zona de peligro,
-exportación lista y confirmación de eliminación.
+exportación lista, confirmación de eliminación, mapa principal, créditos y
+ajustes de mapa.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -591,10 +617,18 @@ Faltan `VITE_SUPABASE_URL` o `VITE_SUPABASE_ANON_KEY` en `.env`. Corre
 `pnpm run setup` y reinicia `pnpm dev`. Vite lee el `.env` de la raíz del
 proyecto gracias a `envDir` en `apps/web/vite.config.ts`.
 
-**El mapa se ve vacío**
+**El mapa se ve vacío o sin calles**
 
-Es lo esperado en esta parte: el estilo no tiene tiles todavía. El texto y el
-crédito confirman que la app cargó.
+Las calles y el satélite se piden por internet a OpenFreeMap y EOX. Comprueba la
+conexión y mira la consola del navegador. Si estás sin conexión, el mapa solo
+mostrará el fondo del estilo hasta que vuelva la red. El relieve viene de AWS
+Terrain Tiles; si falla, el resto del mapa sigue funcionando.
+
+**No veo las etiquetas o el satélite**
+
+Revisa que `tiles.openfreemap.org` y `tiles.maps.eox.at` respondan desde el
+navegador. En redes muy restrictivas puede hacer falta cambiar de proveedor o
+usar los tiles locales de Tilemaker.
 
 **El reset borró mi rol de admin**
 
@@ -678,9 +712,12 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   avatar y verifica que mida 400 × 400. Por último exporta un ZIP con lugares,
   foto, track y aceptación legal, y elimina una cuenta comprobando la cascada,
   el borrado de Storage y la auditoría con el correo hasheado. Al terminar borra
-  las cuentas y los correos de prueba. Para esas pruebas deben estar encendidos
-  Supabase, Mailhog, `mail-templates` y `functions`. En simple: es como si una
-  persona abriera las páginas y recorriera el flujo real.
+  las cuentas y los correos de prueba. También comprueba el mapa a pantalla
+  completa, los tres estilos, el 3D, la brújula, el click, el botón **i** y que
+  Ajustes guarde estilo, relieve y 3D en la cuenta. Son **13 pruebas E2E**. Para
+  ejecutarlas deben estar encendidos Supabase, Mailhog, `mail-templates` y
+  `functions`, y el equipo necesita internet para los tiles. En simple: es como
+  si una persona abriera las páginas y recorriera el flujo real.
 - **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers, semillas,
   buckets y políticas de Storage. En simple: es el control de calidad de la
   base de datos.
@@ -701,8 +738,10 @@ El mapa siempre muestra:
 **© OpenStreetMap contributors**
 → https://www.openstreetmap.org/copyright
 
-Más adelante, el botón **i** del mapa tendrá la lista completa: OpenStreetMap,
-Valhalla, Wikipedia y Piper.
+El botón **i** del mapa abre la lista completa: OpenStreetMap, OpenFreeMap /
+OpenMapTiles, Sentinel-2 cloudless de EOX, AWS Terrain Tiles, Valhalla, Wikipedia
+y Piper. En el estilo satélite, el crédito de EOX también queda visible junto al
+de OpenStreetMap.
 
 ---
 

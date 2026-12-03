@@ -52,9 +52,9 @@ tal cual en producción.
 
 ## Migraciones
 
-- `supabase/migrations/0001_extensions.sql` … `0012_profile_exports.sql`: el
+- `supabase/migrations/0001_extensions.sql` … `0013_map_preferences.sql`: el
   esquema de Nortia, sus índices, triggers, RLS, buckets de Storage, semillas,
-  el estado de 2FA/sesiones y el perfil/exportación.
+  el estado de 2FA/sesiones, el perfil/exportación y las preferencias del mapa.
 - `supabase/backfill.sql`: crea perfiles y preferencias para cuentas que ya
   existían.
 - `supabase/check.sql`: comprueba tablas, RLS, funciones, semillas y Storage.

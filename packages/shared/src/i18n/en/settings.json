@@ -135,5 +135,24 @@
   "deleteConfirmButton": "Yes, delete my account",
   "deleting": "Deleting…",
   "deleteError": "We couldn't delete your account. Please try again.",
-  "deleteExact": "Type ELIMINAR exactly to continue."
+  "deleteExact": "Type ELIMINAR exactly to continue.",
+
+  "navMap": "Map",
+  "mapTitle": "Map",
+  "mapSubtitle": "Choose how you want to see streets and terrain.",
+  "mapStyleTitle": "Map style",
+  "mapStyleBody": "The style is saved to your account and you can also change it from the map.",
+  "mapStyleMercedes": "Mercedes 2013",
+  "mapStyleMercedesBody": "Light, calm and with the yellow route. It is the recommended style.",
+  "mapStyleDark": "Night",
+  "mapStyleDarkBody": "Deep navy backgrounds and less glare for driving at night.",
+  "mapStyleSatellite": "Satellite",
+  "mapStyleSatelliteBody": "Real imagery of the land; streets and labels stay on top.",
+  "mapRelief": "Relief",
+  "mapReliefBody": "Show mountains and terrain shadows.",
+  "map3dNote": "The map's 3D button tilts the view; you can return to 2D whenever you want.",
+  "saveMapPreferences": "Save preferences",
+  "savingMapPreferences": "Saving…",
+  "mapPreferencesSaved": "Done. Your map preferences are saved.",
+  "mapPreferencesError": "We couldn't save the preferences. Please try again."
 }

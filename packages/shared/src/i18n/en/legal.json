@@ -2,9 +2,19 @@
   "osmCredit": "© OpenStreetMap contributors",
   "osmCreditLabel": "OpenStreetMap copyright",
   "creditsTitle": "Credits",
+  "creditsIntro": "Nortia uses open data and tools. Thanks to everyone who maintains them.",
   "osm": "Map data: OpenStreetMap",
   "valhalla": "Routing: Valhalla",
   "wikipedia": "Text: Wikipedia",
   "piper": "Voice: Piper TTS",
-  "fullCredits": "View all credits"
+  "fullCredits": "View all credits",
+  "tiles": "Tiles: OpenFreeMap / OpenMapTiles",
+  "satellite": "Satellite: Sentinel-2 cloudless by EOX",
+  "terrain": "Relief: AWS Terrain Tiles",
+  "openfreemap": "OpenFreeMap",
+  "openmaptiles": "OpenMapTiles",
+  "eox": "Sentinel-2 cloudless by EOX",
+  "awsTerrain": "AWS Terrain Tiles",
+  "closeCredits": "Back to the map",
+  "satelliteShort": "Sentinel-2 cloudless · EOX"
 }

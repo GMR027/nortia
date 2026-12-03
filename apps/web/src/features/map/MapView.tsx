@@ -1,0 +1,175 @@
+import { useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Map as MapLibreMap, Marker, setWorkerUrl } from 'maplibre-gl'
+import type { StyleSpecification } from 'maplibre-gl'
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import mercedesStyle from './styles/mercedes2013.json'
+import darkStyle from './styles/dark.json'
+import satelliteStyle from './styles/satellite.json'
+import { INITIAL_VIEW } from '../../map/config'
+import { useMap } from './MapContext'
+import {
+  useMapPreferences,
+  type MapPreferences,
+  type MapStyleName,
+} from './MapPreferencesContext'
+
+setWorkerUrl(maplibreWorkerUrl)
+
+const styles: Record<MapStyleName, StyleSpecification> = {
+  mercedes: mercedesStyle as StyleSpecification,
+  dark: darkStyle as StyleSpecification,
+  satellite: satelliteStyle as StyleSpecification,
+}
+
+function applyPreferences(map: MapLibreMap, preferences: MapPreferences) {
+  try {
+    map.easeTo({
+      pitch: preferences.is3D ? 55 : 0,
+      duration: 550,
+    })
+  } catch {
+    // La cámara puede estar inicializándose.
+  }
+
+  try {
+    if (map.getLayer('topographic-hillshade')) {
+      map.setLayoutProperty(
+        'topographic-hillshade',
+        'visibility',
+        preferences.hillshade ? 'visible' : 'none',
+      )
+    }
+  } catch {
+    // El estilo puede estar cargando; se reintenta en style.load.
+  }
+
+  try {
+    if (map.getSource('terrain')) {
+      map.setTerrain(
+        preferences.is3D
+          ? { source: 'terrain', exaggeration: 1.15 }
+          : null,
+      )
+    }
+  } catch {
+    // El relieve puede tardar en estar disponible; la inclinación ya se aplicó.
+  }
+}
+
+export function MapView() {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<MapLibreMap | null>(null)
+  const markerRef = useRef<Marker | null>(null)
+  const appliedStyleRef = useRef<MapStyleName | null>(null)
+  const preferencesRef = useRef<MapPreferences | null>(null)
+  const { setMap, selectedPoint, setSelectedPoint } = useMap()
+  const { mapStyle, hillshade, is3D } = useMapPreferences()
+  const { t } = useTranslation('map')
+
+  preferencesRef.current = { mapStyle, hillshade, is3D }
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    const initialPreferences = preferencesRef.current ?? {
+      mapStyle: 'mercedes' as MapStyleName,
+      hillshade: false,
+      is3D: false,
+    }
+
+    const map = new MapLibreMap({
+      container,
+      style: styles[initialPreferences.mapStyle],
+      center: INITIAL_VIEW.center,
+      zoom: INITIAL_VIEW.zoom,
+      attributionControl: false,
+      fadeDuration: 0,
+      maxPitch: 60,
+      dragRotate: true,
+      pitchWithRotate: true,
+    })
+
+    mapRef.current = map
+    appliedStyleRef.current = initialPreferences.mapStyle
+    setMap(map)
+
+    const onClick = (event: { lngLat: { lng: number; lat: number } }) => {
+      setSelectedPoint({
+        longitude: event.lngLat.lng,
+        latitude: event.lngLat.lat,
+      })
+    }
+
+    const onStyleLoad = () => {
+      if (preferencesRef.current) applyPreferences(map, preferencesRef.current)
+    }
+
+    map.on('click', onClick)
+    map.on('style.load', onStyleLoad)
+
+    return () => {
+      markerRef.current?.remove()
+      markerRef.current = null
+      map.off('click', onClick)
+      map.off('style.load', onStyleLoad)
+      map.remove()
+      mapRef.current = null
+      setMap(null)
+    }
+  }, [setMap, setSelectedPoint])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (appliedStyleRef.current === mapStyle) return
+
+    appliedStyleRef.current = mapStyle
+    map.setStyle(styles[mapStyle], { diff: false })
+  }, [mapStyle])
+
+  useEffect(() => {
+    if (!mapRef.current) return
+    applyPreferences(mapRef.current, { mapStyle, hillshade, is3D })
+  }, [hillshade, is3D, mapStyle])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+
+    markerRef.current?.remove()
+    markerRef.current = null
+
+    if (!selectedPoint) return
+
+    const element = document.createElement('div')
+    element.setAttribute('aria-hidden', 'true')
+    element.style.width = '18px'
+    element.style.height = '18px'
+    element.style.borderRadius = '9999px'
+    element.style.background = '#f2c200'
+    element.style.border = '4px solid #ffffff'
+    element.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.35)'
+
+    markerRef.current = new Marker({ element })
+      .setLngLat([selectedPoint.longitude, selectedPoint.latitude])
+      .addTo(map)
+
+    return () => {
+      markerRef.current?.remove()
+      markerRef.current = null
+    }
+  }, [selectedPoint])
+
+  return (
+    <div className="absolute inset-0">
+      <div
+        ref={containerRef}
+        className="h-full w-full"
+        role="application"
+        aria-label={t('ariaLabel', { city: INITIAL_VIEW.city })}
+      />
+    </div>
+  )
+}

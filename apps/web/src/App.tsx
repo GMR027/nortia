@@ -12,74 +12,91 @@ import { MfaGate } from './features/auth/MfaGate'
 import { OnboardingGuard } from './features/onboarding/OnboardingGuard'
 import { OnboardingPage } from './features/onboarding/OnboardingPage'
 import { MapPage } from './features/map/MapPage'
+import { MapProvider } from './features/map/MapContext'
+import { MapPreferencesProvider } from './features/map/MapPreferencesContext'
 import { SecurityPage } from './features/security/SecurityPage'
 import { ProfilePage } from './features/profile/ProfilePage'
 import { DangerZonePage } from './features/settings/DangerZonePage'
+import { MapSettingsPage } from './features/settings/MapSettingsPage'
 
 export default function App() {
   return (
     <BrowserRouter>
       <LocaleGate>
         <AuthProvider>
-          <MfaGate>
-            <Routes>
-              <Route path="/" element={<Navigate to="/map" replace />} />
-              <Route
-                path="/map"
-                element={
-                  <OnboardingGuard>
-                    <MapPage />
-                  </OnboardingGuard>
-                }
-              />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/login/2fa" element={<TwoFactorPage />} />
-              <Route path="/verify" element={<VerifyPage />} />
-              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-              <Route path="/reset-password" element={<ResetPasswordPage />} />
-              <Route
-                path="/onboarding"
-                element={
-                  <RequireAuth>
-                    <OnboardingPage />
-                  </RequireAuth>
-                }
-              />
-              <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
-              <Route
-                path="/settings/profile"
-                element={
-                  <RequireAuth>
+          <MapPreferencesProvider>
+            <MfaGate>
+              <Routes>
+                <Route path="/" element={<Navigate to="/map" replace />} />
+                <Route
+                  path="/map"
+                  element={
                     <OnboardingGuard>
-                      <ProfilePage />
+                      <MapProvider>
+                        <MapPage />
+                      </MapProvider>
                     </OnboardingGuard>
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/settings/security"
-                element={
-                  <RequireAuth>
-                    <OnboardingGuard>
-                      <SecurityPage />
-                    </OnboardingGuard>
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/settings/danger-zone"
-                element={
-                  <RequireAuth>
-                    <OnboardingGuard>
-                      <DangerZonePage />
-                    </OnboardingGuard>
-                  </RequireAuth>
-                }
-              />
-              <Route path="*" element={<Navigate to="/map" replace />} />
-            </Routes>
-          </MfaGate>
+                  }
+                />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/login/2fa" element={<TwoFactorPage />} />
+                <Route path="/verify" element={<VerifyPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
+                <Route
+                  path="/onboarding"
+                  element={
+                    <RequireAuth>
+                      <OnboardingPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
+                <Route
+                  path="/settings/profile"
+                  element={
+                    <RequireAuth>
+                      <OnboardingGuard>
+                        <ProfilePage />
+                      </OnboardingGuard>
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/settings/security"
+                  element={
+                    <RequireAuth>
+                      <OnboardingGuard>
+                        <SecurityPage />
+                      </OnboardingGuard>
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/settings/map"
+                  element={
+                    <RequireAuth>
+                      <OnboardingGuard>
+                        <MapSettingsPage />
+                      </OnboardingGuard>
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/settings/danger-zone"
+                  element={
+                    <RequireAuth>
+                      <OnboardingGuard>
+                        <DangerZonePage />
+                      </OnboardingGuard>
+                    </RequireAuth>
+                  }
+                />
+                <Route path="*" element={<Navigate to="/map" replace />} />
+              </Routes>
+            </MfaGate>
+          </MapPreferencesProvider>
         </AuthProvider>
       </LocaleGate>
     </BrowserRouter>

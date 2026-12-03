@@ -23,6 +23,17 @@
   --nortia-mercedes-warning: #e0a100;
   --nortia-mercedes-danger: #c44545;
 
+  /* Paleta del mapa Mercedes 2013 */
+  --nortia-map-paper: #e8e6df;
+  --nortia-map-water: #a8c5d4;
+  --nortia-map-road: #ffffff;
+  --nortia-map-road-border: #c8b878;
+  --nortia-map-road-secondary: #f5f2ea;
+  --nortia-map-route: #f2c200;
+  --nortia-map-night: #0b1a2b;
+  --nortia-map-night-water: #12364b;
+  --nortia-map-label: #2e2e2e;
+
   /* Tokens semánticos de mapa y UI */
   --nortia-color-map-primary: var(--nortia-mercedes-navy);
   --nortia-color-map-primary-strong: var(--nortia-mercedes-navy-deep);

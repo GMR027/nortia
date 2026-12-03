@@ -147,6 +147,16 @@ begin
     raise exception 'Falta public.export_user_data(uuid). Aplica la migración 0012.';
   end if;
 
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'user_settings'
+      and column_name = 'map_style'
+  ) then
+    raise exception 'Falta user_settings.map_style. Aplica la migración 0013.';
+  end if;
+
   if to_regclass('storage.buckets') is null then
     raise exception 'Falta el esquema storage. Levanta Supabase con pnpm supabase:up.';
   end if;
