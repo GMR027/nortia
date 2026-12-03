@@ -23,5 +23,35 @@
       "exports": "Exportaciones y bitácora"
     },
     "footer": "Esta pantalla todavía no pide contraseña. La protección llegará junto con el inicio de sesión del equipo."
+  },
+  "onboarding": {
+    "step": "Paso {{current}} de {{total}}",
+    "welcomeTitle": "Bienvenido a Nortia",
+    "welcomeBody": "Mapas y navegación simples, con datos libres. Te tomará menos de un minuto dejarlo a tu gusto.",
+    "welcomeCta": "Empezar",
+    "languageTitle": "¿En qué idioma hablamos?",
+    "languageBody": "Puedes cambiarlo cuando quieras.",
+    "locationTitle": "¿Te ayudo a ubicarte?",
+    "locationBody": "Con tu ubicación puedo mostrarte dónde estás y acompañarte mejor. Si prefieres, puedes usar el mapa sin ella.",
+    "allowLocation": "Permitir ubicación",
+    "notNow": "Ahora no",
+    "locationGranted": "Ubicación lista. Puedes continuar.",
+    "locationDenied": "Sin problema. Puedes usar el mapa y activarla después.",
+    "locationUnavailable": "No pudimos obtener tu ubicación. Puedes continuar sin ella.",
+    "performanceTitle": "¿Cómo quieres que se vea el mapa?",
+    "performanceBody": "Puedo ajustarme solo a tu equipo. Si prefieres, elige una opción.",
+    "performanceAuto": "Automático",
+    "performanceAutoHelp": "Nortia decide según tu equipo. Recomendado.",
+    "performanceFast": "Modo rápido",
+    "performanceFastHelp": "Menos detalles y animaciones; ideal para equipos modestos.",
+    "performanceDetail": "Más detalle",
+    "performanceDetailHelp": "Más información en pantalla; ideal para equipos potentes.",
+    "finishTitle": "Todo listo",
+    "finishBody": "Tu mapa te espera. Puedes cambiar todo esto en Ajustes cuando quieras.",
+    "finishCta": "Ir al mapa",
+    "back": "Atrás",
+    "continue": "Continuar",
+    "saving": "Guardando…",
+    "saveError": "No pudimos guardar tus preferencias. Inténtalo de nuevo."
   }
 }

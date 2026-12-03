@@ -6,5 +6,15 @@
   "routeFailed": "We could not calculate the route. Check the destination or try again.",
   "offlineUnavailable": "That map is not downloaded yet. Connect to download it.",
   "permission": "We need your permission to continue. You can change it in Settings.",
-  "unknown": "We could not complete the action. Please try again."
+  "unknown": "We could not complete the action. Please try again.",
+
+  "authInvalidCredentials": "We could not sign you in. Check your email and password.",
+  "authEmailNotConfirmed": "Your email is not verified yet. Check your inbox or resend the link.",
+  "authEmailExists": "That email already has an account. Sign in or recover your password.",
+  "authWeakPassword": "The password does not meet the requirements.",
+  "authRateLimited": "Wait a moment before trying again.",
+  "authSessionExpired": "Your session ended. Sign in again to continue.",
+  "authResetExpired": "The link no longer works. Request a new one.",
+  "authUnknown": "We could not complete the action. Please try again.",
+  "authNetwork": "No internet. Check your connection and try again."
 }

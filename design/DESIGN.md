@@ -2,6 +2,7 @@
 
 > Generado y guardado con Google Stitch.
 > Proyecto: `projects/12199248311642043325` · Sistema: `assets/14975675800963080260`
+> Pantallas: `projects/816058515176461134` · Sistema: `assets/a304e3be7aed44a4bde12ae51f5b3c34`
 
 **Versión:** 1.0
 

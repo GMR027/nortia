@@ -3,5 +3,23 @@
   "title": "Nortia está despegando 🚀",
   "subtitle": "{{city}}, {{state}}. Mapa libre, sin cuentas y sin prisa.",
   "ariaLabel": "Mapa de {{city}}",
-  "cityLabel": "{{city}}, {{state}}"
+  "cityLabel": "{{city}}, {{state}}",
+
+  "savePlace": "Guardar lugar",
+  "saveComingSoon": "La función de guardar lugares llegará pronto.",
+  "authSignIn": "Entrar",
+  "authSignUp": "Crear cuenta",
+  "authSignOut": "Salir",
+  "greeting": "Hola, {{name}}",
+  "guestTitle": "Crea una cuenta gratis",
+  "guestBody": "Guarda tus lugares y vuelve a ellos desde cualquier dispositivo.",
+  "guestCreate": "Crear cuenta",
+  "guestSignIn": "Entrar",
+  "guestContinue": "Seguir explorando",
+  "verifyToSaveTitle": "Verifica tu correo para guardar",
+  "verifyToSaveBody": "Confirma tu cuenta y podrás guardar lugares.",
+  "verifyToSaveCta": "Verificar correo",
+  "soonTitle": "Pronto podrás guardar",
+  "soonBody": "Estamos preparando los lugares guardados. Mientras tanto, explora el mapa.",
+  "close": "Cerrar"
 }

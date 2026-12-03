@@ -6,5 +6,15 @@
   "routeFailed": "No pudimos calcular la ruta. Revisa el destino o inténtalo otra vez.",
   "offlineUnavailable": "Ese mapa todavía no está descargado. Conéctate para descargarlo.",
   "permission": "Necesitamos tu permiso para continuar. Puedes cambiarlo en Ajustes.",
-  "unknown": "No pudimos completar la acción. Inténtalo de nuevo."
+  "unknown": "No pudimos completar la acción. Inténtalo de nuevo.",
+
+  "authInvalidCredentials": "No pudimos entrar. Revisa tu correo y contraseña.",
+  "authEmailNotConfirmed": "Tu correo aún no está verificado. Revisa tu bandeja o reenvía el enlace.",
+  "authEmailExists": "Ese correo ya tiene cuenta. Entra o recupera tu contraseña.",
+  "authWeakPassword": "La contraseña no cumple los requisitos.",
+  "authRateLimited": "Espera un momento antes de intentar de nuevo.",
+  "authSessionExpired": "Tu sesión terminó. Entra de nuevo para seguir.",
+  "authResetExpired": "El enlace ya no sirve. Pide uno nuevo.",
+  "authUnknown": "No pudimos completar la acción. Inténtalo de nuevo.",
+  "authNetwork": "Sin internet. Revisa tu conexión e inténtalo de nuevo."
 }

@@ -105,6 +105,16 @@ begin
     raise exception 'Falta el trigger de preferencias para cuentas nuevas.';
   end if;
 
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'profiles'
+      and column_name = 'onboarded_at'
+  ) then
+    raise exception 'Falta profiles.onboarded_at. Aplica la migración 0010.';
+  end if;
+
   if to_regclass('storage.buckets') is null then
     raise exception 'Falta el esquema storage. Levanta Supabase con pnpm supabase:up.';
   end if;

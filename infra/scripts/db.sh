@@ -19,7 +19,7 @@ get_env() {
 }
 
 if [ ! -f "$ENV_FILE" ]; then
-  fail "No encuentro .env. Corre primero: pnpm setup"
+  fail "No encuentro .env. Corre primero: pnpm run setup"
 fi
 
 DB_NAME="$(get_env POSTGRES_DB)"

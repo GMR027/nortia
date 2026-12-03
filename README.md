@@ -3,8 +3,8 @@
 Mapas y navegación simples, con datos libres de OpenStreetMap.
 La primera ciudad de prueba es **La Paz, Baja California Sur**.
 
-Esta es la base del proyecto: la casa, la base de datos local y una pantalla mínima
-para comprobar que todo respira. Todavía no hay rutas, búsqueda ni voz.
+Esta parte incluye el mapa base, las cuentas con verificación por correo, la
+recuperación de contraseña y el onboarding. Todavía no hay rutas, búsqueda ni voz.
 
 ---
 
@@ -35,7 +35,7 @@ Desde la carpeta del proyecto:
 
 ```bash
 pnpm install
-pnpm setup
+pnpm run setup
 pnpm supabase:up
 pnpm dev
 ```
@@ -45,22 +45,26 @@ Qué hace cada comando:
 | Comando | Qué hace en simple |
 | --- | --- |
 | `pnpm install` | Descarga las piezas que la app necesita. |
-| `pnpm setup` | Crea tu `.env`, inventa contraseñas seguras y te dice cómo entrar a Supabase Studio. |
+| `pnpm run setup` | Crea tu `.env`, inventa contraseñas seguras y te dice cómo entrar a Supabase Studio. |
 | `pnpm supabase:up` | Enciende la base de datos y sus servicios. La primera vez descarga imágenes y puede tardar varios minutos. |
 | `pnpm dev` | Enciende la app web en `http://localhost:5173`. |
 
-Abre estas dos direcciones:
+Abre estas tres direcciones:
 
 - **App:** http://localhost:5173
 - **Supabase Studio:** http://localhost:8010
+- **Mailhog (correo local):** http://localhost:8025
 
 Studio pide usuario y contraseña. El usuario es `nortia` y la contraseña aparece
-al final de `pnpm setup`; también queda guardada en `.env` como
+al final de `pnpm run setup`; también queda guardada en `.env` como
 `DASHBOARD_PASSWORD`.
+
+Mailhog es el buzón de pruebas: ahí llegan los correos de verificación y de
+recuperación de contraseña. No se envía nada a Internet.
 
 > El puerto 8010 se eligió porque el 8000 ya lo usa View360 en tu equipo.
 > Si algún día quieres cambiarlo, edita `KONG_HTTP_PORT` en `.env` y vuelve a
-> correr `pnpm setup`.
+> correr `pnpm run setup`.
 
 ---
 
@@ -73,8 +77,9 @@ al final de `pnpm setup`; también queda guardada en `.env` como
    ```
 
    Debes ver los servicios `nortia-db`, `nortia-auth`, `nortia-rest`,
-   `nortia-realtime`, `nortia-storage`, `nortia-meta`, `nortia-studio` y
-   `nortia-kong`. Los que tengan chequeo deben decir `healthy` o `running`.
+   `nortia-realtime`, `nortia-storage`, `nortia-meta`, `nortia-studio`,
+   `nortia-kong` y `nortia-mailhog`. Los que tengan chequeo deben decir
+   `healthy` o `running`.
 
 2. **La API de acceso responde:**
 
@@ -91,12 +96,20 @@ al final de `pnpm setup`; también queda guardada en `.env` como
 4. **La app abre:** entra a http://localhost:5173. La primera vez te pedirá
    elegir idioma; elige **Español**. Después debes ver el texto
    **"Nortia está despegando 🚀"**, un fondo oscuro y, abajo a la derecha,
-   **"© OpenStreetMap contributors"**.
+   **"© OpenStreetMap contributors"**. Sin cuenta puedes explorar el mapa;
+   **Guardar lugar** te pedirá crear una cuenta.
 
-5. **El crédito lleva al sitio correcto:** haz clic en el crédito y debe abrir
+5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
+   terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
+   contraseña de al menos 10 caracteres, con una mayúscula y un número. Verás
+   **"Revisa tu correo"**. Abre http://localhost:8025, entra al mensaje y haz
+   clic en el enlace de confirmación. La app te llevará al onboarding y, al
+   terminar, al mapa.
+
+6. **El crédito lleva al sitio correcto:** haz clic en el crédito y debe abrir
    `openstreetmap.org/copyright` en otra pestaña.
 
-6. **Las pruebas pasan:**
+7. **Las pruebas pasan:**
 
    ```bash
    pnpm test
@@ -104,8 +117,9 @@ al final de `pnpm setup`; también queda guardada en `.env` como
    pnpm build
    ```
 
-7. **La prueba de navegador pasa** (abre la app de verdad, revisa el mapa, el
-   crédito y el cambio de idioma):
+8. **La prueba de navegador pasa** (abre la app de verdad, revisa el mapa, el
+   crédito, el cambio de idioma, el registro con Mailhog y el aviso para
+   invitados):
 
    ```bash
    pnpm test:e2e
@@ -117,12 +131,12 @@ al final de `pnpm setup`; también queda guardada en `.env` como
    pnpm test:e2e:install
    ```
 
-8. **El idioma cambia al instante:** en la app, cambia el selector a **English**.
+9. **El idioma cambia al instante:** en la app, cambia el selector a **English**.
    El título debe pasar a **"Nortia is taking off 🚀"** sin recargar la página.
    Vuelve a **Español** y haz lo mismo en el panel:
    `pnpm dev:admin` → http://localhost:5174.
 
-9. **La base está completa:**
+10. **La base está completa:**
 
    ```bash
    pnpm db:check
@@ -172,14 +186,16 @@ incluidas las cuentas y los archivos. Úsalo solo cuando quieras empezar de cero
 Nortia/
 ├─ apps/
 │  ├─ web/            # la app de mapas (React + Vite + MapLibre)
+│  │  └─ src/features # auth, onboarding y mapa
 │  └─ admin/          # el panel del equipo
+├─ e2e/               # pruebas de navegador (Playwright)
 ├─ packages/
 │  └─ shared/
 │     ├─ src/i18n/    # textos es/en y selector de idioma
 │     └─ src/styles/  # tokens oficiales de Nortia
 ├─ infra/
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0009
+│  │  ├─ migrations/  # 0001–0010
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -211,9 +227,10 @@ Los tokens de color, letra y espacio viven en
 
 ## 6. Supabase local, sin sustos
 
-Usamos una versión recortada de Supabase: **8 servicios** y un tope total de
-**3 GB de memoria**. El servicio extra se llama `meta`; es un pequeño ayudante
-que Studio necesita para leer las tablas.
+Usamos una versión recortada de Supabase: **8 servicios de Supabase** y un tope
+total de **3 GB de memoria**. El servicio extra se llama `meta`; es un pequeño ayudante
+que Studio necesita para leer las tablas. **Mailhog** es aparte: recibe los
+correos locales y usa 64 MB.
 
 | Servicio | Para qué sirve | Tope |
 | --- | --- | --- |
@@ -225,10 +242,14 @@ que Studio necesita para leer las tablas.
 | `kong` | Puerta de entrada. | 256 MB |
 | `rest` | API automática de la base. | 192 MB |
 | `meta` | Ayudante de Studio. | 192 MB |
+| `mailhog` | Recibe los correos de registro y recuperación. | 64 MB |
 
-No hay correos reales en local: el registro queda confirmado automáticamente
-(`ENABLE_EMAIL_AUTOCONFIRM=true`). Cuando quieras probar correos de verdad,
-cambiaremos esa configuración.
+No hay correos reales en local: **Mailhog** los guarda en
+http://localhost:8025. El registro requiere confirmar el correo
+(`ENABLE_EMAIL_AUTOCONFIRM=false`). GoTrue habla con Mailhog en
+`mailhog:1025` sin usuario ni contraseña, porque Mailhog no usa TLS en local.
+Los enlaces de verificación pasan por Kong (`http://localhost:8010/verify`) y
+vuelven a la app (`http://localhost:5173/verify`).
 
 Los datos viven en volúmenes de Docker. Si apagas con `pnpm supabase:down`, no
 se pierden. Si usas `pnpm supabase:reset`, sí se borran.
@@ -255,6 +276,7 @@ pnpm db:check
 | `0007_rls.sql` | Reglas de quién puede ver y cambiar cada fila. |
 | `0008_storage.sql` | 5 buckets, límites, tipos permitidos y políticas de Storage. |
 | `0009_seed.sql` | 12 categorías de POI (incluida recarga EV) y 4 ajustes globales. |
+| `0010_onboarding.sql` | `profiles.onboarded_at`: cuándo terminó el onboarding cada persona. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -318,7 +340,50 @@ comprobaciones**.
 
 ---
 
-## 8. Idiomas y diseño
+## 8. Cuentas, correo y rutas
+
+**Rutas de la app:**
+
+| Ruta | Quién entra | Qué hace |
+| --- | --- | --- |
+| `/map` | Todo el mundo | Mapa principal. Sin cuenta se puede explorar. |
+| `/register` | Sin cuenta | Crear cuenta con correo y contraseña. |
+| `/verify` | Sin verificar | Explica el correo, reenvía el enlace y recibe la confirmación. |
+| `/login` | Sin cuenta | Entrar. |
+| `/forgot-password` | Sin cuenta | Pedir un enlace de recuperación. |
+| `/reset-password` | Enlace válido | Crear una contraseña nueva. |
+| `/onboarding` | Cuenta verificada | Idioma, ubicación, rendimiento y cierre. |
+
+**Reglas de esta parte:**
+
+- Una persona invitada puede ver el mapa, pero al pulsar **Guardar lugar** se le
+  pide **"Crea una cuenta gratis"**.
+- Una cuenta sin correo verificado puede ver el mapa, pero no guardar; la app le
+  ofrece verificarse.
+- El onboarding es obligatorio, salvo la ubicación: **Ahora no** siempre está
+  disponible. Al terminar se guarda `profiles.onboarded_at`.
+- La contraseña necesita **10 caracteres como mínimo, una mayúscula y un
+  número**. Se valida con Zod antes de enviarla.
+- Si el correo ya tiene cuenta, la app no muestra un error técnico: ofrece
+  **Entrar** y **Recuperar contraseña**.
+- El botón **Guardar lugar** es una demostración: una cuenta verificada ve
+  **"Pronto podrás guardar"**.
+- Los mensajes de error son amables; los detalles técnicos solo quedan en la
+  consola de desarrollo.
+
+**Flujo del correo:**
+
+1. Al registrarse, GoTrue manda el enlace a Mailhog (http://localhost:8025).
+2. El enlace abre `http://localhost:8010/verify` (Kong → GoTrue).
+3. GoTrue confirma la cuenta y devuelve a `http://localhost:5173/verify#...`.
+4. La app detecta la sesión y decide: onboarding si falta, mapa si ya está listo.
+
+La recuperación usa el mismo camino con `redirect_to=/reset-password`. Los
+enlaces se configuran con `SITE_URL` y `ADDITIONAL_REDIRECT_URLS` en `.env`.
+
+---
+
+## 9. Idiomas y diseño
 
 **Idiomas.** La primera visita pregunta si quieres español o inglés. La elección
 se guarda en el navegador y se puede cambiar en cualquier momento con el
@@ -336,11 +401,17 @@ inglés.
 
 **Diseño.** El sistema **Nortia · Mercedes 2013** está creado en Google Stitch:
 
-- Proyecto: https://stitch.withgoogle.com/projects/12199248311642043325
+- Sistema: https://stitch.withgoogle.com/projects/12199248311642043325
+- Pantallas de esta parte: https://stitch.withgoogle.com/projects/816058515176461134
+  (proyecto **Nortia · Pantallas**, sistema `assets/a304e3be7aed44a4bde12ae51f5b3c34`)
 - Documento local: [`design/DESIGN.md`](design/DESIGN.md)
 - Tokens: `packages/shared/src/styles/tokens.css`
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
+
+Las 11 pantallas generadas en Stitch son: registro, verificación de correo,
+inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
+rendimiento, cierre del onboarding y aviso para invitados.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -356,7 +427,7 @@ El flujo para una pantalla nueva está en [`design/README.md`](design/README.md)
 
 ---
 
-## 9. Si algo no funciona
+## 10. Si algo no funciona
 
 **Docker no responde**
 
@@ -366,7 +437,7 @@ sudo systemctl start docker
 
 **El puerto 8010 está ocupado**
 
-Cambia `KONG_HTTP_PORT=8011` en `.env`, corre `pnpm setup` y luego
+Cambia `KONG_HTTP_PORT=8011` en `.env`, corre `pnpm run setup` y luego
 `pnpm supabase:up`.
 
 **Un servicio se reinicia o Studio no abre**
@@ -383,6 +454,37 @@ cambiar contraseñas o llaves, prueba `pnpm supabase:reset` (borra datos).
 ```bash
 grep DASHBOARD_PASSWORD .env
 ```
+
+**No llega el correo de registro**
+
+1. Abre http://localhost:8025 y comprueba que `nortia-mailhog` esté encendido:
+
+   ```bash
+   docker compose --env-file .env -f infra/docker-compose.yml ps mailhog
+   ```
+
+2. Revisa los registros de Auth:
+
+   ```bash
+   pnpm supabase:logs
+   ```
+
+3. Si el enlace del correo abre **Unauthorized**, reinicia Kong; la ruta
+   `/verify` vive en `infra/volumes/api/kong.template.yml`:
+
+   ```bash
+   docker compose --env-file .env -f infra/docker-compose.yml restart kong
+   ```
+
+4. Confirma que `.env` tenga `ENABLE_EMAIL_AUTOCONFIRM=false`,
+   `SMTP_HOST=mailhog`, `SMTP_PORT=1025` y `SMTP_USER`/`SMTP_PASS` vacíos.
+   Mailhog local no usa TLS, así que GoTrue debe conectar sin autenticación.
+
+**La consola dice `supabaseKey is required`**
+
+Faltan `VITE_SUPABASE_URL` o `VITE_SUPABASE_ANON_KEY` en `.env`. Corre
+`pnpm run setup` y reinicia `pnpm dev`. Vite lee el `.env` de la raíz del
+proyecto gracias a `envDir` en `apps/web/vite.config.ts`.
 
 **El mapa se ve vacío**
 
@@ -431,14 +533,18 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
 
 ---
 
-## 10. Pruebas y calidad
+## 11. Pruebas y calidad
 
 - **Vitest** prueba la configuración de la ciudad, del mapa y de los idiomas.
   En simple: revisa que los datos clave no se rompan.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
-  el crédito de OpenStreetMap, sin errores en la consola. En simple: es como si
-  una persona abriera las dos páginas y revisara que todo esté ahí.
+  el crédito de OpenStreetMap, sin errores en la consola. También recorre el
+  registro completo: crea la cuenta, lee el enlace en Mailhog, verifica, pasa el
+  onboarding, llega al mapa, prueba el aviso de invitado, el correo repetido y
+  la recuperación. Al terminar borra la cuenta y los correos de prueba. Para esa
+  prueba deben estar encendidos Supabase y Mailhog. En simple: es como si una
+  persona abriera las páginas y recorriera el flujo real.
 - **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers, semillas,
   buckets y políticas de Storage. En simple: es el control de calidad de la
   base de datos.
@@ -452,7 +558,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
 
 ---
 
-## 11. Créditos legales
+## 12. Créditos legales
 
 El mapa siempre muestra:
 
@@ -464,7 +570,7 @@ Valhalla, Wikipedia y Piper.
 
 ---
 
-## 12. Git
+## 13. Git
 
 El proyecto ya tiene sus commits locales. Para conectarlo a GitHub:
 

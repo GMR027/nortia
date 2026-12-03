@@ -23,5 +23,35 @@
       "exports": "Exports and audit log"
     },
     "footer": "This screen does not ask for a password yet. Protection will arrive with team sign-in."
+  },
+  "onboarding": {
+    "step": "Step {{current}} of {{total}}",
+    "welcomeTitle": "Welcome to Nortia",
+    "welcomeBody": "Simple maps and navigation, with open data. It will take less than a minute to set it up your way.",
+    "welcomeCta": "Start",
+    "languageTitle": "Which language shall we use?",
+    "languageBody": "You can change it whenever you want.",
+    "locationTitle": "Shall I help you find your place?",
+    "locationBody": "With your location I can show you where you are and guide you better. If you prefer, you can use the map without it.",
+    "allowLocation": "Allow location",
+    "notNow": "Not now",
+    "locationGranted": "Location is ready. You can continue.",
+    "locationDenied": "No problem. You can use the map and turn it on later.",
+    "locationUnavailable": "We could not get your location. You can continue without it.",
+    "performanceTitle": "How would you like the map to look?",
+    "performanceBody": "I can adjust to your device. If you prefer, choose an option.",
+    "performanceAuto": "Automatic",
+    "performanceAutoHelp": "Nortia decides based on your device. Recommended.",
+    "performanceFast": "Fast mode",
+    "performanceFastHelp": "Fewer details and animations; ideal for modest devices.",
+    "performanceDetail": "More detail",
+    "performanceDetailHelp": "More information on screen; ideal for powerful devices.",
+    "finishTitle": "All set",
+    "finishBody": "Your map is waiting. You can change all this in Settings whenever you want.",
+    "finishCta": "Go to the map",
+    "back": "Back",
+    "continue": "Continue",
+    "saving": "Saving…",
+    "saveError": "We could not save your preferences. Please try again."
   }
 }

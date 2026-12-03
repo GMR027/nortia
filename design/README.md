@@ -3,7 +3,13 @@
 El sistema **Nortia · Mercedes 2013** ya está creado en Stitch:
 https://stitch.withgoogle.com/projects/12199248311642043325
 
-1. Para una pantalla nueva, abre ese proyecto (o crea uno), describe la pantalla en español y genera el diseño con el sistema de Nortia.
+Las pantallas de autenticación, onboarding y aviso para invitados viven en el
+proyecto **Nortia · Pantallas**:
+https://stitch.withgoogle.com/projects/816058515176461134
+El sistema usado allí es `assets/a304e3be7aed44a4bde12ae51f5b3c34` (Nortia).
+
+1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
+   describe la pantalla en español y usa el sistema de Nortia para generarla.
 2. Pide la exportación **React + Vite + TypeScript** y guarda el código en `apps/web` o `apps/admin`, según la pantalla.
 3. Copia los colores, tipografías y espaciados a `design/DESIGN.md` y a `packages/shared/src/styles/tokens.css`; las clases se exponen en `apps/*/tailwind.config.ts`.
 
