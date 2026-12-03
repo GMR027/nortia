@@ -67,7 +67,7 @@ apply_migrations() {
     fi
 
     user="postgres"
-    if [[ "$version" == 0001_* ]]; then
+    if [[ "$version" == 0001_* || "$version" == *_storage.sql ]]; then
       user="supabase_admin"
     fi
 

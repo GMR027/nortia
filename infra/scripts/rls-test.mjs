@@ -1,0 +1,479 @@
+#!/usr/bin/env node
+// Prueba local de RLS y Storage. Crea usuarios temporales, comprueba accesos
+// cruzados, sube archivos de prueba y limpia todo al terminar.
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const ENV_PATH = resolve(ROOT, '.env')
+
+function parseEnv(path) {
+  const map = {}
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    if (!line || line.startsWith('#') || !line.includes('=')) continue
+    const index = line.indexOf('=')
+    map[line.slice(0, index)] = line.slice(index + 1).trim()
+  }
+  return map
+}
+
+const env = parseEnv(ENV_PATH)
+const BASE = (env.SUPABASE_URL || env.VITE_API_URL || '').replace(/\/$/, '')
+const ANON = env.ANON_KEY || env.SUPABASE_ANON_KEY
+const SERVICE = env.SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY
+const PASSWORD = 'Nortia-local-2026'
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2n0sAAAAASUVORK5CYII=',
+  'base64',
+)
+
+if (!BASE || !ANON || !SERVICE) {
+  console.error('❌ Faltan SUPABASE_URL, ANON_KEY o SERVICE_ROLE_KEY en .env.')
+  process.exit(1)
+}
+
+if (!/^http:\/\/(localhost|127\.0\.0\.1):/.test(BASE)) {
+  console.error('❌ Esta prueba solo corre contra el Supabase local (localhost).')
+  process.exit(1)
+}
+
+const createdUsers = []
+const uploadedObjects = []
+let passed = 0
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message)
+  passed += 1
+  console.log(`✅ ${message}`)
+}
+
+async function api(path, options = {}) {
+  const {
+    method = 'GET',
+    token = ANON,
+    key = ANON,
+    body,
+    headers = {},
+  } = options
+
+  const requestHeaders = {
+    apikey: key,
+    Authorization: `Bearer ${token}`,
+    ...(body !== undefined && !(body instanceof Uint8Array)
+      ? { 'Content-Type': 'application/json' }
+      : {}),
+    ...headers,
+  }
+
+  const response = await fetch(`${BASE}${path}`, {
+    method,
+    headers: requestHeaders,
+    body:
+      body === undefined
+        ? undefined
+        : body instanceof Uint8Array
+          ? body
+          : JSON.stringify(body),
+  })
+
+  const text = await response.text()
+  let data = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    data = text
+  }
+
+  return { status: response.status, ok: response.ok, data, text }
+}
+
+async function createUser(label, locale = 'es') {
+  const email = `rls-${label}-${Date.now()}@nortia.local`
+  const response = await api('/auth/v1/admin/users', {
+    method: 'POST',
+    token: SERVICE,
+    key: SERVICE,
+    body: {
+      email,
+      password: PASSWORD,
+      email_confirm: true,
+      user_metadata: { full_name: `RLS ${label}`, locale },
+    },
+  })
+
+  if (!response.ok) {
+    throw new Error(`No pude crear la cuenta ${label}: ${response.status} ${response.text}`)
+  }
+
+  const id = response.data?.id || response.data?.user?.id
+  if (!id) throw new Error(`La cuenta ${label} no devolvió id.`)
+  createdUsers.push(id)
+
+  const session = await api('/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    token: ANON,
+    key: ANON,
+    body: { email, password: PASSWORD },
+  })
+
+  if (!session.ok || !session.data?.access_token) {
+    throw new Error(`No pude iniciar sesión con ${label}: ${session.status} ${session.text}`)
+  }
+
+  return { id, email, token: session.data.access_token }
+}
+
+async function insertRow(table, row, user) {
+  const response = await api(`/rest/v1/${table}?select=id`, {
+    method: 'POST',
+    token: user.token,
+    key: ANON,
+    body: row,
+    headers: { Prefer: 'return=representation' },
+  })
+
+  if (!response.ok) {
+    throw new Error(`No pude insertar en ${table}: ${response.status} ${response.text}`)
+  }
+
+  return response.data?.[0]?.id
+}
+
+async function insertAsService(table, row) {
+  const response = await api(`/rest/v1/${table}?select=id`, {
+    method: 'POST',
+    token: SERVICE,
+    key: SERVICE,
+    body: row,
+    headers: { Prefer: 'return=representation' },
+  })
+
+  if (!response.ok) {
+    throw new Error(`No pude preparar ${table}: ${response.status} ${response.text}`)
+  }
+
+  return response.data?.[0]?.id
+}
+
+async function expectNoRows(table, id, user, label) {
+  const response = await api(`/rest/v1/${table}?id=eq.${id}&select=id`, {
+    token: user.token,
+    key: ANON,
+  })
+
+  assert(response.ok, `${label}: la consulta respondió ${response.status}`)
+  assert(
+    Array.isArray(response.data) && response.data.length === 0,
+    `${label}: B no puede leer datos de A`,
+  )
+}
+
+async function upload(bucket, path, user, contentType, body) {
+  return api(`/storage/v1/object/${bucket}/${path}`, {
+    method: 'POST',
+    token: user.token,
+    key: ANON,
+    body,
+    headers: {
+      'Content-Type': contentType,
+      'x-upsert': 'true',
+    },
+  })
+}
+
+async function download(bucket, path, user) {
+  const prefix = user ? 'authenticated' : 'public'
+  const token = user ? user.token : ANON
+  return api(`/storage/v1/object/${prefix}/${bucket}/${path}`, {
+    token,
+    key: ANON,
+  })
+}
+
+async function removeObject(bucket, path) {
+  try {
+    await api(`/storage/v1/object/${bucket}/${path}`, {
+      method: 'DELETE',
+      token: SERVICE,
+      key: SERVICE,
+    })
+  } catch {
+    // Si el objeto no llegó a crearse, no pasa nada.
+  }
+}
+
+async function promoteAdmin(user) {
+  const response = await api(`/rest/v1/profiles?id=eq.${user.id}`, {
+    method: 'PATCH',
+    token: SERVICE,
+    key: SERVICE,
+    body: { role: 'admin' },
+    headers: { Prefer: 'return=representation' },
+  })
+
+  if (!response.ok) {
+    throw new Error(`No pude promover al admin: ${response.status} ${response.text}`)
+  }
+}
+
+async function cleanup() {
+  console.log('')
+  console.log('▶ Limpiando datos de prueba…')
+
+  for (const { bucket, path } of uploadedObjects) {
+    await removeObject(bucket, path)
+  }
+
+  for (const id of [...createdUsers].reverse()) {
+    try {
+      await api(`/auth/v1/admin/users/${id}`, {
+        method: 'DELETE',
+        token: SERVICE,
+        key: SERVICE,
+      })
+    } catch {
+      // La limpieza no debe tapar el resultado de la prueba.
+    }
+  }
+
+  console.log('✅ Limpieza terminada.')
+}
+
+async function run() {
+  const a = await createUser('a', 'es')
+  const b = await createUser('b', 'en')
+  const admin = await createUser('admin', 'es')
+  await promoteAdmin(admin)
+  console.log('▶ Cuentas temporales listas. Probando accesos…')
+
+  const placeId = await insertRow(
+    'saved_places',
+    {
+      user_id: a.id,
+      name: 'Lugar privado de A',
+      latitude: 24.1426,
+      longitude: -110.3128,
+    },
+    a,
+  )
+
+  const ownPlace = await api(`/rest/v1/saved_places?id=eq.${placeId}&select=id`, {
+    token: a.token,
+    key: ANON,
+  })
+  assert(
+    ownPlace.ok && ownPlace.data?.length === 1,
+    'A puede leer su propio lugar',
+  )
+  await expectNoRows('saved_places', placeId, b, 'Lugares')
+
+  const trackId = await insertRow(
+    'tracks',
+    {
+      user_id: a.id,
+      mode: 'walk',
+      started_at: new Date().toISOString(),
+    },
+    a,
+  )
+  await expectNoRows('tracks', trackId, b, 'Tracks')
+
+  const notificationId = await insertAsService('notifications', {
+    user_id: a.id,
+    type: 'system',
+    title_es: 'Aviso de prueba',
+    title_en: 'Test notice',
+    body_es: 'Solo para A',
+    body_en: 'Only for A',
+  })
+  await expectNoRows('notifications', notificationId, b, 'Notificaciones')
+
+  const ticketId = await insertRow(
+    'support_tickets',
+    {
+      user_id: a.id,
+      subject: 'Ticket de prueba',
+      description: 'Solo para A',
+    },
+    a,
+  )
+  await expectNoRows('support_tickets', ticketId, b, 'Tickets')
+
+  const exportId = await insertRow(
+    'data_exports',
+    {
+      user_id: a.id,
+      status: 'requested',
+      format: 'json',
+    },
+    a,
+  )
+  await expectNoRows('data_exports', exportId, b, 'Exportaciones')
+
+  const pushId = await insertRow(
+    'push_subscriptions',
+    {
+      user_id: a.id,
+      endpoint: `https://example.test/${Date.now()}/${a.id}`,
+      p256dh: 'clave-de-prueba',
+      auth: 'secreto-de-prueba',
+    },
+    a,
+  )
+  await expectNoRows('push_subscriptions', pushId, b, 'Suscripciones push')
+
+  const legalAttempt = await api('/rest/v1/legal_documents', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
+      type: 'terms',
+      version: 'rls-test',
+      title_es: 'Prueba',
+      title_en: 'Test',
+      content_es: 'No debería entrar',
+      content_en: 'It should not be inserted',
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(
+    !legalAttempt.ok,
+    'Una cuenta normal no puede escribir en legal_documents',
+  )
+
+  const avatarPath = `${a.id}/avatar.png`
+  uploadedObjects.push({ bucket: 'avatars', path: avatarPath })
+  const avatarUpload = await upload('avatars', avatarPath, a, 'image/png', TINY_PNG)
+  assert(avatarUpload.ok, 'A puede subir su avatar')
+
+  const publicAvatar = await download('avatars', avatarPath, null)
+  assert(publicAvatar.ok, 'El avatar público se puede leer sin sesión')
+
+  const privatePhotoPath = `${a.id}/private.png`
+  uploadedObjects.push({ bucket: 'place-photos', path: privatePhotoPath })
+  const privateUpload = await upload(
+    'place-photos',
+    privatePhotoPath,
+    a,
+    'image/png',
+    TINY_PNG,
+  )
+  assert(privateUpload.ok, 'A puede subir una foto privada')
+
+  const privateRead = await download('place-photos', privatePhotoPath, a)
+  assert(privateRead.ok, 'A puede leer su foto privada')
+
+  const privateReadByB = await download('place-photos', privatePhotoPath, b)
+  assert(!privateReadByB.ok, 'B no puede leer la foto privada de A')
+
+  const privateReadByAdmin = await download(
+    'place-photos',
+    privatePhotoPath,
+    admin,
+  )
+  assert(privateReadByAdmin.ok, 'El admin puede leer la foto privada de A')
+
+  const publicPhotoPath = `${a.id}/public.png`
+  uploadedObjects.push({ bucket: 'place-photos', path: publicPhotoPath })
+  const publicUpload = await upload(
+    'place-photos',
+    publicPhotoPath,
+    a,
+    'image/png',
+    TINY_PNG,
+  )
+  assert(publicUpload.ok, 'A puede subir una foto para compartir')
+
+  await insertAsService('photos', {
+    user_id: a.id,
+    place_id: placeId,
+    bucket_name: 'place-photos',
+    object_path: publicPhotoPath,
+    mime_type: 'image/png',
+    size_bytes: TINY_PNG.length,
+    status: 'approved',
+    visibility: 'public',
+  })
+
+  const publicReadByB = await download('place-photos', publicPhotoPath, b)
+  assert(publicReadByB.ok, 'B puede leer una foto aprobada y pública')
+
+  const oversizedPath = `${a.id}/big.png`
+  uploadedObjects.push({ bucket: 'place-photos', path: oversizedPath })
+  const oversized = await upload(
+    'place-photos',
+    oversizedPath,
+    a,
+    'image/png',
+    Buffer.alloc(Math.ceil(2.1 * 1024 * 1024), 1),
+  )
+  assert(!oversized.ok, 'place-photos rechaza archivos de más de 2 MB')
+
+  const markerPath = `${a.id}/marker.png`
+  uploadedObjects.push({ bucket: 'markers', path: markerPath })
+  const markerUpload = await upload('markers', markerPath, a, 'image/png', TINY_PNG)
+  assert(markerUpload.ok, 'A puede subir un marcador PNG')
+
+  const markerTextPath = `${a.id}/marker.txt`
+  uploadedObjects.push({ bucket: 'markers', path: markerTextPath })
+  const markerText = await upload(
+    'markers',
+    markerTextPath,
+    a,
+    'text/plain',
+    Buffer.from('no debería entrar'),
+  )
+  assert(!markerText.ok, 'markers rechaza archivos que no son PNG o WebP')
+
+  const exportPath = `${a.id}/export.zip`
+  uploadedObjects.push({ bucket: 'user-exports', path: exportPath })
+  const exportUpload = await upload(
+    'user-exports',
+    exportPath,
+    a,
+    'application/zip',
+    Buffer.from('PK\u0003\u0004prueba'),
+  )
+  assert(exportUpload.ok, 'A puede subir su exportación')
+
+  const exportBefore = await download('user-exports', exportPath, a)
+  assert(exportBefore.ok, 'A puede descargar su exportación recién creada')
+
+  const sql = `update storage.objects set created_at = now() - interval '25 hours' where bucket_id = 'user-exports' and name = '${exportPath}';`
+  execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      'nortia-db',
+      'psql',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      sql,
+    ],
+    { stdio: 'pipe' },
+  )
+
+  const exportAfter = await download('user-exports', exportPath, a)
+  assert(!exportAfter.ok, 'user-exports bloquea la descarga después de 24 horas')
+
+  console.log('')
+  console.log(`🎉 ${passed} comprobaciones pasaron.`)
+}
+
+try {
+  await run()
+} catch (error) {
+  console.error('')
+  console.error(`❌ ${error.message}`)
+  process.exitCode = 1
+} finally {
+  await cleanup()
+}

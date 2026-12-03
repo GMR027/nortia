@@ -28,6 +28,9 @@ declare
   missing_tables text;
   rls_off text;
   missing_profiles bigint;
+  missing_buckets text;
+  wrong_buckets text;
+  storage_policy_count bigint;
 begin
   select string_agg(t, ', ')
   into missing_tables
@@ -102,6 +105,60 @@ begin
     raise exception 'Falta el trigger de preferencias para cuentas nuevas.';
   end if;
 
+  if to_regclass('storage.buckets') is null then
+    raise exception 'Falta el esquema storage. Levanta Supabase con pnpm supabase:up.';
+  end if;
+
+  select string_agg(b, ', ')
+  into missing_buckets
+  from unnest(array['avatars', 'place-photos', 'track-exports', 'user-exports', 'markers']) as b
+  where not exists (
+    select 1
+    from storage.buckets
+    where id = b
+  );
+
+  if missing_buckets is not null then
+    raise exception 'Faltan buckets: %', missing_buckets;
+  end if;
+
+  select string_agg(id, ', ')
+  into wrong_buckets
+  from storage.buckets
+  where id in ('avatars', 'place-photos', 'track-exports', 'user-exports', 'markers')
+    and (
+      (id = 'avatars' and (public is not true or file_size_limit <> 512000))
+      or (id = 'place-photos' and (public is not false or file_size_limit <> 2097152))
+      or (id = 'track-exports' and (public is not false or file_size_limit <> 10485760))
+      or (id = 'user-exports' and (public is not false or file_size_limit <> 104857600))
+      or (id = 'markers' and (public is not false or file_size_limit <> 524288))
+    );
+
+  if wrong_buckets is not null then
+    raise exception 'Buckets con configuración incorrecta: %', wrong_buckets;
+  end if;
+
+  if not (
+    select c.relrowsecurity
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'storage'
+      and c.relname = 'objects'
+  ) then
+    raise exception 'RLS está apagado en storage.objects.';
+  end if;
+
+  select count(*)
+  into storage_policy_count
+  from pg_policies
+  where schemaname = 'storage'
+    and tablename = 'objects'
+    and policyname like 'nortia_%';
+
+  if storage_policy_count < 20 then
+    raise exception 'Faltan políticas de Storage: hay %, se esperan al menos 20.', storage_policy_count;
+  end if;
+
   select count(*)
   into missing_profiles
   from auth.users u
@@ -125,4 +182,6 @@ select
   )) as tablas,
   (select count(*) from public.poi_categories) as categorias,
   (select count(*) from public.global_settings) as ajustes,
-  (select count(*) from pg_tables where schemaname = 'public' and rowsecurity) as tablas_con_rls;
+  (select count(*) from pg_tables where schemaname = 'public' and rowsecurity) as tablas_con_rls,
+  (select count(*) from storage.buckets where id in ('avatars', 'place-photos', 'track-exports', 'user-exports', 'markers')) as buckets,
+  (select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname like 'nortia_%') as storage_policies;

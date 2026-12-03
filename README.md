@@ -126,10 +126,13 @@ al final de `pnpm setup`; también queda guardada en `.env` como
 
    ```bash
    pnpm db:check
+   pnpm db:rls-test
    ```
 
-   Debe mostrar **20 tablas**, **12 categorías**, **4 ajustes** y **RLS activo**.
-   En Studio → Table Editor deben aparecer todas las tablas.
+   `db:check` debe mostrar **20 tablas**, **12 categorías**, **4 ajustes**,
+   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **28
+   comprobaciones** de seguridad y Storage. En Studio → Table Editor deben
+   aparecer todas las tablas.
 
 > El mapa se ve vacío a propósito: todavía no hay tiles (las "fotos" del mapa).
 > En la siguiente parte generaremos los de La Paz.
@@ -147,7 +150,8 @@ pnpm supabase:logs   # ver qué está pasando
 pnpm supabase:reset  # borrar TODO el stack, cuentas y archivos (¡cuidado!)
 pnpm db:migrate      # aplicar migraciones pendientes
 pnpm db:reset        # borrar y reconstruir solo las tablas de Nortia
-pnpm db:check        # revisar tablas, RLS y semillas
+pnpm db:check        # revisar tablas, RLS, semillas y Storage
+pnpm db:rls-test     # probar RLS y Storage con usuarios temporales
 pnpm db:admin tu@correo.com # marcar una cuenta como administradora
 pnpm test            # pruebas rápidas (Vitest)
 pnpm test:e2e        # prueba la pantalla en un navegador real (Playwright)
@@ -175,12 +179,13 @@ Nortia/
 │     └─ src/styles/  # tokens oficiales de Nortia
 ├─ infra/
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0008
+│  │  ├─ migrations/  # 0001–0009
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
-│  │  └─ check.sql    # revisión del esquema
+│  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
 │  │  ├─ init.sh
-│  │  └─ db.sh        # migrate, reset, check, admin
+│  │  ├─ db.sh        # migrate, reset, check, admin
+│  │  └─ rls-test.mjs # prueba RLS y Storage
 │  ├─ docker-compose.yml
 │  └─ volumes/        # configuración de Supabase
 ├─ design/
@@ -248,7 +253,8 @@ pnpm db:check
 | `0005_triggers.sql` | `updated_at`, alta de perfil y preferencias. |
 | `0006_functions.sql` | `is_admin()`, `log_admin_action()` y protecciones. |
 | `0007_rls.sql` | Reglas de quién puede ver y cambiar cada fila. |
-| `0008_seed.sql` | 12 categorías de POI (incluida recarga EV) y 4 ajustes globales. |
+| `0008_storage.sql` | 5 buckets, límites, tipos permitidos y políticas de Storage. |
+| `0009_seed.sql` | 12 categorías de POI (incluida recarga EV) y 4 ajustes globales. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -273,16 +279,42 @@ lugares, fotos, tracks y tickets. El contenido público (categorías, avisos,
 legales, regiones y ajustes públicos) lo ve todo el mundo. El admin modera fotos,
 reportes, contenido y soporte; los tracks siguen siendo privados.
 
+Las fotos de lugares las decide el dueño: cada foto tiene su ajuste
+`photos.visibility`. Las públicas solo se comparten cuando un admin las aprueba;
+el bucket `place-photos` sigue privado.
+
+**Buckets de Storage:**
+
+| Bucket | Acceso | Límite | Tipos |
+| --- | --- | --- | --- |
+| `avatars` | Público; escribe solo el dueño | 500 KB | JPEG, PNG, WebP |
+| `place-photos` | Privado; dueño, admin y fotos aprobadas públicas | 2 MB | JPEG, PNG, WebP |
+| `track-exports` | Privado; solo el dueño | 10 MB | GPX, GeoJSON, JSON, ZIP |
+| `user-exports` | Privado; solo el dueño, 24 h | 100 MB | JSON, CSV, ZIP |
+| `markers` | Privado; solo el dueño | 512 KB | PNG, WebP |
+
+Las rutas dentro de los buckets empiezan por el ID de la persona:
+`<user_id>/...`. El bucket `user-exports` bloquea la descarga después de 24
+horas; el archivo se queda en disco hasta una limpieza futura.
+
 **Verificación:**
 
 ```bash
 pnpm db:check
+pnpm db:rls-test
 ```
 
-Debe mostrar **20 tablas**, **RLS activo en las 20**, **12 categorías** y
-**4 ajustes globales**. En Studio → **Table Editor** deben aparecer las tablas.
-También verás `schema_migrations`: es la libreta interna del sistema de
-migraciones, no una tabla de la app.
+`db:check` debe mostrar **20 tablas**, **RLS activo en las 20**, **12
+categorías**, **4 ajustes**, **5 buckets** y **20 políticas de Storage**. En
+Studio → **Table Editor** deben aparecer las tablas. También verás
+`schema_migrations`: es la libreta interna del sistema de migraciones.
+
+`db:rls-test` crea usuarios temporales A, B y admin, prueba que A no lee los
+datos de B, que una cuenta normal no escribe en los documentos legales, que las
+fotos privadas no se filtran, que las fotos públicas aprobadas sí se comparten,
+que `place-photos` rechaza más de 2 MB, que `markers` rechaza texto y que
+`user-exports` bloquea a las 24 horas. Al terminar borra todo. Son **28
+comprobaciones**.
 
 ---
 
@@ -407,8 +439,14 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. En simple: es como si
   una persona abriera las dos páginas y revisara que todo esté ahí.
-- **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers y semillas.
-  En simple: es el control de calidad de la base de datos.
+- **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers, semillas,
+  buckets y políticas de Storage. En simple: es el control de calidad de la
+  base de datos.
+- **`pnpm db:rls-test`** crea usuarios temporales y comprueba que A no lee a B,
+  que los documentos legales están protegidos, que las fotos privadas no se
+  filtran, que las fotos públicas aprobadas sí se comparten, que el límite de
+  2 MB se respeta y que el TTL de 24 horas bloquea la descarga. Limpia todo al
+  terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

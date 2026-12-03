@@ -36,11 +36,12 @@ Total: **3 GB** (3072 MB), el tope que pediste.
 
 ## Migraciones
 
-- `supabase/migrations/0001_extensions.sql` … `0008_seed.sql`: el esquema de
-  Nortia, sus índices, triggers, RLS y semillas.
+- `supabase/migrations/0001_extensions.sql` … `0009_seed.sql`: el esquema de
+  Nortia, sus índices, triggers, RLS, buckets de Storage y semillas.
 - `supabase/backfill.sql`: crea perfiles y preferencias para cuentas que ya
   existían.
-- `supabase/check.sql`: comprueba tablas, RLS, funciones y semillas.
+- `supabase/check.sql`: comprueba tablas, RLS, funciones, semillas y Storage.
+- `scripts/rls-test.mjs`: prueba RLS y Storage con usuarios temporales.
 
 Comandos:
 
@@ -48,13 +49,17 @@ Comandos:
 pnpm db:migrate
 pnpm db:reset
 pnpm db:check
+pnpm db:rls-test
 pnpm db:admin tu@correo.com
 ```
 
-`0001` se aplica con `supabase_admin` porque PostGIS necesita superusuario; el
-resto con `postgres`. `pnpm db:reset` borra solo el esquema `public` y conserva
-`auth`, `storage`, `realtime` y las extensiones. `supabase db reset` no se usa
-porque el CLI no está instalado y podría levantar otro stack.
+`0001` se aplica con `supabase_admin` porque PostGIS necesita superusuario;
+`0008_storage.sql` también, porque `storage.buckets` y `storage.objects`
+pertenecen a `supabase_storage_admin`. El resto se aplica con `postgres`.
+`pnpm db:reset` borra solo el esquema `public` y conserva `auth`, `storage`,
+`realtime` y las extensiones; la migración de Storage es idempotente.
+`supabase db reset` no se usa porque el CLI no está instalado y podría levantar
+otro stack.
 
 Los datos se guardan en volúmenes con nombre (`db-data`, `db-config`,
 `storage-data`). `pnpm supabase:down` los conserva; `pnpm supabase:reset` los

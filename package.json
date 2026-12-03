@@ -23,7 +23,8 @@
     "db:migrate": "bash infra/scripts/db.sh migrate",
     "db:reset": "bash infra/scripts/db.sh reset",
     "db:check": "bash infra/scripts/db.sh check",
-    "db:admin": "bash infra/scripts/db.sh admin"
+    "db:admin": "bash infra/scripts/db.sh admin",
+    "db:rls-test": "node infra/scripts/rls-test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2"
