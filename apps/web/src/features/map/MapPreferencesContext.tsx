@@ -4,11 +4,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { supabase } from '../../lib/supabase'
+import { DEFAULT_ACTIVE_LAYERS } from '../pois/categories'
 
 export const MAP_STYLES = ['mercedes', 'dark', 'satellite'] as const
 export type MapStyleName = (typeof MAP_STYLES)[number]
@@ -17,6 +19,7 @@ export type MapPreferences = {
   mapStyle: MapStyleName
   hillshade: boolean
   is3D: boolean
+  activeLayers: string[]
 }
 
 type MapPreferencesContextValue = MapPreferences & {
@@ -29,9 +32,22 @@ const DEFAULTS: MapPreferences = {
   mapStyle: 'mercedes',
   hillshade: false,
   is3D: false,
+  activeLayers: [...DEFAULT_ACTIVE_LAYERS],
 }
 
 const MapPreferencesContext = createContext<MapPreferencesContextValue | null>(null)
+
+function readActiveLayers(value: unknown): string[] {
+  if (!Array.isArray(value)) return [...DEFAULT_ACTIVE_LAYERS]
+
+  return [
+    ...new Set(
+      value.filter(
+        (item): item is string => typeof item === 'string' && item.trim().length > 0,
+      ),
+    ),
+  ]
+}
 
 function readGuestPreferences(): MapPreferences {
   if (typeof window === 'undefined') return DEFAULTS
@@ -46,6 +62,7 @@ function readGuestPreferences(): MapPreferences {
         : DEFAULTS.mapStyle,
       hillshade: Boolean(parsed.hillshade),
       is3D: Boolean(parsed.is3D),
+      activeLayers: readActiveLayers(parsed.activeLayers),
     }
   } catch {
     return DEFAULTS
@@ -62,6 +79,13 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState<MapPreferences>(() =>
     readGuestPreferences(),
   )
+  const preferencesRef = useRef(preferences)
+  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve())
+
+  const commitPreferences = useCallback((next: MapPreferences) => {
+    preferencesRef.current = next
+    setPreferences(next)
+  }, [])
 
   useEffect(() => {
     if (loading) return
@@ -69,7 +93,7 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
     let active = true
 
     if (!user) {
-      setPreferences(readGuestPreferences())
+      commitPreferences(readGuestPreferences())
       return () => {
         active = false
       }
@@ -77,14 +101,14 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
 
     void supabase
       .from('user_settings')
-      .select('map_style, map_hillshade, map_3d')
+      .select('map_style, map_hillshade, map_3d, active_layers')
       .eq('user_id', user.id)
       .maybeSingle()
       .then(({ data, error }) => {
         if (!active) return
 
         if (error || !data) {
-          setPreferences(readGuestPreferences())
+          commitPreferences(readGuestPreferences())
           return
         }
 
@@ -92,39 +116,50 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
           ? (data.map_style as MapStyleName)
           : DEFAULTS.mapStyle
 
-        setPreferences({
+        commitPreferences({
           mapStyle,
           hillshade: Boolean(data.map_hillshade),
           is3D: Boolean(data.map_3d),
+          activeLayers: readActiveLayers(data.active_layers),
         })
       })
 
     return () => {
       active = false
     }
-  }, [loading, user])
+  }, [commitPreferences, loading, user])
 
   const updatePreferences = useCallback(
     async (patch: Partial<MapPreferences>) => {
-      const next: MapPreferences = { ...preferences, ...patch }
-      setPreferences(next)
+      const next: MapPreferences = { ...preferencesRef.current, ...patch }
+      commitPreferences(next)
       saveGuestPreferences(next)
 
       if (!user) return true
 
-      const { error } = await supabase.from('user_settings').upsert(
-        {
-          user_id: user.id,
-          map_style: next.mapStyle,
-          map_hillshade: next.hillshade,
-          map_3d: next.is3D,
-        },
-        { onConflict: 'user_id' },
-      )
+      const save = async () => {
+        const { error } = await supabase.from('user_settings').upsert(
+          {
+            user_id: user.id,
+            map_style: next.mapStyle,
+            map_hillshade: next.hillshade,
+            map_3d: next.is3D,
+            active_layers: next.activeLayers,
+          },
+          { onConflict: 'user_id' },
+        )
+        return !error
+      }
 
-      return !error
+      // Las escrituras van en fila para que dos toques rápidos no se pisen.
+      const result = saveQueueRef.current.then(save, save)
+      saveQueueRef.current = result.then(
+        () => undefined,
+        () => undefined,
+      )
+      return result
     },
-    [preferences, user],
+    [commitPreferences, user],
   )
 
   const value = useMemo<MapPreferencesContextValue>(

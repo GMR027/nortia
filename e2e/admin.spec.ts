@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('el panel también cambia de idioma sin recargar', async ({ page }) => {
   await page.addInitScript(() => {

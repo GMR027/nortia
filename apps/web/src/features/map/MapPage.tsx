@@ -1,9 +1,14 @@
 import { useState } from 'react'
+import { LoaderCircle, MapPinned } from 'lucide-react'
 import { INITIAL_CITY } from '@nortia/shared'
 import { LocaleSwitcher } from '@nortia/shared/i18n'
 import { useTranslation } from 'react-i18next'
 import { Attribution } from '../../components/Attribution'
 import { useAuth } from '../auth/AuthContext'
+import { POICard } from '../pois/POICard'
+import { POIFiltersPanel } from '../pois/POIFiltersPanel'
+import { POILayer } from '../pois/POILayer'
+import { usePOI } from '../pois/POIContext'
 import { AuthMenu } from './AuthMenu'
 import { MapControls } from './MapControls'
 import { useMap } from './MapContext'
@@ -47,6 +52,14 @@ export function MapPage() {
   const { t } = useTranslation('map')
   const { isGuest, isVerified } = useAuth()
   const [prompt, setPrompt] = useState<SavePromptMode | null>(null)
+  const {
+    count,
+    loading,
+    error,
+    filtersOpen,
+    openFilters,
+    profile,
+  } = usePOI()
 
   const handleSave = () => {
     if (isGuest) {
@@ -65,6 +78,7 @@ export function MapPage() {
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-map-surface text-map-text">
       <MapView />
+      <POILayer />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-4 sm:justify-start sm:p-6">
         <section className="pointer-events-auto w-full max-w-lg rounded-2xl border border-map-border bg-map-elevated/95 px-5 py-4 shadow-panel backdrop-blur">
@@ -85,7 +99,7 @@ export function MapPage() {
             })}
           </p>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-map-border/70 pt-4">
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-map-border/70 pt-4">
             <button
               type="button"
               onClick={handleSave}
@@ -93,15 +107,47 @@ export function MapPage() {
             >
               {t('savePlace')}
             </button>
-            <AuthMenu />
+
+            <button
+              type="button"
+              onClick={openFilters}
+              aria-expanded={filtersOpen}
+              aria-label={t('poiOpenFilters')}
+              className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-map-border bg-map-primary px-4 text-base font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <MapPinned aria-hidden="true" size={20} />
+              <span>{t('poiButton')}</span>
+              {loading ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  size={16}
+                  className={profile === 'low' ? '' : 'animate-spin'}
+                />
+              ) : count > 0 ? (
+                <span className="rounded-full bg-mercedes-accent px-2 py-0.5 text-sm font-semibold text-accent-contrast">
+                  {count}
+                </span>
+              ) : error ? (
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full bg-warning"
+                />
+              ) : null}
+            </button>
+
+            <div className="ml-auto">
+              <AuthMenu />
+            </div>
           </div>
         </section>
       </div>
 
       <MapControls />
       <SelectionCard />
+      <POICard onSave={handleSave} />
       <Attribution />
 
+      {filtersOpen ? <POIFiltersPanel /> : null}
       {prompt ? <SavePlacePrompt mode={prompt} onClose={() => setPrompt(null)} /> : null}
     </main>
   )

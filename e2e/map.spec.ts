@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import {
   clearMailFor,
   createConfirmedUser,
@@ -60,7 +60,8 @@ test('mapa: estilos, 3D, créditos, click y preferencias de invitado', async ({ 
   const credits = page.getByRole('dialog')
   await expect(credits.getByRole('heading', { name: 'Créditos' })).toBeVisible()
   for (const name of [
-    /OpenStreetMap/,
+    'Datos del mapa: OpenStreetMap',
+    'Lugares: Overpass API (OpenStreetMap)',
     /OpenFreeMap/,
     /Sentinel-2/,
     /AWS Terrain/,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { usePOI } from '../pois/POIContext'
 import { useMap } from './MapContext'
 import { useMapPreferences, type MapStyleName } from './MapPreferencesContext'
 import { CreditsDialog } from './CreditsDialog'
@@ -10,6 +11,7 @@ const controlButtonClass =
 export function MapControls() {
   const { t } = useTranslation(['map', 'legal'])
   const { map } = useMap()
+  const { selectedPOI } = usePOI()
   const { mapStyle, is3D, updatePreferences } = useMapPreferences()
   const [bearing, setBearing] = useState(0)
   const [creditsOpen, setCreditsOpen] = useState(false)
@@ -33,7 +35,11 @@ export function MapControls() {
 
   return (
     <>
-      <div className="absolute right-3 top-1/2 z-30 flex -translate-y-1/2 flex-col gap-2">
+      <div
+        className={`absolute right-3 top-[23rem] z-30 flex-col gap-2 sm:top-1/2 sm:-translate-y-1/2 ${
+          selectedPOI ? 'hidden sm:flex' : 'flex'
+        }`}
+      >
         <button
           type="button"
           className={`${controlButtonClass} text-[0.65rem] leading-none`}

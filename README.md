@@ -103,6 +103,13 @@ recuperación de contraseña. No se envía nada a Internet.
    mapa; **Guardar lugar** te pedirá crear una cuenta. Prueba los controles de
    zoom, la brújula, el botón **3D**, el selector de estilo y **Créditos**.
 
+   **Lugares cercanos.** El botón **Lugares** abre los filtros. Al inicio se
+   muestran gasolineras y hospitales; al mover el mapa se buscan lugares de las
+   categorías activas. Toca un marcador para ver su ficha, la dirección y el
+   botón **Guardar lugar**. Los grupos amarillos con número se abren al
+   acercarte. Los filtros quedan en tu cuenta o, si eres invitado, en este
+   navegador.
+
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
    contraseña de al menos 10 caracteres, con una mayúscula y un número. Verás
@@ -132,9 +139,10 @@ recuperación de contraseña. No se envía nada a Internet.
    pnpm build
    ```
 
-8. **La prueba de navegador pasa** (abre la app de verdad, revisa el mapa, el
-   crédito, el cambio de idioma, el registro con Mailhog, el aviso para
-   invitados, la recuperación de contraseña, el 2FA y las sesiones):
+8. **La prueba de navegador pasa** (abre la app de verdad, revisa el mapa, los
+   lugares, los filtros, el crédito, el cambio de idioma, el registro con
+   Mailhog, el aviso para invitados, la recuperación de contraseña, el 2FA y las
+   sesiones):
 
    ```bash
    pnpm test:e2e
@@ -163,10 +171,16 @@ recuperación de contraseña. No se envía nada a Internet.
    comprobaciones** de seguridad y Storage. En Studio → Table Editor deben
    aparecer todas las tablas.
 
-> Las calles, las etiquetas y el satélite se piden a OpenFreeMap y EOX. Usan
-> datos libres y no piden clave, pero **necesitan internet**. El relieve usa los
-> tiles públicos de AWS Terrain. Cuando generemos los tiles locales de La Paz,
-> el mismo estilo podrá apuntar a ellos sin cambiar la interfaz.
+> Las calles, las etiquetas y el satélite se piden a OpenFreeMap y EOX. Los
+> lugares se piden a **Overpass API**. Usan datos libres y no piden clave, pero
+> **necesitan internet**. El relieve usa los tiles públicos de AWS Terrain.
+> Cuando generemos los tiles locales de La Paz, el mismo estilo podrá apuntar a
+> ellos sin cambiar la interfaz.
+>
+> **En simple:** Overpass es como un bibliotecario de OpenStreetMap: le pides
+> los lugares de una zona y devuelve la lista. A veces está ocupado; la app
+> prueba otra biblioteca pública y, si ninguna responde, muestra un aviso
+> amable sin errores técnicos.
 
 ---
 
@@ -212,7 +226,7 @@ Nortia/
 │     └─ src/styles/  # tokens oficiales de Nortia
 ├─ infra/
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0013
+│  │  ├─ migrations/  # 0001–0014
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -303,6 +317,7 @@ pnpm db:check
 | `0011_security.sql` | Método de 2FA en `user_settings` y función segura para listar sesiones. |
 | `0012_profile_exports.sql` | `profiles.username` único, disponibilidad de usuario y exportación de datos. |
 | `0013_map_preferences.sql` | Preferencias `map_style`, relieve y 3D en `user_settings`. |
+| `0014_poi_layers.sql` | Etiquetas OSM por categoría y filtros activos en `user_settings.active_layers`. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -483,6 +498,21 @@ rotación está activa y la brújula vuelve al norte. **3D** inclina el mapa y
 activa el relieve; el estilo y el relieve se guardan en `user_settings`, y los
 invitados los recuerdan solo en su navegador.
 
+**Lugares.** `fetchPOIs()` construye una consulta Overpass con
+`poi_categories.osm_tags` y pide solo las categorías activas. Los resultados se
+guardan 5 minutos con TanStack Query, se agrupan con radio 50 hasta el zoom 15 y
+se limitan a **150** en perfil alto y **50** en medio/bajo. El panel de filtros
+usa `user_settings.active_layers` para las cuentas y
+`nortia.map.preferences` para invitados. La ficha del lugar muestra nombre,
+categoría, dirección y el botón **Guardar lugar**; los invitados ven el aviso
+para crear cuenta y las cuentas verificadas ven el aviso de "próximamente".
+
+**Overpass sin clave.** La app prueba primero **VK Maps Overpass** y luego la
+instancia principal de FOSSGIS. Si quieres usar otro servidor, define
+`VITE_OVERPASS_URL` en `.env` con la URL del intérprete. Si todos están
+ocupados, el mapa sigue funcionando y el panel muestra un mensaje amable con
+**Reintentar**.
+
 **Idiomas.** La primera visita pregunta si quieres español o inglés. La elección
 se guarda en el navegador y se puede cambiar en cualquier momento con el
 selector del mapa o del panel. El español es el idioma de respaldo.
@@ -507,13 +537,13 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 24 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 26 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
 correo, códigos de respaldo, dispositivos conectados, perfil, zona de peligro,
-exportación lista, confirmación de eliminación, mapa principal, créditos y
-ajustes de mapa.
+exportación lista, confirmación de eliminación, mapa principal, créditos,
+ajustes de mapa, mapa con lugares y filtros, y ficha de lugar seleccionado.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -624,6 +654,15 @@ conexión y mira la consola del navegador. Si estás sin conexión, el mapa solo
 mostrará el fondo del estilo hasta que vuelva la red. El relieve viene de AWS
 Terrain Tiles; si falla, el resto del mapa sigue funcionando.
 
+**No veo los lugares o el panel dice que no pudo cargarlos**
+
+Overpass es un servicio público y a veces está ocupado. La app reintenta con
+otra instancia y te deja pulsar **Reintentar**. Comprueba que
+`maps.mail.ru/osm/tools/overpass` o `overpass-api.de` respondan desde el
+navegador. Si tu red bloquea uno, define `VITE_OVERPASS_URL` con otro intérprete
+público. Sin internet, el mapa y los estilos siguen funcionando, pero no se
+descargan lugares nuevos.
+
 **No veo las etiquetas o el satélite**
 
 Revisa que `tiles.openfreemap.org` y `tiles.maps.eox.at` respondan desde el
@@ -698,8 +737,9 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
 
 ## 11. Pruebas y calidad
 
-- **Vitest** prueba la configuración de la ciudad, del mapa y de los idiomas.
-  En simple: revisa que los datos clave no se rompan.
+- **Vitest** prueba la configuración de la ciudad, del mapa y de los idiomas,
+  además de construir consultas Overpass, normalizar lugares, el clustering y
+  los perfiles de rendimiento. Son **20 pruebas**.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -714,10 +754,13 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   el borrado de Storage y la auditoría con el correo hasheado. Al terminar borra
   las cuentas y los correos de prueba. También comprueba el mapa a pantalla
   completa, los tres estilos, el 3D, la brújula, el click, el botón **i** y que
-  Ajustes guarde estilo, relieve y 3D en la cuenta. Son **13 pruebas E2E**. Para
-  ejecutarlas deben estar encendidos Supabase, Mailhog, `mail-templates` y
-  `functions`, y el equipo necesita internet para los tiles. En simple: es como
-  si una persona abriera las páginas y recorriera el flujo real.
+  Ajustes guarde estilo, relieve y 3D en la cuenta. Para los lugares simula
+  Overpass: comprueba la carga, los filtros, el popup, la ficha, el aviso de
+  guardar, la persistencia en la cuenta, la apertura de grupos al acercarse y el
+  límite de 50/60 según el perfil. Son **17 pruebas E2E**. Para ejecutarlas
+  deben estar encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el
+  equipo necesita internet para los tiles. En simple: es como si una persona
+  abriera las páginas y recorriera el flujo real.
 - **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers, semillas,
   buckets y políticas de Storage. En simple: es el control de calidad de la
   base de datos.
@@ -738,10 +781,11 @@ El mapa siempre muestra:
 **© OpenStreetMap contributors**
 → https://www.openstreetmap.org/copyright
 
-El botón **i** del mapa abre la lista completa: OpenStreetMap, OpenFreeMap /
-OpenMapTiles, Sentinel-2 cloudless de EOX, AWS Terrain Tiles, Valhalla, Wikipedia
-y Piper. En el estilo satélite, el crédito de EOX también queda visible junto al
-de OpenStreetMap.
+El botón **i** del mapa abre la lista completa: OpenStreetMap, Overpass API,
+OpenFreeMap / OpenMapTiles, Sentinel-2 cloudless de EOX, AWS Terrain Tiles,
+Valhalla, Wikipedia y Piper. En el estilo satélite, el crédito de EOX también
+queda visible junto al de OpenStreetMap. Los lugares muestran en su ficha que
+los datos vienen de OpenStreetMap.
 
 ---
 

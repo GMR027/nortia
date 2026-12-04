@@ -4,6 +4,7 @@
   "creditsTitle": "Créditos",
   "creditsIntro": "Nortia usa datos y herramientas libres. Gracias a quienes las mantienen.",
   "osm": "Datos del mapa: OpenStreetMap",
+  "overpass": "Lugares: Overpass API (OpenStreetMap)",
   "valhalla": "Rutas: Valhalla",
   "wikipedia": "Textos: Wikipedia",
   "piper": "Voz: Piper TTS",

@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Map as MapLibreMap, Marker, setWorkerUrl } from 'maplibre-gl'
-import type { StyleSpecification } from 'maplibre-gl'
+import type { MapMouseEvent, StyleSpecification } from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import mercedesStyle from './styles/mercedes2013.json'
 import darkStyle from './styles/dark.json'
 import satelliteStyle from './styles/satellite.json'
 import { INITIAL_VIEW } from '../../map/config'
+import { POI_CLICKABLE_LAYERS } from '../pois/layerIds'
 import { useMap } from './MapContext'
 import {
   useMapPreferences,
@@ -22,7 +23,12 @@ const styles: Record<MapStyleName, StyleSpecification> = {
   satellite: satelliteStyle as StyleSpecification,
 }
 
-function applyPreferences(map: MapLibreMap, preferences: MapPreferences) {
+type VisualPreferences = Pick<
+  MapPreferences,
+  'mapStyle' | 'hillshade' | 'is3D'
+>
+
+function applyPreferences(map: MapLibreMap, preferences: VisualPreferences) {
   try {
     map.easeTo({
       pitch: preferences.is3D ? 55 : 0,
@@ -62,7 +68,7 @@ export function MapView() {
   const mapRef = useRef<MapLibreMap | null>(null)
   const markerRef = useRef<Marker | null>(null)
   const appliedStyleRef = useRef<MapStyleName | null>(null)
-  const preferencesRef = useRef<MapPreferences | null>(null)
+  const preferencesRef = useRef<VisualPreferences | null>(null)
   const { setMap, selectedPoint, setSelectedPoint } = useMap()
   const { mapStyle, hillshade, is3D } = useMapPreferences()
   const { t } = useTranslation('map')
@@ -95,7 +101,24 @@ export function MapView() {
     appliedStyleRef.current = initialPreferences.mapStyle
     setMap(map)
 
-    const onClick = (event: { lngLat: { lng: number; lat: number } }) => {
+    // Solo en desarrollo: las pruebas revisan grupos y zoom desde aquí.
+    if (import.meta.env.DEV) {
+      ;(window as unknown as { __nortiaMap?: MapLibreMap }).__nortiaMap = map
+    }
+
+    const onClick = (event: MapMouseEvent) => {
+      try {
+        const layers = POI_CLICKABLE_LAYERS.filter((layer) => map.getLayer(layer))
+        if (
+          layers.length > 0 &&
+          map.queryRenderedFeatures(event.point, { layers }).length > 0
+        ) {
+          return
+        }
+      } catch {
+        // El estilo puede estar cambiando; seguimos con el punto normal.
+      }
+
       setSelectedPoint({
         longitude: event.lngLat.lng,
         latitude: event.lngLat.lat,
@@ -114,6 +137,9 @@ export function MapView() {
       markerRef.current = null
       map.off('click', onClick)
       map.off('style.load', onStyleLoad)
+      if (import.meta.env.DEV) {
+        ;(window as unknown as { __nortiaMap?: MapLibreMap }).__nortiaMap = undefined
+      }
       map.remove()
       mapRef.current = null
       setMap(null)

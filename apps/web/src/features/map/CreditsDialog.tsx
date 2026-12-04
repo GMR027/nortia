@@ -3,6 +3,11 @@ import { useTranslation } from 'react-i18next'
 
 const links = [
   { key: 'osm', labelKey: 'osm', href: 'https://www.openstreetmap.org/copyright' },
+  {
+    key: 'overpass',
+    labelKey: 'overpass',
+    href: 'https://wiki.openstreetmap.org/wiki/Overpass_API',
+  },
   { key: 'openfreemap', labelKey: 'tiles', href: 'https://openfreemap.org/' },
   { key: 'eox', labelKey: 'satellite', href: 'https://s2maps.eu/' },
   {

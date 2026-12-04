@@ -112,9 +112,18 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - **Satélite:** Sentinel-2 cloudless de EOX con etiquetas blancas y halo `#07111c`.
 - Ruta: `#f2c200`, 6 px, con borde blanco de 3 px para contraste.
 - Ubicación actual: `#9cc4ff` con halo navy-deep.
-- POIs: texto mist; nunca más de 12 etiquetas simultáneas en móvil.
 - **3D disponible:** botón en el mapa, inicia en 2D y usa relieve AWS Terrain.
 - **Rotación activa:** la brújula vuelve al norte. El amarillo no se usa para edificios, agua ni zonas.
+
+**Lugares de OpenStreetMap (POIs):**
+
+- Marcador: círculo de 32 px, fondo navy-deep `#0b1a2b`, borde amber `#f2c200` de 2 px e icono lucide amber.
+- Seleccionado: anillo amber de 3 px alrededor del marcador.
+- Grupo (cluster): círculo amber `#f2c200` de 16–25 px según cantidad, número navy-deep, borde navy-deep de 2 px. Radio de agrupación 50 y apertura al zoom 15.
+- Límites: 150 lugares en perfil alto; 50 en medio y bajo.
+- Panel de filtros: hoja inferior en móvil (máximo 82 % de la pantalla) y panel lateral de 24 rem en escritorio; fondo `#16222e`, borde steel, filas de 48 px y casillas de 24 px con acento amber.
+- Ficha de lugar: tarjeta flotante inferior, icono de 48 px sobre amber, nombre en title, categoría en chip, dirección en texto secundario y botón principal **Guardar lugar**.
+- El texto de los lugares nunca sustituye al crédito de OpenStreetMap.
 
 ## 7. Accesibilidad
 

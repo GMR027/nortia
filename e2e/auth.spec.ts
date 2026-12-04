@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 const MAILHOG_URL = 'http://localhost:8025'
 const EMAIL_DOMAIN = 'nortia.local'

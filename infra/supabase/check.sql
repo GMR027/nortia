@@ -157,6 +157,34 @@ begin
     raise exception 'Falta user_settings.map_style. Aplica la migración 0013.';
   end if;
 
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'poi_categories'
+      and column_name = 'osm_tags'
+  ) then
+    raise exception 'Falta poi_categories.osm_tags. Aplica la migración 0014.';
+  end if;
+
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'user_settings'
+      and column_name = 'active_layers'
+  ) then
+    raise exception 'Falta user_settings.active_layers. Aplica la migración 0014.';
+  end if;
+
+  if exists (
+    select 1
+    from public.poi_categories
+    where osm_tags = '{}'::jsonb
+  ) then
+    raise exception 'Hay categorías de POI sin etiquetas de OpenStreetMap.';
+  end if;
+
   if to_regclass('storage.buckets') is null then
     raise exception 'Falta el esquema storage. Levanta Supabase con pnpm supabase:up.';
   end if;
