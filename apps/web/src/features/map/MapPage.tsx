@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { LoaderCircle, MapPinned } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 import { INITIAL_CITY } from '@nortia/shared'
 import { LocaleSwitcher } from '@nortia/shared/i18n'
 import { useTranslation } from 'react-i18next'
 import { Attribution } from '../../components/Attribution'
 import { useAuth } from '../auth/AuthContext'
+import { SavedPlacesLayer } from '../places/SavedPlacesLayer'
 import { POICard } from '../pois/POICard'
 import { POIFiltersPanel } from '../pois/POIFiltersPanel'
 import { POILayer } from '../pois/POILayer'
 import { usePOI } from '../pois/POIContext'
+import { poiAddress, poiName } from '../pois/format'
 import { AuthMenu } from './AuthMenu'
 import { MapControls } from './MapControls'
 import { useMap } from './MapContext'
@@ -49,8 +52,10 @@ function SelectionCard() {
 }
 
 export function MapPage() {
-  const { t } = useTranslation('map')
+  const { t } = useTranslation(['map', 'places'])
+  const navigate = useNavigate()
   const { isGuest, isVerified } = useAuth()
+  const { selectedPoint } = useMap()
   const [prompt, setPrompt] = useState<SavePromptMode | null>(null)
   const {
     count,
@@ -59,6 +64,7 @@ export function MapPage() {
     filtersOpen,
     openFilters,
     profile,
+    selectedPOI,
   } = usePOI()
 
   const handleSave = () => {
@@ -72,21 +78,47 @@ export function MapPage() {
       return
     }
 
-    setPrompt('soon')
+    const params = new URLSearchParams()
+
+    if (selectedPOI) {
+      params.set('lat', selectedPOI.latitude.toFixed(6))
+      params.set('lng', selectedPOI.longitude.toFixed(6))
+      params.set('category', selectedPOI.category)
+      const name = poiName(selectedPOI)
+      if (name) params.set('name', name)
+      const address = poiAddress(selectedPOI)
+      if (address) params.set('address', address)
+    } else if (selectedPoint) {
+      params.set('lat', selectedPoint.latitude.toFixed(6))
+      params.set('lng', selectedPoint.longitude.toFixed(6))
+    }
+
+    const query = params.toString()
+    navigate(query ? `/places/new?${query}` : '/places/new')
   }
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-map-surface text-map-text">
       <MapView />
       <POILayer />
+      <SavedPlacesLayer />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-4 sm:justify-start sm:p-6">
         <section className="pointer-events-auto w-full max-w-lg rounded-2xl border border-map-border bg-map-elevated/95 px-5 py-4 shadow-panel backdrop-blur">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-base font-semibold uppercase tracking-[0.22em] text-mercedes-accent">
-              {t('eyebrow')}
+              <span className="sm:hidden">Nortia</span>
+              <span className="hidden sm:inline">{t('eyebrow')}</span>
             </p>
-            <LocaleSwitcher />
+            <div className="flex items-center gap-1.5">
+              <Link
+                to="/places"
+                className="inline-flex min-h-11 items-center px-1.5 text-base font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 transition-colors hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                {t('places:map.myPlaces')}
+              </Link>
+              <LocaleSwitcher />
+            </div>
           </div>
 
           <h1 className="mt-3 text-balance text-title font-semibold leading-tight sm:text-headline">
@@ -145,6 +177,7 @@ export function MapPage() {
       <MapControls />
       <SelectionCard />
       <POICard onSave={handleSave} />
+
       <Attribution />
 
       {filtersOpen ? <POIFiltersPanel /> : null}

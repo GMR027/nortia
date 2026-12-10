@@ -185,6 +185,36 @@ begin
     raise exception 'Hay categorías de POI sin etiquetas de OpenStreetMap.';
   end if;
 
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'saved_places'
+      and column_name = 'tags'
+  ) then
+    raise exception 'Falta saved_places.tags. Aplica la migración 0015.';
+  end if;
+
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'photos'
+      and column_name = 'deleted_at'
+  ) then
+    raise exception 'Falta photos.deleted_at. Aplica la migración 0015.';
+  end if;
+
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'photo_reports'
+      and column_name = 'source'
+  ) then
+    raise exception 'Falta photo_reports.source. Aplica la migración 0015.';
+  end if;
+
   if to_regclass('storage.buckets') is null then
     raise exception 'Falta el esquema storage. Levanta Supabase con pnpm supabase:up.';
   end if;

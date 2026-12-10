@@ -1,6 +1,7 @@
 export type BBox = [west: number, south: number, east: number, north: number]
 
 export type POICategory = {
+  id?: string
   slug: string
   name_es: string
   name_en: string

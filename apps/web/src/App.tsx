@@ -15,6 +15,10 @@ import { OnboardingPage } from './features/onboarding/OnboardingPage'
 import { MapPage } from './features/map/MapPage'
 import { MapProvider } from './features/map/MapContext'
 import { MapPreferencesProvider } from './features/map/MapPreferencesContext'
+import { OfflinePlacesProvider } from './features/places/OfflinePlacesContext'
+import { PlaceDetailPage } from './features/places/PlaceDetailPage'
+import { PlaceFormPage } from './features/places/PlaceFormPage'
+import { PlacesListPage } from './features/places/PlacesListPage'
 import { POIProvider } from './features/pois/POIContext'
 import { SecurityPage } from './features/security/SecurityPage'
 import { ProfilePage } from './features/profile/ProfilePage'
@@ -36,81 +40,123 @@ export default function App() {
       <BrowserRouter>
         <LocaleGate>
           <AuthProvider>
-            <MapPreferencesProvider>
-              <MfaGate>
-                <Routes>
-                  <Route path="/" element={<Navigate to="/map" replace />} />
-                  <Route
-                    path="/map"
-                    element={
-                      <OnboardingGuard>
-                        <MapProvider>
-                          <POIProvider>
-                            <MapPage />
-                          </POIProvider>
-                        </MapProvider>
-                      </OnboardingGuard>
-                    }
-                  />
-                  <Route path="/register" element={<RegisterPage />} />
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/login/2fa" element={<TwoFactorPage />} />
-                  <Route path="/verify" element={<VerifyPage />} />
-                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                  <Route path="/reset-password" element={<ResetPasswordPage />} />
-                  <Route
-                    path="/onboarding"
-                    element={
-                      <RequireAuth>
-                        <OnboardingPage />
-                      </RequireAuth>
-                    }
-                  />
-                  <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
-                  <Route
-                    path="/settings/profile"
-                    element={
-                      <RequireAuth>
+            <OfflinePlacesProvider>
+              <MapPreferencesProvider>
+                <MfaGate>
+                  <Routes>
+                    <Route path="/" element={<Navigate to="/map" replace />} />
+                    <Route
+                      path="/map"
+                      element={
                         <OnboardingGuard>
-                          <ProfilePage />
+                          <MapProvider>
+                            <POIProvider>
+                              <MapPage />
+                            </POIProvider>
+                          </MapProvider>
                         </OnboardingGuard>
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="/settings/security"
-                    element={
-                      <RequireAuth>
-                        <OnboardingGuard>
-                          <SecurityPage />
-                        </OnboardingGuard>
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="/settings/map"
-                    element={
-                      <RequireAuth>
-                        <OnboardingGuard>
-                          <MapSettingsPage />
-                        </OnboardingGuard>
-                      </RequireAuth>
-                    }
-                  />
-                  <Route
-                    path="/settings/danger-zone"
-                    element={
-                      <RequireAuth>
-                        <OnboardingGuard>
-                          <DangerZonePage />
-                        </OnboardingGuard>
-                      </RequireAuth>
-                    }
-                  />
-                  <Route path="*" element={<Navigate to="/map" replace />} />
-                </Routes>
-              </MfaGate>
-            </MapPreferencesProvider>
+                      }
+                    />
+                    <Route
+                      path="/places"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <PlacesListPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/places/new"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <PlaceFormPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/places/:id/edit"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <PlaceFormPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/places/:id"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <PlaceDetailPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route path="/register" element={<RegisterPage />} />
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/login/2fa" element={<TwoFactorPage />} />
+                    <Route path="/verify" element={<VerifyPage />} />
+                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                    <Route path="/reset-password" element={<ResetPasswordPage />} />
+                    <Route
+                      path="/onboarding"
+                      element={
+                        <RequireAuth>
+                          <OnboardingPage />
+                        </RequireAuth>
+                      }
+                    />
+                    <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
+                    <Route
+                      path="/settings/profile"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <ProfilePage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/settings/security"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <SecurityPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/settings/map"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <MapSettingsPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/settings/danger-zone"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <DangerZonePage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route path="*" element={<Navigate to="/map" replace />} />
+                  </Routes>
+                </MfaGate>
+              </MapPreferencesProvider>
+            </OfflinePlacesProvider>
           </AuthProvider>
         </LocaleGate>
       </BrowserRouter>

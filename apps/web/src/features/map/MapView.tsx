@@ -7,6 +7,7 @@ import mercedesStyle from './styles/mercedes2013.json'
 import darkStyle from './styles/dark.json'
 import satelliteStyle from './styles/satellite.json'
 import { INITIAL_VIEW } from '../../map/config'
+import { SAVED_PLACE_LAYER_ID } from '../places/mapIcons'
 import { POI_CLICKABLE_LAYERS } from '../pois/layerIds'
 import { useMap } from './MapContext'
 import {
@@ -108,7 +109,9 @@ export function MapView() {
 
     const onClick = (event: MapMouseEvent) => {
       try {
-        const layers = POI_CLICKABLE_LAYERS.filter((layer) => map.getLayer(layer))
+        const layers = [...POI_CLICKABLE_LAYERS, SAVED_PLACE_LAYER_ID].filter(
+          (layer) => map.getLayer(layer),
+        )
         if (
           layers.length > 0 &&
           map.queryRenderedFeatures(event.point, { layers }).length > 0

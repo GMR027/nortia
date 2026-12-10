@@ -13,7 +13,8 @@ pasos**, **Activar app de autenticación**, **Códigos de respaldo**, **Activar
 protección por correo**, **Dispositivos y sesiones**, **Ajustes · Perfil**,
 **Ajustes · Zona de peligro**, **Exportación lista**, **Confirmar eliminación de
 cuenta**, **Mapa principal**, **Créditos e información**, **Ajustes · Mapa**,
-**Mapa con lugares y filtros** y **Ficha de lugar seleccionado**.
+**Mapa con lugares y filtros**, **Ficha de lugar seleccionado**, **Mis lugares**,
+**Nuevo/editar lugar**, **Detalle con galería** y **Mapa con lugares guardados**.
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.

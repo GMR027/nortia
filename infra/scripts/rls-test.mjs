@@ -386,7 +386,7 @@ async function run() {
   )
   assert(publicUpload.ok, 'A puede subir una foto para compartir')
 
-  await insertAsService('photos', {
+  const publicPhotoId = await insertAsService('photos', {
     user_id: a.id,
     place_id: placeId,
     bucket_name: 'place-photos',
@@ -399,6 +399,39 @@ async function run() {
 
   const publicReadByB = await download('place-photos', publicPhotoPath, b)
   assert(publicReadByB.ok, 'B puede leer una foto aprobada y pública')
+
+  const reportAsB = await api('/rest/v1/photo_reports', {
+    method: 'POST',
+    token: b.token,
+    key: ANON,
+    body: {
+      photo_id: publicPhotoId,
+      reporter_id: b.id,
+      reason: 'spam',
+      source: 'user',
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(reportAsB.ok, 'B puede reportar una foto pública')
+
+  const softDelete = await api(`/rest/v1/photos?id=eq.${publicPhotoId}`, {
+    method: 'PATCH',
+    token: a.token,
+    key: ANON,
+    body: { deleted_at: new Date().toISOString() },
+    headers: { Prefer: 'return=minimal' },
+  })
+  assert(softDelete.ok, 'A puede quitar una foto sin borrar el archivo')
+
+  const publicReadAfterDelete = await download(
+    'place-photos',
+    publicPhotoPath,
+    b,
+  )
+  assert(
+    !publicReadAfterDelete.ok,
+    'Una foto quitada deja de ser pública',
+  )
 
   const oversizedPath = `${a.id}/big.png`
   uploadedObjects.push({ bucket: 'place-photos', path: oversizedPath })

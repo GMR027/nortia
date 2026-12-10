@@ -110,6 +110,12 @@ recuperación de contraseña. No se envía nada a Internet.
    acercarte. Los filtros quedan en tu cuenta o, si eres invitado, en este
    navegador.
 
+   **Mis lugares.** Con una cuenta verificada, el enlace **Mis lugares** del
+   mapa abre la lista. **Nuevo lugar** permite elegir el punto en un mini-mapa,
+   añadir hasta 10 fotos y guardar. Desde la ficha de un POI, **Guardar lugar**
+   abre el formulario con los datos ya rellenados. Los lugares favoritos se ven
+   en dorado en el mapa.
+
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
    contraseña de al menos 10 caracteres, con una mayúscula y un número. Verás
@@ -167,7 +173,7 @@ recuperación de contraseña. No se envía nada a Internet.
    ```
 
    `db:check` debe mostrar **20 tablas**, **12 categorías**, **4 ajustes**,
-   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **28
+   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **31
    comprobaciones** de seguridad y Storage. En Studio → Table Editor deben
    aparecer todas las tablas.
 
@@ -217,7 +223,7 @@ incluidas las cuentas y los archivos. Úsalo solo cuando quieras empezar de cero
 Nortia/
 ├─ apps/
 │  ├─ web/            # la app de mapas (React + Vite + MapLibre)
-│  │  └─ src/features # auth, onboarding, mapa, seguridad y perfil
+│  │  └─ src/features # auth, onboarding, mapa, lugares, seguridad y perfil
 │  └─ admin/          # el panel del equipo
 ├─ e2e/               # pruebas de navegador (Playwright)
 ├─ packages/
@@ -226,7 +232,7 @@ Nortia/
 │     └─ src/styles/  # tokens oficiales de Nortia
 ├─ infra/
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0014
+│  │  ├─ migrations/  # 0001–0016
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -249,7 +255,8 @@ El paquete `shared` usa **Zod** para validar datos. En simple: Zod es un
 La ciudad inicial ya está validada ahí.
 
 Los textos viven en `packages/shared/src/i18n/es` y `.../en`, separados en
-`common`, `auth`, `map`, `settings`, `notifications`, `legal` y `errors`.
+`common`, `auth`, `map`, `places`, `settings`, `notifications`, `legal` y
+`errors`.
 Los tokens de color, letra y espacio viven en
 `packages/shared/src/styles/tokens.css` y se convierten en clases como
 `bg-map-primary` gracias a `tailwind.config.ts`.
@@ -318,6 +325,8 @@ pnpm db:check
 | `0012_profile_exports.sql` | `profiles.username` único, disponibilidad de usuario y exportación de datos. |
 | `0013_map_preferences.sql` | Preferencias `map_style`, relieve y 3D en `user_settings`. |
 | `0014_poi_layers.sql` | Etiquetas OSM por categoría y filtros activos en `user_settings.active_layers`. |
+| `0015_saved_places_photos.sql` | Etiquetas de lugares, fotos con borrado suave y reportes con `source`. |
+| `0016_export_places_photos.sql` | Exportación con etiquetas de lugares y fotos ocultas. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -376,7 +385,7 @@ Studio → **Table Editor** deben aparecer las tablas. También verás
 datos de B, que una cuenta normal no escribe en los documentos legales, que las
 fotos privadas no se filtran, que las fotos públicas aprobadas sí se comparten,
 que `place-photos` rechaza más de 2 MB, que `markers` rechaza texto y que
-`user-exports` bloquea a las 24 horas. Al terminar borra todo. Son **28
+`user-exports` bloquea a las 24 horas. Al terminar borra todo. Son **31
 comprobaciones**.
 
 ---
@@ -388,6 +397,10 @@ comprobaciones**.
 | Ruta | Quién entra | Qué hace |
 | --- | --- | --- |
 | `/map` | Todo el mundo | Mapa principal. Sin cuenta se puede explorar. |
+| `/places` | Cuenta verificada | Lista de lugares guardados, favoritos y pendientes de subir. |
+| `/places/new` | Cuenta verificada | Crear un lugar con mini-mapa y fotos. |
+| `/places/:id` | Dueño del lugar | Detalle, galería, edición y borrado. |
+| `/places/:id/edit` | Dueño del lugar | Editar los datos del lugar. |
 | `/register` | Sin cuenta | Crear cuenta con correo y contraseña. |
 | `/verify` | Sin verificar | Explica el correo, reenvía el enlace y recibe la confirmación. |
 | `/login` | Sin cuenta | Entrar. |
@@ -405,7 +418,9 @@ comprobaciones**.
 - Una persona invitada puede ver el mapa, pero al pulsar **Guardar lugar** se le
   pide **"Crea una cuenta gratis"**.
 - Una cuenta sin correo verificado puede ver el mapa, pero no guardar; la app le
-  ofrece verificarse.
+  redirige a **Verificar correo**.
+- Con la cuenta verificada, **Guardar lugar** abre el formulario de `/places/new`
+  con las coordenadas y los datos del POI si venías de un lugar del mapa.
 - El onboarding es obligatorio, salvo la ubicación: **Ahora no** siempre está
   disponible. Al terminar se guarda `profiles.onboarded_at`.
 - La contraseña necesita **10 caracteres como mínimo, una mayúscula y un
@@ -505,7 +520,29 @@ se limitan a **150** en perfil alto y **50** en medio/bajo. El panel de filtros
 usa `user_settings.active_layers` para las cuentas y
 `nortia.map.preferences` para invitados. La ficha del lugar muestra nombre,
 categoría, dirección y el botón **Guardar lugar**; los invitados ven el aviso
-para crear cuenta y las cuentas verificadas ven el aviso de "próximamente".
+para crear cuenta y las cuentas verificadas pasan al formulario de lugar.
+
+**Lugares guardados y fotos.** La ruta `/places` lista los lugares de la cuenta
+con sus favoritos, etiquetas y fotos. El formulario usa un mini-mapa para elegir
+el punto y comprime cada foto a JPEG de máximo 1600 px y menos de 500 KB antes
+de subirla a `place-photos` con la ruta `{user_id}/{place_id}/{uuid}.jpg`. La
+tabla `photos` guarda el estado `pending` y la visibilidad privada hasta que un
+administrador la apruebe. Las fotos se pueden quitar con borrado suave
+(`deleted_at`) y reportar en `photo_reports` con `source='user'`. El archivo de
+una foto quitada se conserva para revisión; al borrar el lugar completo se
+limpian todos sus archivos de Storage.
+
+**Guardado sin internet.** Si no hay conexión, el lugar y las fotos comprimidas
+se guardan en **IndexedDB**. Aparecen en `/places` como **Pendiente de subir** y
+se sincronizan al volver la conexión o al reabrir la app mientras esté
+disponible. Editar o borrar un lugar ya sincronizado requiere conexión en esta
+fase. En simple: es una mochila local del navegador que se vacía sola cuando
+vuelve internet.
+
+**Marcadores guardados.** El mapa muestra los lugares guardados: dorado con
+estrella para favoritos, navy con marcador para el resto y un marcador punteado
+para los que aún no se han subido. Al crearlos, editarlos o borrarlos, la
+consulta de TanStack Query se invalida y el mapa se actualiza sin recargar.
 
 **Overpass sin clave.** La app prueba primero **VK Maps Overpass** y luego la
 instancia principal de FOSSGIS. Si quieres usar otro servidor, define
@@ -537,13 +574,15 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 26 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 30 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
 correo, códigos de respaldo, dispositivos conectados, perfil, zona de peligro,
 exportación lista, confirmación de eliminación, mapa principal, créditos,
-ajustes de mapa, mapa con lugares y filtros, y ficha de lugar seleccionado.
+ajustes de mapa, mapa con lugares y filtros, ficha de lugar seleccionado,
+mis lugares, nuevo/editar lugar, detalle con galería y mapa con lugares
+guardados.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -663,6 +702,25 @@ navegador. Si tu red bloquea uno, define `VITE_OVERPASS_URL` con otro intérpret
 público. Sin internet, el mapa y los estilos siguen funcionando, pero no se
 descargan lugares nuevos.
 
+**No puedo subir una foto**
+
+Usa JPG, PNG o WebP. La app la reduce a 1600 px y menos de 500 KB. Si la foto
+original es enorme o el formato no se puede leer, prueba con otra imagen.
+Revisa también que haya conexión; sin internet el lugar puede guardarse, pero
+las fotos quedan pendientes.
+
+**Un lugar aparece como “Pendiente de subir”**
+
+Se guardó en IndexedDB porque no había conexión. Vuelve internet y pulsa
+**Reintentar**, o espera a que la app lo suba sola. Si ya no quieres ese lugar,
+pulsa **Quitar**; se borra solo de este dispositivo.
+
+**No veo “Mis lugares”**
+
+El enlace aparece en el mapa. Necesitas una cuenta con el correo verificado; si
+no, la app te lleva a **Verificar correo** o a entrar. Los lugares son privados:
+cada cuenta ve solo los suyos.
+
 **No veo las etiquetas o el satélite**
 
 Revisa que `tiles.openfreemap.org` y `tiles.maps.eox.at` respondan desde el
@@ -738,8 +796,9 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
 ## 11. Pruebas y calidad
 
 - **Vitest** prueba la configuración de la ciudad, del mapa y de los idiomas,
-  además de construir consultas Overpass, normalizar lugares, el clustering y
-  los perfiles de rendimiento. Son **20 pruebas**.
+  además de construir consultas Overpass, normalizar lugares, el clustering,
+  los perfiles de rendimiento y la protección de páginas privadas. Son **23
+  pruebas**.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -757,18 +816,23 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   Ajustes guarde estilo, relieve y 3D en la cuenta. Para los lugares simula
   Overpass: comprueba la carga, los filtros, el popup, la ficha, el aviso de
   guardar, la persistencia en la cuenta, la apertura de grupos al acercarse y el
-  límite de 50/60 según el perfil. Son **17 pruebas E2E**. Para ejecutarlas
-  deben estar encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el
-  equipo necesita internet para los tiles. En simple: es como si una persona
-  abriera las páginas y recorriera el flujo real.
+  límite de 50/60 según el perfil. Para los lugares guardados crea uno con dos
+  fotos, comprueba la base y Storage, edita, cambia favorito, quita una foto con
+  borrado suave, reporta la otra y borra el lugar verificando la limpieza. También
+  prueba el guardado sin internet, la sincronización al volver y la protección
+  para invitados. Son **20 pruebas E2E**. Para ejecutarlas deben estar
+  encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
+  necesita internet para los tiles. En simple: es como si una persona abriera
+  las páginas y recorriera el flujo real.
 - **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers, semillas,
   buckets y políticas de Storage. En simple: es el control de calidad de la
   base de datos.
 - **`pnpm db:rls-test`** crea usuarios temporales y comprueba que A no lee a B,
   que los documentos legales están protegidos, que las fotos privadas no se
-  filtran, que las fotos públicas aprobadas sí se comparten, que el límite de
-  2 MB se respeta y que el TTL de 24 horas bloquea la descarga. Limpia todo al
-  terminar.
+  filtran, que las fotos públicas aprobadas sí se comparten, que se pueden
+  reportar, que el borrado suave oculta la foto pública, que el límite de 2 MB
+  se respeta y que el TTL de 24 horas bloquea la descarga. Son **31
+  comprobaciones**. Limpia todo al terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

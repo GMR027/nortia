@@ -6,7 +6,6 @@
   "cityLabel": "{{city}}, {{state}}",
 
   "savePlace": "Save place",
-  "saveComingSoon": "The save-place feature is coming soon.",
   "authSignIn": "Sign in",
   "authSignUp": "Create account",
   "authSignOut": "Sign out",
@@ -58,7 +57,5 @@
   "verifyToSaveTitle": "Verify your email to save",
   "verifyToSaveBody": "Confirm your account and you will be able to save places.",
   "verifyToSaveCta": "Verify email",
-  "soonTitle": "Saving is coming soon",
-  "soonBody": "We are preparing saved places. In the meantime, explore the map.",
   "close": "Close"
 }

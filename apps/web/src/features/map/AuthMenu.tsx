@@ -35,7 +35,7 @@ export function AuthMenu() {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="max-w-[14rem] truncate text-base text-map-muted">
+      <span className="max-w-[8rem] truncate text-base text-map-muted">
         {t('greeting', { name })}
       </span>
       <Link to="/settings/profile" className={textLinkClass}>

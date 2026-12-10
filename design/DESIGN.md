@@ -125,6 +125,16 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Ficha de lugar: tarjeta flotante inferior, icono de 48 px sobre amber, nombre en title, categoría en chip, dirección en texto secundario y botón principal **Guardar lugar**.
 - El texto de los lugares nunca sustituye al crédito de OpenStreetMap.
 
+**Lugares guardados y fotos:**
+
+- Lista `/places`: tarjetas con miniatura de 96 px, nombre en title, chip de categoría, dirección, etiquetas y contador de fotos.
+- Pendiente de subir: tarjeta con borde punteado amber, badge **Pendiente de subir** y acciones **Reintentar** / **Quitar**.
+- Formulario: campos de 48 px, mini-mapa de 224 px con marcador amber, etiquetas como chips, interruptor de favorito y cuadrícula de fotos de 3 columnas en móvil.
+- Fotos: máximo 10 por lugar, JPEG de 1600 px y menos de 500 KB. La galería usa cuadrícula de 3 columnas y lightbox a pantalla completa.
+- Ficha de lugar: nombre, categoría, dirección, etiquetas, favorito, editar, eliminar y galería.
+- Marcadores del mapa: favorito en amber con estrella navy; lugar normal en navy con bookmark paper; pendiente con borde amber punteado.
+- Los botones destructivos usan texto explícito y confirmación; nunca solo un icono.
+
 ## 7. Accesibilidad
 
 - Contraste mínimo AA: 4.5:1 para texto normal y 3:1 para texto grande.

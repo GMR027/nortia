@@ -5,6 +5,7 @@ import enErrors from './en/errors.json'
 import enLegal from './en/legal.json'
 import enMap from './en/map.json'
 import enNotifications from './en/notifications.json'
+import enPlaces from './en/places.json'
 import enSettings from './en/settings.json'
 import esAuth from './es/auth.json'
 import esCommon from './es/common.json'
@@ -12,6 +13,7 @@ import esErrors from './es/errors.json'
 import esLegal from './es/legal.json'
 import esMap from './es/map.json'
 import esNotifications from './es/notifications.json'
+import esPlaces from './es/places.json'
 import esSettings from './es/settings.json'
 
 /**
@@ -23,6 +25,7 @@ export const resources: Resource = {
     common: esCommon,
     auth: esAuth,
     map: esMap,
+    places: esPlaces,
     settings: esSettings,
     notifications: esNotifications,
     legal: esLegal,
@@ -32,6 +35,7 @@ export const resources: Resource = {
     common: enCommon,
     auth: enAuth,
     map: enMap,
+    places: enPlaces,
     settings: enSettings,
     notifications: enNotifications,
     legal: enLegal,

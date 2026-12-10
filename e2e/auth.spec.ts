@@ -197,12 +197,12 @@ test('registro completo: verificación, onboarding y mapa', async ({ page }) => 
     await expect(page.getByText(/^Hola,/)).toBeVisible()
 
     await page.getByRole('button', { name: 'Guardar lugar' }).click()
-    const saveDialog = page.getByRole('dialog')
+    await expect(page).toHaveURL(/\/places\/new/, { timeout: 30_000 })
     await expect(
-      saveDialog.getByRole('heading', { name: 'Pronto podrás guardar' }),
+      page.getByRole('heading', { level: 1, name: 'Nuevo lugar' }),
     ).toBeVisible()
-    await saveDialog.getByRole('button', { name: 'Cerrar' }).first().click()
 
+    await page.goto('/map')
     await page.getByRole('button', { name: 'Salir' }).click()
     await expect(page.getByRole('link', { name: 'Entrar' })).toBeVisible()
 

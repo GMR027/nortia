@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { FormAlert } from '../auth/FormAlert'
+import { useOfflinePlaces } from '../places/OfflinePlacesContext'
 import { SettingsNav } from '../settings/SettingsNav'
 import { supabase } from '../../lib/supabase'
 
@@ -116,6 +117,7 @@ function DeleteDialog({
 export function DangerZonePage() {
   const { t, i18n } = useTranslation(['settings', 'auth', 'common', 'errors'])
   const { user, clearSession } = useAuth()
+  const { clearDrafts } = useOfflinePlaces()
   const navigate = useNavigate()
 
   const [exporting, setExporting] = useState(false)
@@ -166,6 +168,7 @@ export function DangerZonePage() {
         return
       }
 
+      await clearDrafts().catch(() => undefined)
       window.sessionStorage.setItem('nortia.authNotice', 'accountDeleted')
       clearSession()
       navigate('/login', { replace: true })

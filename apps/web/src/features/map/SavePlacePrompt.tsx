@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
-export type SavePromptMode = 'guest' | 'verify' | 'soon'
+export type SavePromptMode = 'guest' | 'verify'
 
 const secondaryLinkClass =
   'inline-flex min-h-12 items-center justify-center rounded-lg border border-map-border bg-map-primary px-5 text-base font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
@@ -31,19 +31,8 @@ export function SavePlacePrompt({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [onClose])
 
-  const title =
-    mode === 'guest'
-      ? t('guestTitle')
-      : mode === 'verify'
-        ? t('verifyToSaveTitle')
-        : t('soonTitle')
-
-  const body =
-    mode === 'guest'
-      ? t('guestBody')
-      : mode === 'verify'
-        ? t('verifyToSaveBody')
-        : t('soonBody')
+  const title = mode === 'guest' ? t('guestTitle') : t('verifyToSaveTitle')
+  const body = mode === 'guest' ? t('guestBody') : t('verifyToSaveBody')
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-map-ink/80 px-5 py-10">
@@ -98,13 +87,6 @@ export function SavePlacePrompt({
           </div>
         ) : null}
 
-        {mode === 'soon' ? (
-          <div className="mt-6">
-            <button type="button" className={primaryLinkClass + ' w-full'} onClick={onClose}>
-              {t('close')}
-            </button>
-          </div>
-        ) : null}
       </section>
     </div>
   )
