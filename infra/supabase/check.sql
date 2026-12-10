@@ -215,6 +215,45 @@ begin
     raise exception 'Falta photo_reports.source. Aplica la migración 0015.';
   end if;
 
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'photo_reports'
+      and column_name = 'resolved_at'
+  ) then
+    raise exception 'Falta photo_reports.resolved_at. Aplica la migración 0017.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_trigger
+    where tgrelid = 'public.photo_reports'::regclass
+      and tgname = 'photo_reports_flag_photo'
+      and not tgisinternal
+  ) then
+    raise exception 'Falta el trigger de reportes. Aplica la migración 0018.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_trigger
+    where tgrelid = 'public.photos'::regclass
+      and tgname = 'photos_notify_rejected'
+      and not tgisinternal
+  ) then
+    raise exception 'Falta el trigger de rechazo. Aplica la migración 0018.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_enum
+    where enumtypid = 'public.photo_status'::regtype
+      and enumlabel = 'flagged'
+  ) then
+    raise exception 'Falta el estado flagged. Aplica la migración 0017.';
+  end if;
+
   if to_regclass('storage.buckets') is null then
     raise exception 'Falta el esquema storage. Levanta Supabase con pnpm supabase:up.';
   end if;

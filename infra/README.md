@@ -52,10 +52,11 @@ tal cual en producción.
 
 ## Migraciones
 
-- `supabase/migrations/0001_extensions.sql` … `0016_export_places_photos.sql`:
+- `supabase/migrations/0001_extensions.sql` … `0018_moderation_triggers.sql`:
   el esquema de Nortia, sus índices, triggers, RLS, buckets de Storage,
   semillas, el estado de 2FA/sesiones, el perfil/exportación, las preferencias
-  del mapa, las etiquetas de OpenStreetMap y los lugares guardados con fotos.
+  del mapa, las etiquetas de OpenStreetMap, los lugares guardados con fotos y la
+  moderación por reportes.
 - `supabase/backfill.sql`: crea perfiles y preferencias para cuentas que ya
   existían.
 - `supabase/check.sql`: comprueba tablas, RLS, funciones, semillas y Storage.

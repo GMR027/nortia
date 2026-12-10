@@ -173,7 +173,7 @@ recuperación de contraseña. No se envía nada a Internet.
    ```
 
    `db:check` debe mostrar **20 tablas**, **12 categorías**, **4 ajustes**,
-   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **31
+   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **40
    comprobaciones** de seguridad y Storage. En Studio → Table Editor deben
    aparecer todas las tablas.
 
@@ -232,7 +232,7 @@ Nortia/
 │     └─ src/styles/  # tokens oficiales de Nortia
 ├─ infra/
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0016
+│  │  ├─ migrations/  # 0001–0018
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -327,6 +327,8 @@ pnpm db:check
 | `0014_poi_layers.sql` | Etiquetas OSM por categoría y filtros activos en `user_settings.active_layers`. |
 | `0015_saved_places_photos.sql` | Etiquetas de lugares, fotos con borrado suave y reportes con `source`. |
 | `0016_export_places_photos.sql` | Exportación con etiquetas de lugares y fotos ocultas. |
+| `0017_moderation_enums.sql` | Estado `flagged`, motivos de desnudos/violencia, reportes resueltos y avisos de foto. |
+| `0018_moderation_triggers.sql` | Trigger de 3 reportes y aviso al dueño cuando se rechaza una foto. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -381,12 +383,13 @@ categorías**, **4 ajustes**, **5 buckets** y **20 políticas de Storage**. En
 Studio → **Table Editor** deben aparecer las tablas. También verás
 `schema_migrations`: es la libreta interna del sistema de migraciones.
 
-`db:rls-test` crea usuarios temporales A, B y admin, prueba que A no lee los
+`db:rls-test` crea usuarios temporales A, B, C y admin, prueba que A no lee los
 datos de B, que una cuenta normal no escribe en los documentos legales, que las
 fotos privadas no se filtran, que las fotos públicas aprobadas sí se comparten,
-que `place-photos` rechaza más de 2 MB, que `markers` rechaza texto y que
-`user-exports` bloquea a las 24 horas. Al terminar borra todo. Son **31
-comprobaciones**.
+que tres reportes sin resolver marcan la foto como `flagged`, que una foto
+`flagged` deja de ser pública, que el rechazo crea un aviso, que `place-photos`
+rechaza más de 2 MB, que `markers` rechaza texto y que `user-exports` bloquea a
+las 24 horas. Al terminar borra todo. Son **40 comprobaciones**.
 
 ---
 
@@ -532,6 +535,16 @@ administrador la apruebe. Las fotos se pueden quitar con borrado suave
 una foto quitada se conserva para revisión; al borrar el lugar completo se
 limpian todos sus archivos de Storage.
 
+**Moderación por reportes.** El dueño ve sus fotos con el estado **En revisión**,
+**Aprobada**, **Rechazada**, **Reportada** u **Oculta**. Cualquier persona que
+pueda ver una foto pública puede reportarla con los motivos **Desnudos**,
+**Violencia**, **Spam** u **Otro**. Al llegar a **3 reportes sin resolver** de
+personas distintas, un trigger marca la foto como `flagged` y deja de ser
+pública. La administración resolverá los reportes en la parte 15.2; mientras
+tanto, `resolved_at` queda nulo. Al rechazar una foto se crea un aviso en
+`notifications` para el dueño, respetando `notifications_enabled`. El envío de
+push y la bandeja visible llegarán con la parte de notificaciones.
+
 **Guardado sin internet.** Si no hay conexión, el lugar y las fotos comprimidas
 se guardan en **IndexedDB**. Aparecen en `/places` como **Pendiente de subir** y
 se sincronizan al volver la conexión o al reabrir la app mientras esté
@@ -574,15 +587,15 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 30 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 31 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
 correo, códigos de respaldo, dispositivos conectados, perfil, zona de peligro,
 exportación lista, confirmación de eliminación, mapa principal, créditos,
 ajustes de mapa, mapa con lugares y filtros, ficha de lugar seleccionado,
-mis lugares, nuevo/editar lugar, detalle con galería y mapa con lugares
-guardados.
+mis lugares, nuevo/editar lugar, detalle con galería, mapa con lugares guardados
+y detalle con moderación de fotos.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -820,19 +833,22 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   fotos, comprueba la base y Storage, edita, cambia favorito, quita una foto con
   borrado suave, reporta la otra y borra el lugar verificando la limpieza. También
   prueba el guardado sin internet, la sincronización al volver y la protección
-  para invitados. Son **20 pruebas E2E**. Para ejecutarlas deben estar
-  encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
-  necesita internet para los tiles. En simple: es como si una persona abriera
-  las páginas y recorriera el flujo real.
+  para invitados. También comprueba los estados de moderación del dueño y los
+  motivos nuevos de reporte. Son **21 pruebas E2E**. Para ejecutarlas deben
+  estar encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el
+  equipo necesita internet para los tiles. En simple: es como si una persona
+  abriera las páginas y recorriera el flujo real.
 - **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers, semillas,
   buckets y políticas de Storage. En simple: es el control de calidad de la
   base de datos.
 - **`pnpm db:rls-test`** crea usuarios temporales y comprueba que A no lee a B,
   que los documentos legales están protegidos, que las fotos privadas no se
   filtran, que las fotos públicas aprobadas sí se comparten, que se pueden
-  reportar, que el borrado suave oculta la foto pública, que el límite de 2 MB
-  se respeta y que el TTL de 24 horas bloquea la descarga. Son **31
-  comprobaciones**. Limpia todo al terminar.
+  reportar, que tres reportes sin resolver marcan la foto como `flagged` y
+  ocultan su lectura pública, que resolver un reporte evita falsos positivos,
+  que el rechazo crea un aviso para el dueño, que el borrado suave oculta la
+  foto pública, que el límite de 2 MB se respeta y que el TTL de 24 horas
+  bloquea la descarga. Son **40 comprobaciones**. Limpia todo al terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

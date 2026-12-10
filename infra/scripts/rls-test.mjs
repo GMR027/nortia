@@ -244,6 +244,7 @@ async function cleanup() {
 async function run() {
   const a = await createUser('a', 'es')
   const b = await createUser('b', 'en')
+  const c = await createUser('c', 'es')
   const admin = await createUser('admin', 'es')
   await promoteAdmin(admin)
   console.log('▶ Cuentas temporales listas. Probando accesos…')
@@ -413,6 +414,110 @@ async function run() {
     headers: { Prefer: 'return=representation' },
   })
   assert(reportAsB.ok, 'B puede reportar una foto pública')
+
+  const reportAsA = await api('/rest/v1/photo_reports', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
+      photo_id: publicPhotoId,
+      reporter_id: a.id,
+      reason: 'nudity',
+      source: 'user',
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(reportAsA.ok, 'A puede reportar su propia foto')
+
+  const resolvedReport = await api(
+    `/rest/v1/photo_reports?id=eq.${reportAsB.data?.[0]?.id}`,
+    {
+      method: 'PATCH',
+      token: SERVICE,
+      key: SERVICE,
+      body: { resolved_at: new Date().toISOString() },
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(resolvedReport.ok, 'La administración puede resolver un reporte')
+
+  const reportAsC = await api('/rest/v1/photo_reports', {
+    method: 'POST',
+    token: c.token,
+    key: ANON,
+    body: {
+      photo_id: publicPhotoId,
+      reporter_id: c.id,
+      reason: 'violence',
+      source: 'user',
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(reportAsC.ok, 'C puede reportar una foto pública')
+
+  const statusAfterTwoOpen = await api(
+    `/rest/v1/photos?id=eq.${publicPhotoId}&select=status`,
+    { token: a.token, key: ANON },
+  )
+  assert(
+    statusAfterTwoOpen.data?.[0]?.status === 'approved',
+    'Dos reportes sin resolver todavía no marcan la foto',
+  )
+
+  const reportAsAdmin = await api('/rest/v1/photo_reports', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: {
+      photo_id: publicPhotoId,
+      reporter_id: admin.id,
+      reason: 'spam',
+      source: 'user',
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(reportAsAdmin.ok, 'La administración puede reportar una foto')
+
+  const statusAfterThreeOpen = await api(
+    `/rest/v1/photos?id=eq.${publicPhotoId}&select=status`,
+    { token: a.token, key: ANON },
+  )
+  assert(
+    statusAfterThreeOpen.data?.[0]?.status === 'flagged',
+    'Tres reportes sin resolver marcan la foto como flagged',
+  )
+
+  const publicReadAfterFlagged = await download(
+    'place-photos',
+    publicPhotoPath,
+    b,
+  )
+  assert(
+    !publicReadAfterFlagged.ok,
+    'Una foto flagged deja de ser pública',
+  )
+
+  const reject = await api(`/rest/v1/photos?id=eq.${publicPhotoId}`, {
+    method: 'PATCH',
+    token: SERVICE,
+    key: SERVICE,
+    body: { status: 'rejected' },
+    headers: { Prefer: 'return=minimal' },
+  })
+  assert(reject.ok, 'La administración puede rechazar una foto')
+
+  const notifications = await api(
+    `/rest/v1/notifications?select=type,data&user_id=eq.${a.id}`,
+    { token: a.token, key: ANON },
+  )
+  assert(
+    notifications.data?.some(
+      (notice) =>
+        notice.type === 'photo' &&
+        notice.data?.photo_id === publicPhotoId,
+    ),
+    'El rechazo crea un aviso para el dueño',
+  )
 
   const softDelete = await api(`/rest/v1/photos?id=eq.${publicPhotoId}`, {
     method: 'PATCH',

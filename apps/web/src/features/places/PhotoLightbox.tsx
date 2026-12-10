@@ -7,6 +7,7 @@ import {
   X,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { PHOTO_STATUS_CLASS, PHOTO_STATUS_LABEL_KEY } from './photoStatus'
 import type { GalleryPhoto } from './PhotoGallery'
 
 type PhotoLightboxProps = {
@@ -57,6 +58,11 @@ export function PhotoLightbox({
         <p className="text-base text-map-muted">
           {index + 1} / {photos.length}
         </p>
+        <span
+          className={`rounded border px-2 py-1 text-sm font-semibold ${PHOTO_STATUS_CLASS[current.photo.status]}`}
+        >
+          {t(PHOTO_STATUS_LABEL_KEY[current.photo.status])}
+        </span>
         <button
           type="button"
           onClick={onClose}

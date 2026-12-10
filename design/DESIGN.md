@@ -135,6 +135,16 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Marcadores del mapa: favorito en amber con estrella navy; lugar normal en navy con bookmark paper; pendiente con borde amber punteado.
 - Los botones destructivos usan texto explícito y confirmación; nunca solo un icono.
 
+**Estados de moderación de fotos:**
+
+- **En revisión:** borde amber, texto amber, fondo navy.
+- **Aprobada:** borde y texto verdes.
+- **Rechazada:** borde y texto rojos.
+- **Reportada:** borde y texto naranjas.
+- **Oculta:** borde steel, texto mist.
+- El badge aparece sobre la miniatura y en el lightbox. El dueño ve todos los estados; la vista pública solo admite aprobadas.
+- El diálogo de reporte usa motivos claros: **Desnudos**, **Violencia**, **Spam** y **Otro**, con la nota “La foto reportada deja de mostrarse en público”.
+
 ## 7. Accesibilidad
 
 - Contraste mínimo AA: 4.5:1 para texto normal y 3:1 para texto grande.

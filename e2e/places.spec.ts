@@ -199,6 +199,80 @@ test('lugares: crear con dos fotos, editar, reportar y borrar', async ({ page })
   }
 })
 
+test('lugares: el dueño ve los estados de moderación y los motivos nuevos', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const email = `moderation-${Date.now()}@nortia.local`
+  let userId: string | null = null
+
+  try {
+    userId = await createConfirmedUser(email, PASSWORD)
+    await page.addInitScript(() => {
+      localStorage.setItem('nortia.locale', 'es')
+      localStorage.removeItem('nortia.map.preferences')
+    })
+
+    await login(page, email)
+    await page.goto('/places/new')
+    await page.getByLabel('Título').fill('Foto moderada')
+    await page.getByLabel('Categoría').selectOption({ label: 'Mirador' })
+    await page.locator('input[type=file]').setInputFiles(PHOTO_ONE)
+    await expect(page.getByText('1 / 10')).toBeVisible()
+    await page.getByRole('button', { name: 'Guardar lugar' }).click()
+    await expect(page).toHaveURL(/\/places\/[0-9a-f-]+$/, { timeout: 30_000 })
+    const placeId = page.url().split('/').pop() as string
+    const [photo] = await getPhotos(userId)
+    const photoId = photo?.id as string
+
+    await expect(page.getByText('En revisión')).toBeVisible()
+
+    const { env, headers } = serviceHeaders()
+    const setStatus = (status: string) =>
+      fetch(`${env.SUPABASE_URL}/rest/v1/photos?id=eq.${photoId}`, {
+        method: 'PATCH',
+        headers: {
+          ...headers,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify({ status }),
+      })
+
+    await setStatus('flagged')
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: 'Foto moderada' })).toBeVisible()
+    await expect(page.getByText('Reportada')).toBeVisible()
+
+    await page.getByRole('button', { name: /Foto de Foto moderada/ }).click()
+    await page.getByRole('button', { name: 'Reportar' }).click()
+    for (const reason of ['Desnudos', 'Violencia', 'Spam', 'Otro']) {
+      await expect(page.getByRole('radio', { name: reason })).toBeVisible()
+    }
+    await page
+      .locator('[aria-labelledby="report-photo-title"]')
+      .getByRole('button', { name: 'Cerrar' })
+      .click()
+    await page.keyboard.press('Escape')
+
+    await setStatus('rejected')
+    await page.reload()
+    await expect(page.getByText('Rechazada')).toBeVisible()
+
+    await setStatus('approved')
+    await page.reload()
+    await expect(page.getByText('Aprobada')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Eliminar' }).click()
+    await page.getByRole('button', { name: 'Sí, eliminar' }).click()
+    await expect(page).toHaveURL(/\/places$/, { timeout: 30_000 })
+    expect(await getPlace(userId, placeId)).toHaveLength(0)
+  } finally {
+    if (userId) await deleteUser(userId)
+    await clearMailFor(email)
+  }
+})
+
 test('lugares: guarda sin internet y sincroniza al volver', async ({ page, context }) => {
   test.setTimeout(180_000)
   const email = `offline-${Date.now()}@nortia.local`

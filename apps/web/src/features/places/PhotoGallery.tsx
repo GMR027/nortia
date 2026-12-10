@@ -1,5 +1,6 @@
 import { Camera } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { PHOTO_STATUS_CLASS, PHOTO_STATUS_LABEL_KEY } from './photoStatus'
 import type { PlacePhoto } from './types'
 
 export type GalleryPhoto = {
@@ -50,11 +51,11 @@ export function PhotoGallery({
               <Camera aria-hidden="true" size={22} />
             </span>
           )}
-          {item.photo.status === 'pending' ? (
-            <span className="absolute left-1 top-1 rounded bg-map-primary-strong/90 px-1.5 py-0.5 text-xs font-semibold text-mercedes-accent">
-              {t('detail.photoPending')}
-            </span>
-          ) : null}
+          <span
+            className={`absolute left-1 top-1 rounded border px-1.5 py-0.5 text-xs font-semibold ${PHOTO_STATUS_CLASS[item.photo.status]}`}
+          >
+            {t(PHOTO_STATUS_LABEL_KEY[item.photo.status])}
+          </span>
         </button>
       ))}
     </div>

@@ -8,9 +8,9 @@ import { reportSchema } from './schemas'
 import type { ReportReason } from './types'
 
 const reasons: Array<{ value: ReportReason; key: string }> = [
-  { value: 'inappropriate', key: 'detail.reasonInappropriate' },
+  { value: 'nudity', key: 'detail.reasonNudity' },
+  { value: 'violence', key: 'detail.reasonViolence' },
   { value: 'spam', key: 'detail.reasonSpam' },
-  { value: 'copyright', key: 'detail.reasonCopyright' },
   { value: 'other', key: 'detail.reasonOther' },
 ]
 
@@ -23,7 +23,7 @@ export function ReportPhotoDialog({
 }) {
   const { t } = useTranslation('places')
   const { user } = useAuth()
-  const [reason, setReason] = useState<ReportReason>('inappropriate')
+  const [reason, setReason] = useState<ReportReason>('nudity')
   const [details, setDetails] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -152,6 +152,9 @@ export function ReportPhotoDialog({
             >
               {busy ? t('detail.reportSending') : t('detail.reportSubmit')}
             </button>
+            <p className="mt-2 text-center text-sm leading-snug text-map-muted">
+              {t('detail.reportPublicNote')}
+            </p>
           </form>
         )}
       </section>

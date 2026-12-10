@@ -34,7 +34,7 @@ export const placeSchema = z.object({
 export type PlaceFormValues = z.input<typeof placeSchema>
 
 export const reportSchema = z.object({
-  reason: z.enum(['inappropriate', 'spam', 'copyright', 'other']),
+  reason: z.enum(['nudity', 'violence', 'spam', 'other']),
   details: z.string().trim().max(500, 'detailsTooLong'),
 })
 

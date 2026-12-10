@@ -5,7 +5,12 @@ export const MAX_PLACE_TAGS = 10
 export const MAX_PHOTO_BYTES = 500 * 1024
 export const MAX_PHOTO_DIMENSION = 1600
 
-export type PhotoStatus = 'pending' | 'approved' | 'rejected' | 'hidden'
+export type PhotoStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'flagged'
+  | 'hidden'
 
 export type PlacePhoto = {
   id: string
@@ -73,4 +78,4 @@ export type PlaceDraft = {
   updatedAt: string
 }
 
-export type ReportReason = 'inappropriate' | 'spam' | 'copyright' | 'other'
+export type ReportReason = 'nudity' | 'violence' | 'spam' | 'other'
