@@ -6,7 +6,9 @@ import {
   isochrone,
   optimizedRoute,
   route,
+  totalAscent,
   type ValhallaRoute,
+  type ValhallaTrip,
 } from './valhalla'
 
 const center = { lat: 24.1426, lng: -110.3128 }
@@ -136,6 +138,65 @@ describe('valhalla', () => {
       use_roads: 0.4,
       use_hills: 0,
     })
+  })
+
+  it('pide alternativas y elevación cuando se indican', async () => {
+    const fetchMock = mockFetch()
+    await route([center, malecon], 'car', {
+      alternates: 2,
+      elevationInterval: 30,
+    })
+
+    const { body } = requestOf(fetchMock)
+
+    expect(body.alternates).toBe(2)
+    expect(body.elevation_interval).toBe(30)
+  })
+
+  it('pide elevación en la ruta optimizada, pero no alternativas', async () => {
+    const fetchMock = mockFetch()
+    await optimizedRoute(
+      [center, airport, malecon, centenario, west],
+      'walk',
+      { alternates: 2, elevationInterval: 30 },
+    )
+
+    const { body } = requestOf(fetchMock)
+
+    expect(body.elevation_interval).toBe(30)
+    expect(body.alternates).toBeUndefined()
+  })
+
+  it('suma solo las subidas de la elevación', () => {
+    const leg = {
+      shape: 'abc',
+      summary: { length: 1, time: 1 },
+      elevation: [10, 20, 15, 25],
+    }
+    const trip: ValhallaTrip = {
+      locations: [],
+      legs: [leg],
+      summary: { length: 1, time: 1 },
+    }
+
+    expect(totalAscent(trip)).toBe(20)
+
+    expect(
+      totalAscent({
+        ...trip,
+        legs: [{ ...leg, elevation: undefined }],
+      }),
+    ).toBeNull()
+
+    expect(
+      totalAscent({
+        ...trip,
+        legs: [
+          { ...leg, elevation: [0, 10] },
+          { ...leg, elevation: [10, 25] },
+        ],
+      }),
+    ).toBe(25)
   })
 
   it('calcula la ruta optimizada y conserva los índices originales', async () => {

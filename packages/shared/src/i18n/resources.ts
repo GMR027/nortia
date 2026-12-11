@@ -6,6 +6,7 @@ import enLegal from './en/legal.json'
 import enMap from './en/map.json'
 import enNotifications from './en/notifications.json'
 import enPlaces from './en/places.json'
+import enRouting from './en/routing.json'
 import enSettings from './en/settings.json'
 import esAuth from './es/auth.json'
 import esCommon from './es/common.json'
@@ -14,6 +15,7 @@ import esLegal from './es/legal.json'
 import esMap from './es/map.json'
 import esNotifications from './es/notifications.json'
 import esPlaces from './es/places.json'
+import esRouting from './es/routing.json'
 import esSettings from './es/settings.json'
 
 /**
@@ -26,6 +28,7 @@ export const resources: Resource = {
     auth: esAuth,
     map: esMap,
     places: esPlaces,
+    routing: esRouting,
     settings: esSettings,
     notifications: esNotifications,
     legal: esLegal,
@@ -36,6 +39,7 @@ export const resources: Resource = {
     auth: enAuth,
     map: enMap,
     places: enPlaces,
+    routing: enRouting,
     settings: enSettings,
     notifications: enNotifications,
     legal: enLegal,

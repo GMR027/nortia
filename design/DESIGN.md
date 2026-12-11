@@ -8,11 +8,11 @@
 
 ## 1. Dirección
 
-Nortia se siente como la navegación de un Mercedes-Benz de 2013: sobria, precisa y tranquila. La información importante aparece de inmediato; lo demás se aparta. El mapa es nocturno, con azul profundo y grises cálidos. El amarillo se reserva para la ruta y las acciones principales, nunca para decorar.
+Nortia se siente como la navegación de un Mercedes-Benz de 2013: sobria, precisa y tranquila. La información importante aparece de inmediato; lo demás se aparta. El mapa es nocturno, con azul profundo y grises cálidos. El amarillo se reserva para las acciones principales y el foco; la línea de ruta usa el color del modo.
 
 Principios:
 1. Legibilidad antes que espectáculo.
-2. Un solo acento fuerte: el amarillo de ruta.
+2. Un solo acento fuerte: el amarillo de acción. La ruta usa el color del modo.
 3. Alto contraste y objetivos táctiles de 44 px como mínimo.
 4. El color nunca es la única señal: siempre va acompañado de texto o icono.
 5. Movimiento corto y discreto; se apaga en equipos de gama baja o con movimiento reducido.
@@ -28,11 +28,14 @@ Principios:
 | mercedes-silver | #aab6c2 | Texto secundario. |
 | mercedes-mist | #d7dde2 | Texto de apoyo y etiquetas. |
 | mercedes-paper | #f4f1e8 | Texto principal. |
-| mercedes-amber | #f2c200 | Ruta, acción principal, foco de atención. |
+| mercedes-amber | #f2c200 | Acción principal, foco y pestaña activa. |
 | mercedes-amber-soft | #ffd84d | Hover y estados activos del amarillo. |
 | mercedes-blue-gray | #5c7186 | Acento moderno de UI, bordes activos. |
 | mercedes-blue-gray-soft | #8fa3b5 | Acento de texto sobre azul. |
 | meridiano-focus | #9cc4ff | Anillo de foco y ubicación actual. |
+| route-walk | #2f9e6f | Línea de ruta a pie. |
+| route-bike | #38bdf8 | Línea de ruta en bici. |
+| route-car | #1d4ed8 | Línea de ruta en auto. |
 | success | #2f9e6f | Confirmaciones. |
 | warning | #e0a100 | Avisos. |
 | danger | #c44545 | Errores y acciones destructivas. |
@@ -105,12 +108,15 @@ Estilo **Mercedes 2013** (claro, por defecto):
 | Carretera principal | `#ffffff` |
 | Borde de carretera | `#c8b878` |
 | Carretera secundaria | `#f5f2ea` |
-| Ruta | `#f2c200` |
+| Ruta (base) | `#f2c200` |
+| Ruta a pie | `#2f9e6f` |
+| Ruta en bici | `#38bdf8` |
+| Ruta en auto | `#1d4ed8` |
 | Etiquetas | `#2e2e2e` / halo `#ffffff` |
 
 - **Noche:** fondo `#0b1a2b`, agua `#12364b`, carreteras `#2b3a49` y etiquetas `#e8e6df`.
 - **Satélite:** Sentinel-2 cloudless de EOX con etiquetas blancas y halo `#07111c`.
-- Ruta: `#f2c200`, 6 px, con borde blanco de 3 px para contraste.
+- Ruta: color del modo, 6 px, con borde blanco de 3 px para contraste. La capa base de los estilos es ámbar; el planificador la recolorea en runtime.
 - Ubicación actual: `#9cc4ff` con halo navy-deep.
 - **3D disponible:** botón en el mapa, inicia en 2D y usa relieve AWS Terrain.
 - **Rotación activa:** la brújula vuelve al norte. El amarillo no se usa para edificios, agua ni zonas.
@@ -144,6 +150,18 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - **Oculta:** borde steel, texto mist.
 - El badge aparece sobre la miniatura y en el lightbox. El dueño ve todos los estados; la vista pública solo admite aprobadas.
 - El diálogo de reporte usa motivos claros: **Desnudos**, **Violencia**, **Spam** y **Otro**, con la nota “La foto reportada deja de mostrarse en público”.
+
+**Planificador de ruta:**
+
+- Entrada: botón **Ruta** en la cabecera del mapa.
+- Panel lateral derecho de 26 rem en escritorio; hoja inferior de hasta 88 % en móvil. Fondo `#16222e`, borde steel, tarjetas de 16 px y tipografía Noto Sans.
+- Campos de origen, destino y hasta 3 paradas intermedias. Autocompletado con mínimo 3 letras, estados de carga, sin resultados y error.
+- Selector de modo en tres botones de 48 px: **Caminar** verde `#2f9e6f`, **Bici** azul claro `#38bdf8` y **Auto** azul `#1d4ed8`. El activo se rellena con el color del modo.
+- Toggles de peajes/autopistas solo en auto; interruptor **Mantener orden** cuando hay 3 o más puntos.
+- Resumen: tiempo grande, distancia, desnivel solo en caminar/bici y nota **“Tiempo estimado sin tráfico”**. No se muestra consumo de combustible.
+- Alternativas en auto con 2 puntos: pestañas de 48 px, la activa con borde ámbar. La ruta seleccionada se dibuja más gruesa y las demás al 35 % de opacidad.
+- En el mapa: línea con borde blanco, marcadores **A** (origen), **1…n** (paradas) y **B** (destino).
+- Errores amables con **Reintentar**; la ruta anterior se retira si el cálculo falla.
 
 ## 7. Accesibilidad
 

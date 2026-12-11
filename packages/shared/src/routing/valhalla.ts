@@ -54,6 +54,10 @@ export type ValhallaRequestOptions = {
   language?: 'es' | 'en'
   units?: 'kilometers' | 'miles'
   costingOptions?: Record<string, Record<string, unknown>>
+  /** Solo para route(): rutas alternativas que puede devolver Valhalla. */
+  alternates?: number
+  /** Metros entre muestras de elevación. Requiere datos de elevación. */
+  elevationInterval?: number
   timeoutMs?: number
   signal?: AbortSignal
 }
@@ -113,6 +117,8 @@ export type ValhallaLeg = {
   shape: string
   summary: ValhallaSummary
   maneuvers?: ValhallaManeuver[]
+  elevation_interval?: number
+  elevation?: number[]
 }
 
 export type ValhallaTrip = {
@@ -124,8 +130,13 @@ export type ValhallaTrip = {
   language?: string
 }
 
+export type ValhallaAlternateRoute = {
+  trip: ValhallaTrip
+}
+
 export type ValhallaRoute = {
   trip: ValhallaTrip
+  alternates?: ValhallaAlternateRoute[]
   id?: string
 }
 
@@ -144,6 +155,30 @@ export type ValhallaIsochrone = {
   type: 'FeatureCollection'
   features: ValhallaIsochroneFeature[]
   properties?: Record<string, unknown>
+}
+
+/**
+ * Desnivel positivo acumulado de una ruta.
+ * Valhalla devuelve elevaciones por tramo; sumamos solo las subidas.
+ * Devuelve null si falta la elevación en algún tramo.
+ */
+export function totalAscent(trip: ValhallaTrip): number | null {
+  const legs = trip.legs.filter((leg) => leg.shape.length > 0)
+
+  if (legs.length === 0) return null
+
+  let ascent = 0
+
+  for (const leg of legs) {
+    if (!leg.elevation || leg.elevation.length < 2) return null
+
+    for (let index = 1; index < leg.elevation.length; index += 1) {
+      const delta = leg.elevation[index] - leg.elevation[index - 1]
+      if (delta > 0) ascent += delta
+    }
+  }
+
+  return Math.round(ascent)
 }
 
 const pointSchema = z.object({
@@ -347,6 +382,12 @@ export async function route(
       costing: resolveProfile(mode),
       directions_options: directionsOptions(options),
       ...(costing ? { costing_options: costing } : {}),
+      ...(options.alternates !== undefined
+        ? { alternates: options.alternates }
+        : {}),
+      ...(options.elevationInterval !== undefined
+        ? { elevation_interval: options.elevationInterval }
+        : {}),
     },
     options,
     20_000,
@@ -373,6 +414,9 @@ export async function optimizedRoute(
       costing: resolveProfile(mode),
       directions_options: directionsOptions(options),
       ...(costing ? { costing_options: costing } : {}),
+      ...(options.elevationInterval !== undefined
+        ? { elevation_interval: options.elevationInterval }
+        : {}),
     },
     options,
     60_000,

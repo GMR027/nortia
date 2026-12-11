@@ -6,9 +6,9 @@ La primera ciudad de prueba es **La Paz, Baja California Sur**.
 Esta parte incluye el mapa base con estilos Mercedes, noche y satélite, las
 cuentas con verificación por correo, la recuperación de contraseña, el onboarding,
 la protección en dos pasos, el perfil con avatar y usuario único, la exportación
-de datos y la eliminación de cuenta. También está montado el motor de rutas
-Valhalla, aunque la app todavía no muestra la pantalla de rutas. No hay búsqueda
-ni voz.
+de datos y la eliminación de cuenta. También incluye el planificador de rutas
+con **Valhalla** y **Nominatim**: hasta 5 puntos, alternativas en auto y
+desnivel en caminar/bici. No hay búsqueda general ni voz.
 
 ---
 
@@ -118,6 +118,13 @@ recuperación de contraseña. No se envía nada a Internet.
    abre el formulario con los datos ya rellenados. Los lugares favoritos se ven
    en dorado en el mapa.
 
+   **Rutas.** El botón **Ruta** abre el planificador. Busca un origen y un
+   destino con autocompletado, elige **Caminar**, **Bici** o **Auto**, añade
+   hasta 3 paradas intermedias y pulsa **Calcular ruta**. La línea se dibuja en
+   verde (caminar), azul claro (bici) o azul oscuro (auto). En auto puedes
+   evitar peajes/autopistas y ver rutas alternativas. En caminar/bici se muestra
+   el desnivel. No hay consumo de gasolina ni batería.
+
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
    contraseña de al menos 10 caracteres, con una mayúscula y un número. Verás
@@ -149,7 +156,8 @@ recuperación de contraseña. No se envía nada a Internet.
 
    El primer arranque descarga el extracto de **Baja California Sur** (~12 MB)
    y construye los tiles; puede tardar unos minutos. `routing:test` comprueba
-   los tres modos básicos, el reordenamiento de tres paradas y una isocrona.
+   los tres modos básicos, el desnivel en caminar/bici, el reordenamiento de
+   tres paradas y una isocrona.
 
 8. **Las pruebas pasan:**
 
@@ -223,7 +231,8 @@ pnpm valhalla:down   # apagar Valhalla (no borra los tiles)
 pnpm valhalla:status # ver la versión y la fecha de los tiles
 pnpm valhalla:logs   # ver el build y las peticiones
 pnpm valhalla:rebuild # reconstruir los tiles desde el extracto
-pnpm routing:test    # probar rutas, TSP e isocrona contra Valhalla
+pnpm valhalla:reset -- --yes # borrar extracto, tiles y elevación
+pnpm routing:test    # probar rutas, desnivel, TSP e isocrona
 pnpm test            # pruebas rápidas (Vitest)
 pnpm test:e2e        # prueba la pantalla en un navegador real (Playwright)
 pnpm typecheck       # revisar tipos de TypeScript
@@ -243,7 +252,7 @@ incluidas las cuentas y los archivos. Úsalo solo cuando quieras empezar de cero
 Nortia/
 ├─ apps/
 │  ├─ web/            # la app de mapas (React + Vite + MapLibre)
-│  │  └─ src/features # auth, onboarding, mapa, lugares, seguridad y perfil
+│  │  └─ src/features # auth, onboarding, mapa, lugares, rutas, seguridad y perfil
 │  └─ admin/          # el panel del equipo
 ├─ e2e/               # pruebas de navegador (Playwright)
 ├─ packages/
@@ -278,8 +287,8 @@ El paquete `shared` usa **Zod** para validar datos. En simple: Zod es un
 La ciudad inicial ya está validada ahí.
 
 Los textos viven en `packages/shared/src/i18n/es` y `.../en`, separados en
-`common`, `auth`, `map`, `places`, `settings`, `notifications`, `legal` y
-`errors`.
+`common`, `auth`, `map`, `places`, `routing`, `settings`, `notifications`,
+`legal` y `errors`.
 Los tokens de color, letra y espacio viven en
 `packages/shared/src/styles/tokens.css` y se convierten en clases como
 `bg-map-primary` gracias a `tailwind.config.ts`.
@@ -531,23 +540,49 @@ servicios de pago.
 - `optimizedRoute(points, mode, options)`: ruta con paradas reordenadas (TSP).
 - `isochrone(lat, lng, mode, time, options)`: zona alcanzable en minutos.
 
-En esta fase la app usa **walk, bike y car**. El mapeo de los seis modos ya
-existe: `walk → pedestrian`, `bike → bicycle`, `car → auto`, `truck → truck`,
-`motorcycle → motorcycle` y `ebike → bicycle` con `use_hills=0`. Camión, moto y
-ebici se activarán en una parte posterior; no hay pantalla ni prueba E2E de
-ellos todavía.
+En esta fase la app usa **walk, bike y car** en el planificador. El mapeo de
+los seis modos ya existe: `walk → pedestrian`, `bike → bicycle`, `car → auto`,
+`truck → truck`, `motorcycle → motorcycle` y `ebike → bicycle` con
+`use_hills=0`. Camión, moto y ebici se activarán en una parte posterior.
+
+**Planificador en la app.** El botón **Ruta** del mapa abre un panel con:
+
+- Hasta **5 puntos en total**: origen, destino y 3 paradas intermedias.
+- Autocompletado con **Nominatim**; mínimo 3 letras, una petición por segundo y
+  caché de resultados.
+- Selector **Caminar / Bici / Auto** con iconos.
+- En auto, toggles **Evitar peajes** y **Evitar autopistas**.
+- Con 2 puntos usa `route()`. Con 3+ puntos usa `optimizedRoute()` salvo que
+  actives **Mantener orden**.
+- **Alternativas** solo en auto con 2 puntos; Valhalla no las soporta en rutas
+  multipunto.
+- Resumen de distancia, tiempo y **desnivel** (solo caminar/bici). El tiempo es
+  estimado **sin tráfico** y no se muestra consumo de gasolina ni batería.
+- La línea se dibuja en el mapa: verde `#2f9e6f`, azul claro `#38bdf8` o azul
+  oscuro `#1d4ed8`, con borde blanco.
 
 > **Ojo con el TSP:** con tres puntos totales Valhalla no tiene nada que
 > reordenar, porque el primero y el último quedan fijos. La prueba real usa
 > **origen + tres paradas + destino** (cinco puntos) y comprueba que las tres
 > paradas cambian de orden.
 
+**Nominatim.** La búsqueda usa el servicio público de OpenStreetMap por defecto.
+Respeta el límite de **1 petición por segundo** y guarda resultados en caché. Si
+más adelante quieres una instancia propia, define `VITE_NOMINATIM_URL` en
+`.env`. Nominatim aparece también en los créditos.
+
+**Elevación.** Para calcular el desnivel y para que `use_hills` funcione,
+Valhalla descarga datos SRTM de Baja Sur (**~640 MB**) y los usa al construir
+los tiles. Si no hay datos de elevación, el desnivel se oculta y las rutas de
+bici no pueden evitar cuestas.
+
 **Memoria y disco.** El contenedor tiene un tope de **3 GB**, pero con este
-extracto usa unos **90 MB en reposo**. Los tiles ocupan unos **18 MB**, el PBF
-unos **12 MB** y las bases de admin/timezones unos **125 MB**. La primera
-construcción tarda un par de minutos; después el arranque es inmediato.
-Valhalla es un compose aparte del de Supabase: el tope de **3.25 GB** sigue
-siendo solo para Supabase y este motor no lo consume.
+extracto usa unos **90 MB en reposo**. Los tiles ocupan unos **19 MB**, el PBF
+unos **12 MB**, las bases de admin/timezones unos **125 MB** y la elevación
+unos **640 MB**. La primera construcción con elevación tarda unos minutos más;
+después el arranque es inmediato. Valhalla es un compose aparte del de Supabase:
+el tope de **3.25 GB** sigue siendo solo para Supabase y este motor no lo
+consume.
 
 **Comandos:**
 
@@ -578,8 +613,9 @@ día sirves la PWA con otro servidor, tendrás que repetir ese proxy. Las prueba
 de Node usan `http://localhost:8002` directamente.
 
 `valhalla.json` vive en `infra/valhalla/valhalla.json` y fija las rutas de los
-tiles, el puerto y los límites de servicio. El extracto, los tiles y las bases
-auxiliares viven en `infra/valhalla/custom_files/` y **no se versionan**.
+tiles, la elevación, el puerto y los límites de servicio. El extracto, los
+tiles, la elevación y las bases auxiliares viven en
+`infra/valhalla/custom_files/` y **no se versionan**.
 
 ---
 
@@ -589,9 +625,13 @@ auxiliares viven en `infra/valhalla/custom_files/` y **no se versionan**.
 
 - `apps/web/src/features/map/styles/mercedes2013.json`: fondo `#e8e6df`, agua
   `#a8c5d4`, carreteras blancas con borde `#c8b878`, secundarias `#f5f2ea` y
-  ruta `#f2c200`.
+  una capa base de ruta `#f2c200`.
 - `dark.json`: fondo azul marino, menos brillo y las mismas capas.
-- `satellite.json`: imagen de Sentinel-2 con etiquetas y ruta encima.
+- `satellite.json`: imagen de Sentinel-2 con etiquetas y capa de ruta encima.
+
+La capa base de ruta es ámbar en los tres estilos. El planificador la recolorea
+en tiempo de ejecución según el modo: verde para caminar, azul claro para bici y
+azul oscuro para auto.
 
 Los tiles vienen de **OpenFreeMap** (calles, etiquetas y glifos Noto Sans), el
 satélite de **EOX Sentinel-2 cloudless** y el relieve de **AWS Terrain Tiles**.
@@ -676,15 +716,16 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 31 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 33 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
 correo, códigos de respaldo, dispositivos conectados, perfil, zona de peligro,
 exportación lista, confirmación de eliminación, mapa principal, créditos,
 ajustes de mapa, mapa con lugares y filtros, ficha de lugar seleccionado,
-mis lugares, nuevo/editar lugar, detalle con galería, mapa con lugares guardados
-y detalle con moderación de fotos.
+mis lugares, nuevo/editar lugar, detalle con galería, mapa con lugares guardados,
+detalle con moderación de fotos, planificador de ruta de escritorio y
+planificador de ruta móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -741,8 +782,20 @@ proxy.
 **Valhalla dice que no hay ruta**
 
 La cobertura actual es **Baja California Sur**. Si el origen o el destino están
-fuera del extracto, Valhalla no puede conectarlos. Cambia el extracto y
-reconstruye los tiles; el resto de la app no cambia.
+fuera del extracto, Valhalla no puede conectarlos. El planificador muestra un
+aviso amable. Cambia el extracto y reconstruye los tiles; el resto de la app no
+cambia.
+
+**No aparecen resultados al buscar un lugar**
+
+Nominatim público permite **una búsqueda por segundo**. Escribe al menos 3
+letras y espera un momento. Si el problema sigue, revisa la conexión o define
+`VITE_NOMINATIM_URL` con una instancia propia.
+
+**La ruta no muestra desnivel**
+
+El desnivel solo se calcula si Valhalla tiene datos de elevación. Comprueba que
+`build_elevation` siga en `True` y reconstruye con `pnpm valhalla:rebuild`.
 
 **Un servicio se reinicia o Studio no abre**
 
@@ -931,9 +984,10 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
 - **Vitest** prueba la configuración de la ciudad, del mapa y de los idiomas,
   además de construir consultas Overpass, normalizar lugares, el clustering,
   los perfiles de rendimiento, la protección de páginas privadas y el cliente
-  de Valhalla (mapeos, peticiones, errores, `use_hills` y timeouts). Son **33
-  pruebas**. Las **3 pruebas en vivo** de Valhalla se saltan si no está
-  encendido; se ejecutan con `pnpm routing:test`.
+  de Valhalla (mapeos, peticiones, errores, `use_hills`, desnivel, polilínea y
+  timeouts). También prueba el cliente de Nominatim y el formato de
+  distancia/tiempo. Son **45 pruebas**. Las **4 pruebas en vivo** de Valhalla
+  se saltan si no está encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -956,14 +1010,18 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   borrado suave, reporta la otra y borra el lugar verificando la limpieza. También
   prueba el guardado sin internet, la sincronización al volver y la protección
   para invitados. También comprueba los estados de moderación del dueño y los
-  motivos nuevos de reporte. Son **21 pruebas E2E**. Para ejecutarlas deben
-  estar encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el
-  equipo necesita internet para los tiles. En simple: es como si una persona
+  motivos nuevos de reporte. Para el planificador simula Nominatim y Valhalla y
+  comprueba que la ruta a pie se dibuja en verde, que añadir una parada
+  recalcula, que **Evitar peajes** cambia la petición y que las pestañas de
+  alternativas cambian el resumen. Son **23 pruebas E2E**. Para ejecutarlas
+  deben estar encendidos Supabase, Mailhog, `mail-templates` y `functions`, y
+  el equipo necesita internet para los tiles. En simple: es como si una persona
   abriera las páginas y recorriera el flujo real.
-- **`pnpm routing:test`** habla con Valhalla de verdad: calcula una ruta en
-  walk, bike y car, comprueba que el TSP mantiene el origen y el destino y
-  reordena tres paradas, y valida que la isocrona sea GeoJSON. Necesita
-  `pnpm valhalla:up`.
+- **`pnpm routing:test`** habla con Valhalla de verdad: calcula rutas en walk,
+  bike y car, comprueba que el desnivel sea positivo en caminar/bici, valida
+  que el TSP mantenga el origen y el destino y reordene tres paradas, y
+  comprueba que la isocrona sea GeoJSON. Son **4 pruebas en vivo**. Necesita
+  `pnpm valhalla:up` y los datos de elevación.
 - **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers, semillas,
   buckets y políticas de Storage. En simple: es el control de calidad de la
   base de datos.
@@ -989,7 +1047,7 @@ El mapa siempre muestra:
 
 El botón **i** del mapa abre la lista completa: OpenStreetMap, Overpass API,
 OpenFreeMap / OpenMapTiles, Sentinel-2 cloudless de EOX, AWS Terrain Tiles,
-Valhalla, Wikipedia y Piper. En el estilo satélite, el crédito de EOX también
+Valhalla, Nominatim, Wikipedia y Piper. En el estilo satélite, el crédito de EOX también
 queda visible junto al de OpenStreetMap. Los lugares muestran en su ficha que
 los datos vienen de OpenStreetMap.
 

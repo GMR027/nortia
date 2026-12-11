@@ -34,7 +34,8 @@ services:
       server_threads: "2"
       build_admins: "True"
       build_time_zones: "True"
-      build_elevation: "False"
+      # Necesario para el desnivel de rutas a pie/bici y para use_hills.
+      build_elevation: "True"
       build_tar: "True"
       use_tiles_ignore_pbf: "True"
       use_default_speeds_config: "False"

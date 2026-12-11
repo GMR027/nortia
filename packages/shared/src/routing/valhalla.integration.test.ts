@@ -4,6 +4,7 @@ import {
   isochrone,
   optimizedRoute,
   route,
+  totalAscent,
 } from './valhalla'
 
 const runtimeEnv = (
@@ -35,6 +36,22 @@ describeLive('valhalla en vivo', () => {
         expect(result.trip.summary.length).toBeGreaterThan(0)
         expect(result.trip.summary.time).toBeGreaterThan(0)
         expect(result.trip.legs[0]?.shape.length).toBeGreaterThan(0)
+      }
+    },
+    90_000,
+  )
+
+  it(
+    'devuelve desnivel positivo en caminar y bici',
+    async () => {
+      for (const mode of ['walk', 'bike'] as const) {
+        const result = await route([center, malecon], mode, {
+          baseUrl,
+          elevationInterval: 30,
+          timeoutMs: 60_000,
+        })
+
+        expect(totalAscent(result.trip)).toBeGreaterThan(0)
       }
     },
     90_000,

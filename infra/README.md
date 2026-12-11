@@ -41,7 +41,7 @@ El motor de rutas vive en su propio compose, separado del de Supabase:
 | --- | --- | --- | --- |
 | `valhalla` | `ghcr.io/valhalla/valhalla-scripted:3.9.3` | `8002` (solo local) | 3 GB de tope; ~90 MB en reposo |
 
-- `valhalla/custom_files/`: extracto OSM, tiles, `admins.sqlite` y
+- `valhalla/custom_files/`: extracto OSM, tiles, elevación, `admins.sqlite` y
   `timezones.sqlite`. No se versiona.
 - `valhalla/valhalla.json`: configuración generada con `valhalla_build_config`;
   fija las rutas de los tiles, el puerto y los límites de servicio. Los
@@ -49,6 +49,9 @@ El motor de rutas vive en su propio compose, separado del de Supabase:
 - Extracto inicial: **Baja California Sur** (~12 MB) desde
   `https://download.openstreetmap.fr/extracts/north-america/mexico/`.
   Cubre La Paz y el resto del estado.
+- `build_elevation: "True"`: descarga datos SRTM de Baja Sur (**~640 MB**) para
+  calcular el desnivel y para que `use_hills` funcione. Sin elevación, el
+  desnivel de caminar/bici se oculta.
 - La app usa `walk`, `bike` y `car`. El mapeo de `truck`, `motorcycle` y
   `ebike` ya existe en el cliente compartido, pero esas opciones no están
   activas en la interfaz. `ebike` es `bicycle` con `use_hills=0`.

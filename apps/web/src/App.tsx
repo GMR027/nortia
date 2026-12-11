@@ -20,6 +20,7 @@ import { PlaceDetailPage } from './features/places/PlaceDetailPage'
 import { PlaceFormPage } from './features/places/PlaceFormPage'
 import { PlacesListPage } from './features/places/PlacesListPage'
 import { POIProvider } from './features/pois/POIContext'
+import { RoutePlannerProvider } from './features/routing/RoutePlannerContext'
 import { SecurityPage } from './features/security/SecurityPage'
 import { ProfilePage } from './features/profile/ProfilePage'
 import { DangerZonePage } from './features/settings/DangerZonePage'
@@ -51,7 +52,9 @@ export default function App() {
                         <OnboardingGuard>
                           <MapProvider>
                             <POIProvider>
-                              <MapPage />
+                              <RoutePlannerProvider>
+                                <MapPage />
+                              </RoutePlannerProvider>
                             </POIProvider>
                           </MapProvider>
                         </OnboardingGuard>

@@ -6,6 +6,7 @@
   "osm": "Datos del mapa: OpenStreetMap",
   "overpass": "Lugares: Overpass API (OpenStreetMap)",
   "valhalla": "Rutas: Valhalla",
+  "nominatim": "Búsqueda: Nominatim",
   "wikipedia": "Textos: Wikipedia",
   "piper": "Voz: Piper TTS",
   "fullCredits": "Ver todos los créditos",

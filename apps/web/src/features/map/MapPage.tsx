@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LoaderCircle, MapPinned } from 'lucide-react'
+import { LoaderCircle, MapPinned, Route } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { INITIAL_CITY } from '@nortia/shared'
 import { LocaleSwitcher } from '@nortia/shared/i18n'
@@ -12,6 +12,9 @@ import { POIFiltersPanel } from '../pois/POIFiltersPanel'
 import { POILayer } from '../pois/POILayer'
 import { usePOI } from '../pois/POIContext'
 import { poiAddress, poiName } from '../pois/format'
+import { RouteLayer } from '../routing/RouteLayer'
+import { RoutePlanner } from '../routing/RoutePlanner'
+import { useRoutePlanner } from '../routing/RoutePlannerContext'
 import { AuthMenu } from './AuthMenu'
 import { MapControls } from './MapControls'
 import { useMap } from './MapContext'
@@ -52,7 +55,7 @@ function SelectionCard() {
 }
 
 export function MapPage() {
-  const { t } = useTranslation(['map', 'places'])
+  const { t } = useTranslation(['map', 'places', 'routing'])
   const navigate = useNavigate()
   const { isGuest, isVerified } = useAuth()
   const { selectedPoint } = useMap()
@@ -63,9 +66,16 @@ export function MapPage() {
     error,
     filtersOpen,
     openFilters,
+    closeFilters,
     profile,
     selectedPOI,
   } = usePOI()
+  const { open: plannerOpen, openPlanner } = useRoutePlanner()
+
+  const handleOpenPlanner = () => {
+    if (filtersOpen) closeFilters()
+    openPlanner()
+  }
 
   const handleSave = () => {
     if (isGuest) {
@@ -102,6 +112,7 @@ export function MapPage() {
       <MapView />
       <POILayer />
       <SavedPlacesLayer />
+      <RouteLayer />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-4 sm:justify-start sm:p-6">
         <section className="pointer-events-auto w-full max-w-lg rounded-2xl border border-map-border bg-map-elevated/95 px-5 py-4 shadow-panel backdrop-blur">
@@ -167,6 +178,16 @@ export function MapPage() {
               ) : null}
             </button>
 
+            <button
+              type="button"
+              onClick={handleOpenPlanner}
+              aria-expanded={plannerOpen}
+              className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-map-border bg-map-primary px-4 text-base font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <Route aria-hidden="true" size={20} />
+              <span>{t('routing:openPlanner')}</span>
+            </button>
+
             <div className="ml-auto">
               <AuthMenu />
             </div>
@@ -181,6 +202,7 @@ export function MapPage() {
       <Attribution />
 
       {filtersOpen ? <POIFiltersPanel /> : null}
+      {plannerOpen ? <RoutePlanner /> : null}
       {prompt ? <SavePlacePrompt mode={prompt} onClose={() => setPrompt(null)} /> : null}
     </main>
   )

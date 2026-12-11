@@ -16,6 +16,11 @@ const links = [
     href: 'https://registry.opendata.aws/terrain-tiles/',
   },
   { key: 'valhalla', labelKey: 'valhalla', href: 'https://valhalla.github.io/valhalla/' },
+  {
+    key: 'nominatim',
+    labelKey: 'nominatim',
+    href: 'https://nominatim.openstreetmap.org/',
+  },
   { key: 'wikipedia', labelKey: 'wikipedia', href: 'https://www.wikipedia.org/' },
   { key: 'piper', labelKey: 'piper', href: 'https://github.com/rhasspy/piper' },
 ] as const

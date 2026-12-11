@@ -66,6 +66,7 @@ test('mapa: estilos, 3D, créditos, click y preferencias de invitado', async ({ 
     /Sentinel-2/,
     /AWS Terrain/,
     /Valhalla/,
+    /Nominatim/,
     /Wikipedia/,
     /Piper/,
   ]) {
