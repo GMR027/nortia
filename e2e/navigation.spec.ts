@@ -381,7 +381,8 @@ test('navegación: el desvío recalcula solo cada 10 s', async ({ page }) => {
       JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>,
     )
     // Dejamos ver la tarjeta de desvío mientras se calcula la ruta nueva.
-    await new Promise((done) => setTimeout(done, 600))
+    // 1.5 s da margen suficiente incluso con la suite en paralelo.
+    await new Promise((done) => setTimeout(done, 1_500))
     await route.fulfill({
       status: 200,
       contentType: 'application/json',

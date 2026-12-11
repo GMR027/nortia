@@ -5,6 +5,7 @@ const links = [
   { to: '/settings/profile', key: 'navProfile' },
   { to: '/settings/security', key: 'navSecurity' },
   { to: '/settings/map', key: 'navMap' },
+  { to: '/settings/navigation', key: 'navNavigation' },
   { to: '/settings/vehicle', key: 'navVehicle' },
   { to: '/settings/danger-zone', key: 'navDanger' },
 ] as const

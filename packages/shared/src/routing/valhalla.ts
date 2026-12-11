@@ -102,6 +102,8 @@ export type ValhallaRequestOptions = {
   dateTime?: Date | string
   /** 1 = salir a esa hora; 2 = llegar a esa hora. */
   dateTimeType?: 1 | 2
+  /** Pide a Valhalla los carriles recomendados de cada maniobra. */
+  turnLanes?: boolean
   timeoutMs?: number
   signal?: AbortSignal
 }
@@ -147,6 +149,17 @@ export type ValhallaLocation = {
   street?: string
 }
 
+/**
+ * Carril que devuelve Valhalla cuando se pide `turn_lanes`.
+ * `directions`, `valid` y `active` son máscaras de bits.
+ */
+export type ValhallaLane = {
+  directions?: number
+  valid?: number
+  active?: number
+  [key: string]: unknown
+}
+
 export type ValhallaManeuver = {
   type?: number
   instruction?: string
@@ -161,6 +174,26 @@ export type ValhallaManeuver = {
   begin_street_names?: string[]
   end_street_names?: string[]
   roundabout_exit_count?: number
+  /** Presente si Valhalla lo expone; si no, se detecta con trace_attributes. */
+  tunnel?: boolean
+  bridge?: boolean
+  lanes?: ValhallaLane[]
+  [key: string]: unknown
+}
+
+export type ValhallaTraceEdge = {
+  bridge?: boolean
+  tunnel?: boolean
+  begin_shape_index?: number
+  end_shape_index?: number
+  names?: string[]
+  length?: number
+  [key: string]: unknown
+}
+
+export type ValhallaTraceAttributes = {
+  edges?: ValhallaTraceEdge[]
+  units?: string
   [key: string]: unknown
 }
 
@@ -286,6 +319,7 @@ function directionsOptions(options: ValhallaRequestOptions) {
   return {
     units: options.units ?? 'kilometers',
     language: options.language === 'en' ? 'en-US' : 'es-ES',
+    ...(options.turnLanes ? { turn_lanes: true } : {}),
   }
 }
 
@@ -465,6 +499,46 @@ export async function route(
     },
     options,
     20_000,
+  )
+}
+
+/**
+ * Atributos de la geometría de una ruta: túneles, puentes y nombres de vía.
+ * Es una consulta best-effort para la vista de maniobra; si falla, la
+ * navegación sigue sin bloquearse.
+ */
+export async function traceRouteSurfaces(
+  shape: string,
+  mode: TravelMode,
+  options: ValhallaRequestOptions = {},
+): Promise<ValhallaTraceAttributes> {
+  if (typeof shape !== 'string' || shape.trim().length === 0) {
+    throw new ValhallaError(
+      'invalidInput',
+      'La geometría de la ruta está vacía.',
+    )
+  }
+
+  return post<ValhallaTraceAttributes>(
+    '/trace_attributes',
+    {
+      encoded_polyline: shape,
+      costing: resolveProfile(mode),
+      shape_match: 'map_snap',
+      radius: 50,
+      filters: {
+        action: 'include',
+        attributes: [
+          'edge.bridge',
+          'edge.tunnel',
+          'edge.begin_shape_index',
+          'edge.end_shape_index',
+          'edge.names',
+        ],
+      },
+    },
+    options,
+    8_000,
   )
 }
 

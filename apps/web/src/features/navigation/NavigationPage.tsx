@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Boxes, LocateFixed } from 'lucide-react'
+import { Boxes, LocateFixed, Signpost } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   route as requestRoute,
+  traceRouteSurfaces,
+  type ValhallaTraceEdge,
   type ValhallaTrip,
 } from '@nortia/shared'
 import { useLocale } from '@nortia/shared/i18n'
@@ -12,7 +14,9 @@ import {
   VALHALLA_BASE_URL,
 } from '../routing/constants'
 import { BatteryNotice } from './BatteryNotice'
+import { JunctionView } from './JunctionView'
 import { NavigationBottomBar } from './NavigationBottomBar'
+import { NavigationLayout } from './NavigationLayout'
 import { NavigationMap } from './NavigationMap'
 import { NavigationPanel } from './NavigationPanel'
 import { OffRouteCard } from './OffRouteCard'
@@ -20,8 +24,15 @@ import { RouteProgressBar } from './RouteProgressBar'
 import { parseVehicleProfile } from '../vehicle/schema'
 import { truckCostingOptions } from '../vehicle/types'
 import {
+  resolveJunctionLayout,
+  type JunctionViewSettings,
+} from './junctionView'
+import { useJunctionViewPreferences } from './JunctionViewPreferencesContext'
+import { useJunctionTrigger } from './useJunctionTrigger'
+import {
   OFF_ROUTE_CHECK_INTERVAL_MS,
   buildNavigationRoute,
+  buildNavigationSurfaces,
   canAutoRecalculate,
   getNavigationProgress,
   isOffRoute,
@@ -40,6 +51,7 @@ import {
 import { useNavigationVoice } from './useNavigationVoice'
 
 const MUTED_KEY = 'nortia.navigation.muted'
+const PEEK_DURATION_MS = 3_000
 
 function readMuted(): boolean {
   if (typeof window === 'undefined') return false
@@ -65,6 +77,12 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   const [recalculating, setRecalculating] = useState(false)
   const [recalcError, setRecalcError] = useState(false)
   const [routeVersion, setRouteVersion] = useState(0)
+  const [surfaceEdges, setSurfaceEdges] = useState<ValhallaTraceEdge[][]>([])
+  const [expanded, setExpanded] = useState(false)
+  const [peeking, setPeeking] = useState(false)
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window === 'undefined' ? 1024 : window.innerWidth,
+  )
   const lastAutoAttemptRef = useRef<number | null>(null)
   const recalculatingRef = useRef(false)
   const progressRef = useRef<ReturnType<typeof getNavigationProgress> | null>(
@@ -73,6 +91,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   const positionRef = useRef<NavigationPosition | null>(null)
   const recalculateRef = useRef<() => Promise<void>>(async () => {})
   const arrivedAnnouncedRef = useRef(false)
+  const peekTimerRef = useRef<number | null>(null)
 
   const location = useNavigationLocation()
   const navigationRoute = useMemo(() => buildNavigationRoute(trip), [trip])
@@ -88,6 +107,26 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     [location.heading, location.position, navigationRoute],
   )
   const arrived = progress?.arrived ?? false
+
+  const {
+    mode: junctionMode,
+    layout: junctionLayoutPreference,
+    trigger,
+    distanceM,
+    duration,
+    ready: junctionReady,
+  } = useJunctionViewPreferences()
+
+  const junctionSettings = useMemo<JunctionViewSettings>(
+    () => ({
+      mode: junctionMode,
+      layout: junctionLayoutPreference,
+      trigger,
+      distanceM,
+      duration,
+    }),
+    [distanceM, duration, junctionLayoutPreference, junctionMode, trigger],
+  )
 
   const voice = useNavigationVoice({
     language: session.language,
@@ -121,6 +160,12 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   useEffect(() => {
     positionRef.current = location.position
   }, [location.position])
+
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   useEffect(() => {
     if (!progress || !location.position) return
@@ -158,6 +203,95 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     const timer = window.setInterval(check, OFF_ROUTE_CHECK_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [])
+
+  // Túneles y puentes: consulta local best-effort, nunca bloquea la ruta.
+  useEffect(() => {
+    if (!junctionReady || junctionMode === 'off' || trip.legs.length === 0) {
+      setSurfaceEdges([])
+      return
+    }
+
+    const controller = new AbortController()
+    let active = true
+    setSurfaceEdges([])
+
+    void Promise.all(
+      trip.legs.map((leg) =>
+        traceRouteSurfaces(leg.shape, mode, {
+          baseUrl: VALHALLA_BASE_URL,
+          signal: controller.signal,
+          timeoutMs: 4_000,
+        })
+          .then((result) => result.edges ?? [])
+          .catch(() => [] as ValhallaTraceEdge[]),
+      ),
+    ).then((edges) => {
+      if (active) setSurfaceEdges(edges)
+    })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [junctionMode, junctionReady, mode, trip])
+
+  const surfaces = useMemo(
+    () =>
+      navigationRoute
+        ? buildNavigationSurfaces(navigationRoute, surfaceEdges)
+        : [],
+    [navigationRoute, surfaceEdges],
+  )
+
+  const junctionActive =
+    Boolean(progress) && !arrived && !offRoute && !location.error
+  const junction = useJunctionTrigger({
+    progress,
+    surfaces,
+    settings: junctionSettings,
+    ready: junctionReady,
+    active: junctionActive,
+  })
+
+  const candidateId = junction.candidate?.id
+
+  useEffect(() => {
+    setExpanded(false)
+    setPeeking(false)
+    if (peekTimerRef.current !== null) {
+      window.clearTimeout(peekTimerRef.current)
+      peekTimerRef.current = null
+    }
+  }, [candidateId])
+
+  useEffect(
+    () => () => {
+      if (peekTimerRef.current !== null) {
+        window.clearTimeout(peekTimerRef.current)
+      }
+    },
+    [],
+  )
+
+  const startPeek = useCallback(() => {
+    if (peekTimerRef.current !== null) {
+      window.clearTimeout(peekTimerRef.current)
+    }
+
+    setPeeking(true)
+    peekTimerRef.current = window.setTimeout(() => {
+      setPeeking(false)
+      peekTimerRef.current = null
+    }, PEEK_DURATION_MS)
+  }, [])
+
+  const junctionVisible = junction.visible && !peeking
+  const fullscreen =
+    junctionVisible &&
+    (junctionMode === 'fullscreen' || (junctionMode === 'split' && expanded))
+  const mapControlsVisible = !fullscreen
+  const canExitFullscreen = expanded && junctionMode === 'split'
+  const layout = resolveJunctionLayout(junctionLayoutPreference, viewportWidth)
 
   useEffect(() => {
     if (!arrived || arrivedAnnouncedRef.current) return
@@ -214,6 +348,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
         baseUrl: VALHALLA_BASE_URL,
         language: session.language,
         units: 'kilometers',
+        turnLanes: true,
         ...(session.departAt ? { dateTime: session.departAt } : {}),
         ...(mode === 'car' || mode === 'truck'
           ? {}
@@ -247,21 +382,48 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   }, [handleRecalculate])
 
   return (
-    <main
-      className="relative h-dvh w-full overflow-hidden bg-map-surface text-map-text"
-      data-gps-mode={location.gpsMode}
-      data-mode={mode}
+    <NavigationLayout
+      gpsMode={location.gpsMode}
+      mode={mode}
+      layout={layout}
+      fullscreen={fullscreen}
+      junctionVisible={junctionVisible}
+      map={
+        <NavigationMap
+          trip={trip}
+          mode={mode}
+          position={location.position}
+          heading={location.heading ?? progress?.heading ?? null}
+          is3D={is3D}
+          following={following}
+          onUserMove={() => setFollowing(false)}
+        />
+      }
+      junction={
+        junction.candidate ? (
+          <JunctionView
+            candidate={junction.candidate}
+            fullscreen={fullscreen}
+            layout={layout}
+            canExitFullscreen={canExitFullscreen}
+            onFullscreen={() => setExpanded(true)}
+            onPeekMap={startPeek}
+            onExitFullscreen={() => setExpanded(false)}
+          />
+        ) : null
+      }
+      footer={
+        <NavigationBottomBar
+          progress={progress}
+          language={locale}
+          gpsMode={location.gpsMode}
+          muted={muted}
+          voiceSupported={voice.supported}
+          onToggleMuted={() => setMuted((current) => !current)}
+          onEnd={handleEnd}
+        />
+      }
     >
-      <NavigationMap
-        trip={trip}
-        mode={mode}
-        position={location.position}
-        heading={location.heading ?? progress?.heading ?? null}
-        is3D={is3D}
-        following={following}
-        onUserMove={() => setFollowing(false)}
-      />
-
       <div className="pointer-events-none absolute inset-x-0 top-0 z-30 pt-[env(safe-area-inset-top)]">
         <RouteProgressBar progress={progress?.progress ?? 0} />
       </div>
@@ -277,63 +439,68 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
         </div>
       </div>
 
-      <div className="absolute right-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-2 sm:right-4">
-        <button
-          type="button"
-          onClick={() => setIs3D((current) => !current)}
-          aria-pressed={is3D}
-          aria-label={is3D ? t('view2D') : t('view3D')}
-          title={is3D ? t('view2D') : t('view3D')}
-          className="grid min-h-12 min-w-12 place-items-center rounded-xl border border-map-border bg-map-primary-strong/95 px-2 text-sm font-semibold text-map-text shadow-panel transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
-          <Boxes aria-hidden="true" size={20} />
-          <span className="mt-0.5 text-xs">{is3D ? '2D' : '3D'}</span>
-        </button>
-
-        {!following ? (
+      {mapControlsVisible ? (
+        <div className="absolute right-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-2 sm:right-4">
           <button
             type="button"
-            onClick={() => setFollowing(true)}
-            className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-mercedes-accent px-3 text-sm font-semibold text-accent-contrast shadow-panel transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            onClick={() => setIs3D((current) => !current)}
+            aria-pressed={is3D}
+            aria-label={is3D ? t('view2D') : t('view3D')}
+            title={is3D ? t('view2D') : t('view3D')}
+            className="grid min-h-12 min-w-12 place-items-center rounded-xl border border-map-border bg-map-primary-strong/95 px-2 text-sm font-semibold text-map-text shadow-panel transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
-            <LocateFixed aria-hidden="true" size={20} />
-            {t('follow')}
+            <Boxes aria-hidden="true" size={20} />
+            <span className="mt-0.5 text-xs">{is3D ? '2D' : '3D'}</span>
           </button>
-        ) : null}
-      </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-40 z-20 flex flex-col items-center gap-2 px-3 sm:bottom-32">
-        {batteryNotice ? (
-          <div className="pointer-events-auto w-full max-w-lg">
-            <BatteryNotice onClose={() => setBatteryNotice(false)} />
-          </div>
-        ) : null}
+          {!following ? (
+            <button
+              type="button"
+              onClick={() => setFollowing(true)}
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-mercedes-accent px-3 text-sm font-semibold text-accent-contrast shadow-panel transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <LocateFixed aria-hidden="true" size={20} />
+              {t('follow')}
+            </button>
+          ) : null}
 
-        {offRoute ? (
-          <div className="pointer-events-auto flex w-full justify-center">
-            <OffRouteCard
-              recalculating={recalculating}
-              error={recalcError}
-              onRecalculate={() => {
-                void handleRecalculate()
-              }}
-            />
-          </div>
-        ) : null}
-      </div>
+          {junction.manualAvailable && !junction.visible ? (
+            <button
+              type="button"
+              onClick={junction.openManual}
+              aria-label={t('junctionOpen')}
+              title={t('junctionOpen')}
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-mercedes-accent bg-map-primary-strong/95 px-3 text-sm font-semibold text-mercedes-accent shadow-panel transition-colors hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <Signpost aria-hidden="true" size={20} />
+              <span className="hidden sm:inline">{t('junctionOpen')}</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
-      <div className="absolute inset-x-0 bottom-0 z-30">
-        <NavigationBottomBar
-          progress={progress}
-          language={locale}
-          gpsMode={location.gpsMode}
-          muted={muted}
-          voiceSupported={voice.supported}
-          onToggleMuted={() => setMuted((current) => !current)}
-          onEnd={handleEnd}
-        />
-      </div>
-    </main>
+      {!fullscreen ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-3">
+          {batteryNotice ? (
+            <div className="pointer-events-auto w-full max-w-lg">
+              <BatteryNotice onClose={() => setBatteryNotice(false)} />
+            </div>
+          ) : null}
+
+          {offRoute ? (
+            <div className="pointer-events-auto flex w-full justify-center">
+              <OffRouteCard
+                recalculating={recalculating}
+                error={recalcError}
+                onRecalculate={() => {
+                  void handleRecalculate()
+                }}
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </NavigationLayout>
   )
 }
 

@@ -8,6 +8,7 @@ import {
   isochrone,
   optimizedRoute,
   route,
+  traceRouteSurfaces,
   totalAscent,
   type ValhallaRoute,
   type ValhallaTrip,
@@ -206,6 +207,61 @@ describe('valhalla', () => {
       use_roads: 0.4,
       use_hills: 0,
     })
+  })
+
+  it('pide carriles cuando se activa turn_lanes', async () => {
+    const fetchMock = mockFetch()
+    await route([center, malecon], 'car', { turnLanes: true })
+
+    expect(requestOf(fetchMock).body.directions_options).toMatchObject({
+      turn_lanes: true,
+    })
+  })
+
+  it('consulta túneles y puentes sobre la geometría de la ruta', async () => {
+    const fetchMock = mockFetch({
+      edges: [
+        {
+          bridge: false,
+          tunnel: true,
+          begin_shape_index: 2,
+          end_shape_index: 5,
+          names: ['Túnel'],
+        },
+      ],
+    })
+
+    const result = await traceRouteSurfaces('abc123', 'car', {
+      baseUrl: 'http://valhalla.local',
+      timeoutMs: 2_000,
+    })
+
+    expect(result.edges?.[0]).toMatchObject({
+      tunnel: true,
+      begin_shape_index: 2,
+      end_shape_index: 5,
+    })
+
+    const { url, body } = requestOf(fetchMock)
+    expect(url).toBe('http://valhalla.local/trace_attributes')
+    expect(body).toMatchObject({
+      encoded_polyline: 'abc123',
+      costing: 'auto',
+      shape_match: 'map_snap',
+      filters: {
+        action: 'include',
+        attributes: expect.arrayContaining(['edge.tunnel', 'edge.bridge']),
+      },
+    })
+  })
+
+  it('rechaza una geometría vacía para trace_attributes', async () => {
+    const fetchMock = mockFetch()
+
+    await expect(traceRouteSurfaces('', 'car')).rejects.toMatchObject({
+      code: 'invalidInput',
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('pide alternativas y elevación cuando se indican', async () => {

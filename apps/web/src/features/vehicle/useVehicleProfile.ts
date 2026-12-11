@@ -10,7 +10,7 @@ import {
 export const VEHICLE_PROFILE_QUERY_KEY = 'vehicle-profile'
 
 export function useVehicleProfile() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
 
   const query = useQuery({
     queryKey: [VEHICLE_PROFILE_QUERY_KEY, user?.id],
@@ -31,7 +31,8 @@ export function useVehicleProfile() {
 
   return {
     profile: query.data ?? EMPTY_VEHICLE_PROFILE,
-    loading: query.isLoading,
+    // Mientras Auth resuelve la sesión, el perfil todavía no puede consultarse.
+    loading: authLoading || query.isLoading,
     error: query.error,
   }
 }

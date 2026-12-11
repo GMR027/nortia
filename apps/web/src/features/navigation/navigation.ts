@@ -1,6 +1,7 @@
 import {
   decodeValhallaShape,
   type RoutePoint,
+  type ValhallaTraceEdge,
   type ValhallaTrip,
 } from '@nortia/shared'
 import {
@@ -15,6 +16,12 @@ import {
 
 export type GpsMode = 'high' | 'low'
 
+export type NavigationLane = {
+  directions: number
+  valid?: number
+  active?: number
+}
+
 export type NavigationManeuver = {
   id: string
   type: number
@@ -28,6 +35,21 @@ export type NavigationManeuver = {
   time: number
   streetName?: string
   beginStreetName?: string
+  lanes?: NavigationLane[]
+  tunnel?: boolean
+  bridge?: boolean
+  roundaboutExit?: number
+}
+
+export type NavigationSurfaceKind = 'tunnel' | 'bridge'
+
+export type NavigationSurface = {
+  kind: NavigationSurfaceKind
+  beginIndex: number
+  endIndex: number
+  beginDistance: number
+  endDistance: number
+  name?: string
 }
 
 export type NavigationLeg = {
@@ -123,6 +145,22 @@ export function buildNavigationRoute(trip: ValhallaTrip): NavigationRoute | null
       const instruction = maneuver.instruction?.trim() ?? ''
       const beginStreetName =
         maneuver.begin_street_names?.[0] ?? maneuver.street_names?.[0]
+      const lanes = Array.isArray(maneuver.lanes)
+        ? maneuver.lanes
+            .filter(
+              (lane): lane is { directions?: number; valid?: number; active?: number } =>
+                Boolean(lane) && typeof lane === 'object',
+            )
+            .map((lane) => ({
+              directions:
+                typeof lane.directions === 'number' ? lane.directions : 0,
+              ...(typeof lane.valid === 'number' ? { valid: lane.valid } : {}),
+              ...(typeof lane.active === 'number'
+                ? { active: lane.active }
+                : {}),
+            }))
+            .filter((lane) => lane.directions !== 0)
+        : []
 
       maneuvers.push({
         id: `${legIndex}-${maneuverIndex}-${beginIndex}`,
@@ -140,6 +178,16 @@ export function buildNavigationRoute(trip: ValhallaTrip): NavigationRoute | null
           ? { streetName: maneuver.street_names[0] }
           : {}),
         ...(beginStreetName ? { beginStreetName } : {}),
+        ...(lanes.length > 0 ? { lanes } : {}),
+        ...(maneuver.tunnel === true || maneuver.has_tunnel === true
+          ? { tunnel: true }
+          : {}),
+        ...(maneuver.bridge === true || maneuver.has_bridge === true
+          ? { bridge: true }
+          : {}),
+        ...(typeof maneuver.roundabout_exit_count === 'number'
+          ? { roundaboutExit: maneuver.roundabout_exit_count }
+          : {}),
       })
     })
   })
@@ -444,4 +492,66 @@ export function remainingTripPoints(
       ...(location.name ? { name: location.name } : {}),
     })),
   ]
+}
+
+/**
+ * Convierte los tramos de túneles y puentes que devuelve trace_attributes
+ * en distancias sobre la ruta completa. Se usa solo como pista visual.
+ */
+export function buildNavigationSurfaces(
+  route: NavigationRoute,
+  edgesByLeg: ValhallaTraceEdge[][],
+): NavigationSurface[] {
+  const surfaces: NavigationSurface[] = []
+
+  edgesByLeg.forEach((edges, legIndex) => {
+    const leg =
+      route.legs.find((item) => item.index === legIndex) ??
+      route.legs[legIndex]
+
+    if (!leg) return
+
+    for (const edge of edges) {
+      if (edge.tunnel !== true && edge.bridge !== true) continue
+
+      const rawBegin = leg.startIndex + (edge.begin_shape_index ?? 0)
+      const rawEnd =
+        leg.startIndex + (edge.end_shape_index ?? rawBegin - leg.startIndex)
+      const beginIndex = safeIndex(rawBegin, leg.startIndex, leg.endIndex)
+      const endIndex = safeIndex(
+        Math.max(rawEnd, beginIndex),
+        beginIndex,
+        leg.endIndex,
+      )
+
+      if (endIndex <= beginIndex) continue
+
+      const kind: NavigationSurfaceKind =
+        edge.tunnel === true ? 'tunnel' : 'bridge'
+      const name = edge.names?.[0]
+      const surface: NavigationSurface = {
+        kind,
+        beginIndex,
+        endIndex,
+        beginDistance: route.cumulative[beginIndex] ?? 0,
+        endDistance: route.cumulative[endIndex] ?? 0,
+        ...(name ? { name } : {}),
+      }
+
+      const previous = surfaces[surfaces.length - 1]
+      if (
+        previous &&
+        previous.kind === surface.kind &&
+        previous.endIndex === surface.beginIndex &&
+        previous.name === surface.name
+      ) {
+        previous.endIndex = surface.endIndex
+        previous.endDistance = surface.endDistance
+      } else {
+        surfaces.push(surface)
+      }
+    }
+  })
+
+  return surfaces.sort((a, b) => a.beginDistance - b.beginDistance)
 }

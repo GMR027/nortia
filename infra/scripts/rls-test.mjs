@@ -321,6 +321,53 @@ async function run() {
     'vehicle_profile debe ser un objeto JSON',
   )
 
+  const ownJunction = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: {
+        junction_view_mode: 'fullscreen',
+        junction_view_layout: 'side_by_side',
+        junction_view_trigger: 'complex_only',
+        junction_view_distance_m: 400,
+        junction_view_duration: '5s',
+      },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    ownJunction.ok &&
+      ownJunction.data?.[0]?.junction_view_mode === 'fullscreen' &&
+      ownJunction.data?.[0]?.junction_view_distance_m === 400,
+    'A puede guardar sus ajustes de vista de maniobra',
+  )
+
+  const crossJunction = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}&select=junction_view_mode,junction_view_distance_m`,
+    { token: b.token, key: ANON },
+  )
+  assert(
+    crossJunction.ok && crossJunction.data?.length === 0,
+    'B no puede leer los ajustes de vista de maniobra de A',
+  )
+
+  const invalidJunction = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { junction_view_distance_m: 2_000 },
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(
+    !invalidJunction.ok,
+    'junction_view_distance_m debe estar entre 100 y 1000',
+  )
+
   const notificationId = await insertAsService('notifications', {
     user_id: a.id,
     type: 'system',

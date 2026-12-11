@@ -8,10 +8,10 @@ cuentas con verificación por correo, la recuperación de contraseña, el onboar
 la protección en dos pasos, el perfil con avatar y usuario único, la exportación
 de datos y la eliminación de cuenta. También incluye el planificador de rutas
 con **Valhalla** y **Nominatim** y la **navegación guiada** con voz, cámara 3D,
-recalculo automático de desvíos y ahorro de batería. El planificador admite
-**caminar, bici, auto, camión y ebici**; el camión usa altura, peso, ancho y
-largo, y el ebici avisa si la ruta supera su autonomía sin bloquearla. No hay
-búsqueda general.
+recalculo automático de desvíos, vista de maniobra configurable y ahorro de
+batería. El planificador admite **caminar, bici, auto, camión y ebici**; el
+camión usa altura, peso, ancho y largo, y el ebici avisa si la ruta supera su
+autonomía sin bloquearla. No hay búsqueda general.
 
 ---
 
@@ -141,6 +141,17 @@ recuperación de contraseña. No se envía nada a Internet.
    desde tu posición. El botón **Recalcular** sigue disponible. El GPS baja a
    una lectura cada 3 s en rectas para ahorrar batería.
 
+   **Vista de maniobra.** Con la configuración inicial aparece en **todas las
+   maniobras** a **200 m**, en vista **dividida automática** (arriba/abajo en
+   móvil y lado a lado en escritorio). Muestra glorietas, carriles, túneles,
+   puentes o un giro genérico. En **Ajustes → Navegación** puedes cambiarla a
+   pantalla completa, desactivarla, elegir su posición, activarla solo en
+   maniobras complejas o solo manualmente, ajustar la antelación entre 100 y
+   1000 m y elegir si se queda hasta pasar la maniobra o se oculta a los 3 o 5
+   segundos. En pantalla completa, **Ver mapa** muestra el mapa durante 3 s y
+   vuelve sola a la vista. Los carriles usan ámbar para el recomendado, gris
+   claro para los posibles y gris oscuro con **×** para los no válidos.
+
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
    contraseña de al menos 10 caracteres, con una mayúscula y un número. Verás
@@ -157,9 +168,10 @@ recuperación de contraseña. No se envía nada a Internet.
    **Opcional: perfil y datos.** En **Ajustes → Perfil** cambia tu nombre,
    usuario único, foto e idioma. La foto se recorta a 400 × 400. En
    **Ajustes → Vehículo** guarda las medidas del camión (altura, peso, ancho y
-   largo) o la autonomía del ebici. En **Ajustes → Zona de peligro** puedes
-   descargar un ZIP con tus datos (válido 24 horas) o eliminar tu cuenta
-   escribiendo `ELIMINAR` y confirmando.
+   largo) o la autonomía del ebici. En **Ajustes → Navegación** configura la
+   vista de maniobra. En **Ajustes → Zona de peligro** puedes descargar un ZIP
+   con tus datos (válido 24 horas) o eliminar tu cuenta escribiendo `ELIMINAR`
+   y confirmando.
 
 6. **El crédito lleva al sitio correcto:** haz clic en el crédito y debe abrir
    `openstreetmap.org/copyright` en otra pestaña.
@@ -175,7 +187,7 @@ recuperación de contraseña. No se envía nada a Internet.
    El primer arranque descarga el extracto de **Baja California Sur** (~12 MB)
    y construye los tiles; puede tardar unos minutos. `routing:test` comprueba
    los cinco modos activos, el desnivel en caminar/bici, el reordenamiento de
-   tres paradas y una isocrona.
+   tres paradas, la consulta de túneles/puentes y una isocrona.
 
 8. **Las pruebas pasan:**
 
@@ -281,7 +293,7 @@ Nortia/
 ├─ infra/
 │  ├─ valhalla/       # motor de rutas, configuración y datos locales
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0019
+│  │  ├─ migrations/  # 0001–0020
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -380,6 +392,7 @@ pnpm db:check
 | `0017_moderation_enums.sql` | Estado `flagged`, motivos de desnudos/violencia, reportes resueltos y avisos de foto. |
 | `0018_moderation_triggers.sql` | Trigger de 3 reportes y aviso al dueño cuando se rechaza una foto. |
 | `0019_vehicle_profiles.sql` | `user_settings.vehicle_profile` (jsonb) para camión y ebici. |
+| `0020_junction_view.sql` | `user_settings` para la vista de maniobra: modo, posición, activación, antelación y duración. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -440,8 +453,8 @@ fotos privadas no se filtran, que las fotos públicas aprobadas sí se comparten
 que tres reportes sin resolver marcan la foto como `flagged`, que una foto
 `flagged` deja de ser pública, que el rechazo crea un aviso, que `place-photos`
 rechaza más de 2 MB, que `markers` rechaza texto, que `user-exports` bloquea a
-las 24 horas y que el perfil de vehículo es privado. Al terminar borra todo. Son
-**43 comprobaciones**.
+las 24 horas, que el perfil de vehículo es privado y que los ajustes de vista de
+maniobra también lo son. Al terminar borra todo. Son **46 comprobaciones**.
 
 ---
 
@@ -452,6 +465,7 @@ las 24 horas y que el perfil de vehículo es privado. Al terminar borra todo. So
 | Ruta | Quién entra | Qué hace |
 | --- | --- | --- |
 | `/map` | Todo el mundo | Mapa principal. Sin cuenta se puede explorar. |
+| `/navigate` | Sesión de navegación | Navegación guiada y vista de maniobra. |
 | `/places` | Cuenta verificada | Lista de lugares guardados, favoritos y pendientes de subir. |
 | `/places/new` | Cuenta verificada | Crear un lugar con mini-mapa y fotos. |
 | `/places/:id` | Dueño del lugar | Detalle, galería, edición y borrado. |
@@ -465,6 +479,7 @@ las 24 horas y que el perfil de vehículo es privado. Al terminar borra todo. So
 | `/onboarding` | Cuenta verificada | Idioma, ubicación, rendimiento y cierre. |
 | `/settings/profile` | Cuenta verificada | Nombre, usuario único, avatar de 400 × 400 e idioma. |
 | `/settings/map` | Cuenta verificada | Estilo del mapa y relieve. |
+| `/settings/navigation` | Cuenta verificada | Vista de maniobra: modo, posición, activación, antelación y duración. |
 | `/settings/security` | Cuenta verificada | Activar 2FA, ver códigos de respaldo y cerrar sesiones. |
 | `/settings/danger-zone` | Cuenta verificada | Exportar los datos o eliminar la cuenta. |
 
@@ -620,6 +635,21 @@ al mapa.
   Si falla, muestra **Recalcular** y espera 30 s antes de reintentar solo.
 - El camión conserva sus medidas en la sesión de navegación para que el
   recálculo no pierda las restricciones. Se reutiliza la hora local de salida.
+- Cada **500 ms** se revisa si toca mostrar la vista de maniobra. Por defecto
+  aparece en todas las maniobras a **200 m**; también puede mostrar solo
+  glorietas, rampas, incorporaciones, túneles y puentes, o esperar a que la
+  persona pulse **Ver vista de cruce**.
+- La vista dibuja una glorieta con salida resaltada, carriles recomendados,
+  túneles y puentes, o un giro genérico. Los carriles vienen de `turn_lanes` de
+  Valhalla; si no hay datos, se muestra la dirección sugerida sin inventar
+  carriles.
+- Los túneles y puentes se detectan con una consulta local best-effort a
+  `/trace_attributes` sobre la geometría de la ruta. Si falla, la navegación no
+  se bloquea y la vista sigue funcionando para las maniobras.
+- En **Ajustes → Navegación** se guarda `junction_view_mode`,
+  `junction_view_layout`, `junction_view_trigger`, `junction_view_distance_m`
+  y `junction_view_duration` en `user_settings`; los invitados usan
+  `localStorage`.
 - Al llegar se muestra **“Has llegado”**.
 - Funciona para invitados y no guarda nada en la base de datos.
 
@@ -774,7 +804,7 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 37 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 43 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
@@ -784,8 +814,11 @@ ajustes de mapa, mapa con lugares y filtros, ficha de lugar seleccionado,
 mis lugares, nuevo/editar lugar, detalle con galería, mapa con lugares guardados,
 detalle con moderación de fotos, planificador de ruta de escritorio,
 planificador de ruta móvil, navegación turn-by-turn de escritorio,
-navegación turn-by-turn móvil, ajustes de vehículo de escritorio y ajustes de
-vehículo móvil.
+navegación turn-by-turn móvil, ajustes de vehículo de escritorio, ajustes de
+vehículo móvil, ajustes de navegación de escritorio, ajustes de navegación móvil,
+vista de cruce dividida de escritorio, vista de cruce dividida móvil, vista de
+cruce a pantalla completa de escritorio y vista de cruce a pantalla completa
+móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -1068,9 +1101,11 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   navegación, la próxima maniobra, el ETA, la voz a 400 m, el cambio de GPS en
   rectas y la sesión de navegación. También prueba el perfil de vehículo, el
   costing del camión, el aviso de autonomía del ebici, `date_time` con la hora
-  de La Paz y la comprobación de desvío cada 10 s. Son **68 pruebas**. Las **4
-  pruebas en vivo** de Valhalla se saltan si no está encendido; se ejecutan con
-  `pnpm routing:test`.
+  de La Paz y la comprobación de desvío cada 10 s. Para la vista de maniobra
+  prueba la activación por tipo, la prioridad de túneles y puentes, la distancia
+  de 200/1000 m, el diseño automático, los carriles, la duración y los túneles
+  activos. Son **84 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan
+  si no está encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -1099,17 +1134,22 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   petición y que las pestañas de alternativas cambian el resumen. Para la
   navegación simula la geolocalización y comprueba la cámara, el rumbo, el
   2D/3D, la voz a 400 m, el aviso de batería, el recálculo automático a los 10 s,
-  el cambio de frecuencia del GPS y la vuelta al mapa. Para vehículos guarda el
-  perfil del camión, comprueba las medidas enviadas, que la altura cambia la
-  ruta y que el ebici avisa sin bloquear. Son **30 pruebas E2E**. Para
-  ejecutarlas deben estar encendidos Supabase, Mailhog, `mail-templates` y
-  `functions`, y el equipo necesita internet para los tiles. En simple: es como
-  si una persona abriera las páginas y recorriera el flujo real.
+  el cambio de frecuencia del GPS y la vuelta al mapa. Para la vista de maniobra
+  comprueba el split automático en móvil, la pantalla completa con la franja de
+  instrucción, el peek de 3 s, el modo desactivado, la antelación de 200 m y el
+  botón manual. También guarda y recupera los ajustes de navegación. Para
+  vehículos guarda el perfil del camión, comprueba las medidas enviadas, que la
+  altura cambia la ruta y que el ebici avisa sin bloquear. Son **36 pruebas
+  E2E**. Para ejecutarlas deben estar encendidos Supabase, Mailhog,
+  `mail-templates` y `functions`, y el equipo necesita internet para los tiles.
+  En simple: es como si una persona abriera las páginas y recorriera el flujo
+  real.
 - **`pnpm routing:test`** habla con Valhalla de verdad: calcula rutas en walk,
   bike, car, truck y ebike, comprueba que el desnivel sea positivo en
   caminar/bici, valida que el TSP mantenga el origen y el destino y reordene
-  tres paradas, y comprueba que la isocrona sea GeoJSON. Son **4 pruebas en
-  vivo**. Necesita `pnpm valhalla:up` y los datos de elevación.
+  tres paradas, traza túneles/puentes sobre una ruta y comprueba que la isocrona
+  sea GeoJSON. Son **5 pruebas en vivo**. Necesita `pnpm valhalla:up` y los
+  datos de elevación.
 - **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers, semillas,
   buckets y políticas de Storage. En simple: es el control de calidad de la
   base de datos.
@@ -1120,9 +1160,10 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   ocultan su lectura pública, que resolver un reporte evita falsos positivos,
   que el rechazo crea un aviso para el dueño, que el borrado suave oculta la
   foto pública, que el límite de 2 MB se respeta y que el TTL de 24 horas
-  bloquea la descarga. También comprueba que el perfil de vehículo es privado y
-  que debe ser un objeto JSON. Son **43 comprobaciones**. Limpia todo al
-  terminar.
+  bloquea la descarga. También comprueba que el perfil de vehículo es privado,
+  que debe ser un objeto JSON, que los ajustes de vista de maniobra son privados
+  y que la distancia debe estar entre 100 y 1000 m. Son **46 comprobaciones**.
+  Limpia todo al terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

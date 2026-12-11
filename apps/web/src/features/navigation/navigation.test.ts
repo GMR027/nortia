@@ -5,6 +5,7 @@ import {
   OFF_ROUTE_CHECK_INTERVAL_MS,
   OFF_ROUTE_RETRY_COOLDOWN_MS,
   buildNavigationRoute,
+  buildNavigationSurfaces,
   canAutoRecalculate,
   deviationThreshold,
   getNavigationProgress,
@@ -147,6 +148,75 @@ describe('navegación', () => {
     expect(maneuverIconName(4)).toBe('destination')
     expect(maneuverIconName(1)).toBe('straight')
     expect(maneuverIconName(99)).toBe('default')
+  })
+
+  it('conserva carriles, salidas de glorieta y avisos de túnel', () => {
+    const route = buildNavigationRoute({
+      ...trip,
+      legs: [
+        {
+          ...trip.legs[0],
+          maneuvers: [
+            {
+              type: 26,
+              instruction: 'Entra en la glorieta.',
+              begin_shape_index: 8,
+              end_shape_index: 10,
+              roundabout_exit_count: 2,
+              lanes: [
+                { directions: 10, active: 8 },
+                { directions: 10, valid: 8 },
+                { directions: 2, valid: 0 },
+              ],
+            },
+            {
+              type: 15,
+              instruction: 'Sal por el túnel.',
+              begin_shape_index: 12,
+              end_shape_index: 16,
+              tunnel: true,
+            },
+          ],
+        },
+      ],
+    })!
+
+    expect(route.maneuvers[0]).toMatchObject({
+      type: 26,
+      roundaboutExit: 2,
+    })
+    expect(route.maneuvers[0]?.lanes).toHaveLength(3)
+    expect(route.maneuvers[1]?.tunnel).toBe(true)
+  })
+
+  it('convierte túneles y puentes en distancias de la ruta', () => {
+    const route = buildNavigationRoute(trip)!
+    const surfaces = buildNavigationSurfaces(route, [
+      [
+        {
+          tunnel: true,
+          begin_shape_index: 8,
+          end_shape_index: 12,
+          names: ['Túnel El Caracol'],
+        },
+        {
+          bridge: true,
+          begin_shape_index: 20,
+          end_shape_index: 24,
+        },
+      ],
+    ])
+
+    expect(surfaces).toHaveLength(2)
+    expect(surfaces[0]).toMatchObject({
+      kind: 'tunnel',
+      name: 'Túnel El Caracol',
+    })
+    expect(surfaces[0]?.beginDistance).toBeGreaterThan(0)
+    expect(surfaces[1]?.kind).toBe('bridge')
+    expect(surfaces[1]?.beginDistance).toBeGreaterThan(
+      surfaces[0]?.beginDistance ?? 0,
+    )
   })
 
   it('prepara los puntos que faltan para recalcular', () => {

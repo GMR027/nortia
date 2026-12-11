@@ -106,7 +106,10 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const { locale } = useLocale()
   const { t } = useTranslation('routing')
   const navigate = useNavigate()
-  const { profile: vehicleProfile } = useVehicleProfile()
+  const {
+    profile: vehicleProfile,
+    loading: vehicleProfileLoading,
+  } = useVehicleProfile()
   const [open, setOpen] = useState(false)
   const [slots, setSlots] = useState<StopSlot[]>(createInitialSlots)
   const [mode, setMode] = useState<ActiveTravelMode>('walk')
@@ -123,6 +126,9 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const requestIdRef = useRef(0)
   const controllerRef = useRef<AbortController | null>(null)
   const hasRouteRef = useRef(false)
+  const pendingCalculationRef = useRef(false)
+  const vehicleProfileLoadingRef = useRef(vehicleProfileLoading)
+  vehicleProfileLoadingRef.current = vehicleProfileLoading
 
   const points = useMemo(
     () =>
@@ -140,6 +146,16 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
 
   const runCalculation = useCallback(async () => {
     if (!canCalculate) return
+
+    // El camión y el ebici necesitan el perfil. Si todavía está cargando,
+    // esperamos a que llegue y recalculamos una sola vez.
+    if (
+      (mode === 'truck' || mode === 'ebike') &&
+      vehicleProfileLoadingRef.current
+    ) {
+      pendingCalculationRef.current = true
+      return
+    }
 
     const routePoints: RoutePoint[] = slots
       .map((slot) => slot.point)
@@ -194,6 +210,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
       language: locale,
       units: 'kilometers' as const,
       signal: controller.signal,
+      turnLanes: true,
       dateTime: formatLaPazDateTime(),
       ...(supportsElevation
         ? { elevationInterval: ELEVATION_INTERVAL_METERS }
@@ -263,6 +280,13 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
 
   const calculateRef = useRef(calculate)
   calculateRef.current = calculate
+
+  useEffect(() => {
+    if (vehicleProfileLoading || !pendingCalculationRef.current) return
+
+    pendingCalculationRef.current = false
+    calculateRef.current()
+  }, [vehicleProfileLoading])
 
   const handleMapPick = useCallback(
     (slotId: string, point: SelectedPoint) => {

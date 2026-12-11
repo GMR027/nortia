@@ -187,6 +187,41 @@ begin
     raise exception 'Falta user_settings.vehicle_profile. Aplica la migración 0019.';
   end if;
 
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'user_settings'
+      and column_name = 'junction_view_mode'
+  ) then
+    raise exception 'Falta user_settings.junction_view_mode. Aplica la migración 0020.';
+  end if;
+
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'user_settings'
+      and column_name in (
+        'junction_view_mode',
+        'junction_view_layout',
+        'junction_view_trigger',
+        'junction_view_distance_m',
+        'junction_view_duration'
+      )
+  ) < 5 then
+    raise exception 'Faltan columnas de la vista de maniobra. Aplica la migración 0020.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'user_settings_junction_view_distance_check'
+      and conrelid = 'public.user_settings'::regclass
+  ) then
+    raise exception 'Falta la validación de distancia de la vista de maniobra. Aplica la migración 0020.';
+  end if;
+
   if exists (
     select 1
     from public.poi_categories

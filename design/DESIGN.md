@@ -190,6 +190,33 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Marcador del usuario: flecha azul claro con anillo blanco que gira con el rumbo.
 - Todo con objetivos de 44 px, alto contraste y respeto a `prefers-reduced-motion`.
 
+**Vista de maniobra:**
+
+- Se revisa cada **500 ms** si la próxima maniobra es compleja o si el segmento tiene túnel/puente.
+- Tipos complejos: **17, 18, 19, 20, 21, 25, 26 y 27**. En **Todas** también se muestran los giros normales; se excluyen inicio, destino y “continúa recto”.
+- Valores iniciales: **dividida**, posición **automática**, activación **todas las maniobras**, **200 m** y duración **hasta pasar**.
+- **Dividida automática:** móvil arriba/abajo (mapa arriba, maniobra abajo) y escritorio lado a lado. La tarjeta de instrucción vive sobre el mapa.
+- **Pantalla completa:** la maniobra ocupa el área del mapa, pero conserva la franja superior de instrucción y la barra inferior. El botón **Ver mapa** hace un *peek* de **3 s** y vuelve solo.
+- **Desactivada:** no se muestra nada.
+- **Manual:** no se abre sola; aparece **Ver vista de cruce** cuando hay una maniobra cerca.
+- **Glorieta:** círculo, entrada y salida resaltada en ámbar; número de salida si Valhalla lo trae.
+- **Rampa/incorporación:** carriles con flechas. Recomendado `#f2c200`, posible `#d0d0d0`, no válido `#5a5a5a` con **×**.
+- **Túnel/puente:** icono, nombre si existe y distancia. La detección es best-effort con `/trace_attributes`; si falla, no bloquea.
+- **Giro genérico:** flecha ámbar de izquierda, derecha, recto o cambio de sentido.
+- Animación con `framer-motion`; sin animación si `prefers-reduced-motion`.
+- Botones de 44 px, leyenda de carriles, texto alternativo y alto contraste; nunca depender solo del color.
+
+**Ajustes de navegación:**
+
+- Misma cabecera y navegación de ajustes. Nueva pestaña **Navegación**.
+- Tarjeta **Vista de maniobra** con tres opciones: Dividida, Pantalla completa y Desactivada.
+- Tarjeta **Posición** con Automática, Arriba/abajo y Lado a lado.
+- Tarjeta **Cuándo mostrarla** con Todas las maniobras, Solo complejas y Solo manual; nota sobre el botón manual.
+- Tarjeta **Antelación** con deslizador de 100 a 1000 m, paso de 50, valor visible y marcas 100/200/400/600/1000.
+- Tarjeta **Duración** con Hasta pasar, 3 segundos y 5 segundos.
+- Nota de privacidad, botón ámbar **Guardar ajustes** y **Restaurar valores**.
+- En móvil, tarjetas apiladas y navegación de ajustes desplazable.
+
 ## 7. Accesibilidad
 
 - Contraste mínimo AA: 4.5:1 para texto normal y 3:1 para texto grande.

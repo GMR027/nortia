@@ -17,8 +17,12 @@ cuenta**, **Mapa principal**, **Créditos e información**, **Ajustes · Mapa**,
 **Nuevo/editar lugar**, **Detalle con galería**, **Mapa con lugares guardados**,
 **Detalle con moderación de fotos**, **Planificador de rutas** (escritorio),
 **Planificador de rutas móvil**, **Navegación turn-by-turn** (escritorio),
-**Navegación turn-by-turn móvil**, **Ajustes · Vehículo** (escritorio) y
-**Ajustes · Vehículo móvil**.
+**Navegación turn-by-turn móvil**, **Ajustes · Vehículo** (escritorio),
+**Ajustes · Vehículo móvil**, **Ajustes · Navegación** (escritorio),
+**Ajustes · Navegación móvil**, **Navegación · Vista de cruce dividida**
+(escritorio), **Navegación · Vista de cruce dividida móvil**,
+**Navegación · Vista de cruce a pantalla completa** (escritorio) y
+**Navegación · Vista de cruce a pantalla completa móvil**.
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.

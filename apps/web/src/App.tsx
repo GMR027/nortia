@@ -25,8 +25,10 @@ import { RoutePlannerProvider } from './features/routing/RoutePlannerContext'
 import { SecurityPage } from './features/security/SecurityPage'
 import { ProfilePage } from './features/profile/ProfilePage'
 import { DangerZonePage } from './features/settings/DangerZonePage'
+import { JunctionViewSettingsPage } from './features/settings/JunctionViewSettingsPage'
 import { MapSettingsPage } from './features/settings/MapSettingsPage'
 import { VehicleSettingsPage } from './features/settings/VehicleSettingsPage'
+import { JunctionViewPreferencesProvider } from './features/navigation/JunctionViewPreferencesContext'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -66,7 +68,9 @@ export default function App() {
                       path="/navigate"
                       element={
                         <OnboardingGuard>
-                          <NavigationPage />
+                          <JunctionViewPreferencesProvider>
+                            <NavigationPage />
+                          </JunctionViewPreferencesProvider>
                         </OnboardingGuard>
                       }
                     />
@@ -151,6 +155,18 @@ export default function App() {
                         <RequireAuth>
                           <OnboardingGuard>
                             <MapSettingsPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/settings/navigation"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <JunctionViewPreferencesProvider>
+                              <JunctionViewSettingsPage />
+                            </JunctionViewPreferencesProvider>
                           </OnboardingGuard>
                         </RequireAuth>
                       }

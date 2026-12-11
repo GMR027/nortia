@@ -5,6 +5,7 @@ import {
   optimizedRoute,
   route,
   totalAscent,
+  traceRouteSurfaces,
 } from './valhalla'
 
 const runtimeEnv = (
@@ -92,6 +93,26 @@ describeLive('valhalla en vivo', () => {
       // La entrada va en zigzag; el optimizador debe cambiar el orden intermedio.
       expect(order.slice(1, 4)).not.toEqual([1, 2, 3])
       expect(result.trip.summary.length).toBeGreaterThan(0)
+    },
+    120_000,
+  )
+
+  it(
+    'traza túneles y puentes sobre una ruta real',
+    async () => {
+      const result = await route([center, malecon], 'car', {
+        baseUrl,
+        timeoutMs: 60_000,
+      })
+      const trace = await traceRouteSurfaces(result.trip.legs[0].shape, 'car', {
+        baseUrl,
+        timeoutMs: 60_000,
+      })
+
+      expect(Array.isArray(trace.edges)).toBe(true)
+      expect(trace.edges?.length ?? 0).toBeGreaterThan(0)
+      expect(trace.edges?.[0]).toHaveProperty('begin_shape_index')
+      expect(trace.edges?.[0]).toHaveProperty('end_shape_index')
     },
     120_000,
   )

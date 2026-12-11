@@ -157,6 +157,13 @@ export function NavigationMap({
     mapRef.current = instance
     setMap(instance)
 
+    // El split cambia el tamaño del contenedor; MapLibre debe recalcularlo.
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => instance.resize())
+        : null
+    resizeObserver?.observe(container)
+
     const onUserMoveEvent = (event: MapLibreEvent) => {
       if (!event.originalEvent) return
       onUserMoveRef.current()
@@ -174,6 +181,7 @@ export function NavigationMap({
     }
 
     return () => {
+      resizeObserver?.disconnect()
       markerRef.current?.remove()
       markerRef.current = null
       markerArrowRef.current = null

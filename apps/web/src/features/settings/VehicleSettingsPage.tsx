@@ -50,6 +50,7 @@ function NumberField({
   value,
   placeholder,
   help,
+  disabled = false,
   onChange,
 }: {
   id: string
@@ -57,6 +58,7 @@ function NumberField({
   value: string
   placeholder: string
   help: string
+  disabled?: boolean
   onChange: (value: string) => void
 }) {
   return (
@@ -71,9 +73,10 @@ function NumberField({
         autoComplete="off"
         value={value}
         placeholder={placeholder}
+        disabled={disabled}
         aria-describedby={`${id}-help`}
         onChange={(event) => onChange(event.target.value)}
-        className={fieldClass}
+        className={`${fieldClass} disabled:cursor-not-allowed disabled:opacity-60`}
       />
       <p id={`${id}-help`} className="mt-1 text-sm leading-snug text-map-muted">
         {help}
@@ -198,6 +201,7 @@ export function VehicleSettingsPage() {
                 value={form.height}
                 placeholder="3.8"
                 help={t('settings:truckHint')}
+                disabled={loading}
                 onChange={update('height')}
               />
               <NumberField
@@ -206,6 +210,7 @@ export function VehicleSettingsPage() {
                 value={form.weight}
                 placeholder="12"
                 help={t('settings:truckHint')}
+                disabled={loading}
                 onChange={update('weight')}
               />
               <NumberField
@@ -214,6 +219,7 @@ export function VehicleSettingsPage() {
                 value={form.width}
                 placeholder="2.4"
                 help={t('settings:truckHint')}
+                disabled={loading}
                 onChange={update('width')}
               />
               <NumberField
@@ -222,6 +228,7 @@ export function VehicleSettingsPage() {
                 value={form.length}
                 placeholder="8"
                 help={t('settings:truckHint')}
+                disabled={loading}
                 onChange={update('length')}
               />
             </div>
@@ -246,6 +253,7 @@ export function VehicleSettingsPage() {
                 value={form.range}
                 placeholder="60"
                 help={t('settings:ebikeRangeHint')}
+                disabled={loading}
                 onChange={update('range')}
               />
             </div>
