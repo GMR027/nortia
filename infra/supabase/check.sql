@@ -177,6 +177,16 @@ begin
     raise exception 'Falta user_settings.active_layers. Aplica la migración 0014.';
   end if;
 
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'user_settings'
+      and column_name = 'vehicle_profile'
+  ) then
+    raise exception 'Falta user_settings.vehicle_profile. Aplica la migración 0019.';
+  end if;
+
   if exists (
     select 1
     from public.poi_categories

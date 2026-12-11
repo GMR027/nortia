@@ -372,7 +372,7 @@ test('navegación: cámara, voz, 2D/3D y volver a seguir', async ({ page }) => {
   ).toBeNull()
 })
 
-test('navegación: detecta el desvío y ofrece recalcular', async ({ page }) => {
+test('navegación: el desvío recalcula solo cada 10 s', async ({ page }) => {
   test.setTimeout(120_000)
   const requests: Array<Record<string, unknown>> = []
 
@@ -380,6 +380,8 @@ test('navegación: detecta el desvío y ofrece recalcular', async ({ page }) => 
     requests.push(
       JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>,
     )
+    // Dejamos ver la tarjeta de desvío mientras se calcula la ruta nueva.
+    await new Promise((done) => setTimeout(done, 600))
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -389,18 +391,15 @@ test('navegación: detecta el desvío y ofrece recalcular', async ({ page }) => 
 
   await seedNavigation(page, start.lat, start.lng, { fakeGeo: true })
 
-  await setFakeLocation(page, start.lat + 0.01, start.lng)
-  await page.waitForTimeout(150)
   await setFakeLocation(page, start.lat + 0.011, start.lng + 0.0002)
 
   await expect(page.getByText('Estás fuera de la ruta')).toBeVisible({
-    timeout: 10_000,
+    timeout: 15_000,
   })
-
-  await page.getByRole('button', { name: 'Recalcular' }).click()
+  await expect(page.getByText('Estamos calculando una ruta nueva desde tu ubicación.')).toBeVisible()
 
   await expect
-    .poll(() => requests.length, { timeout: 10_000 })
+    .poll(() => requests.length, { timeout: 15_000 })
     .toBeGreaterThan(0)
   await expect(page.getByText('Estás fuera de la ruta')).toBeHidden({
     timeout: 10_000,

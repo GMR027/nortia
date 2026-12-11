@@ -87,6 +87,7 @@
 
   "navProfile": "Profile",
   "navSecurity": "Security",
+  "navVehicle": "Vehicle",
   "navDanger": "Danger zone",
   "profileTitle": "Your profile",
   "profileSubtitle": "This is how you'll look and how we'll talk to you.",
@@ -154,5 +155,26 @@
   "saveMapPreferences": "Save preferences",
   "savingMapPreferences": "Saving…",
   "mapPreferencesSaved": "Done. Your map preferences are saved.",
-  "mapPreferencesError": "We couldn't save the preferences. Please try again."
+  "mapPreferencesError": "We couldn't save the preferences. Please try again.",
+
+  "vehicleTitle": "Settings · Vehicle",
+  "vehicleSubtitle": "Set up your truck or e-bike for more precise routes.",
+  "truckTitle": "Truck",
+  "truckBody": "We use these measurements to avoid height, weight, width and length restrictions.",
+  "truckHeight": "Height (m)",
+  "truckWeight": "Weight (t)",
+  "truckWidth": "Width (m)",
+  "truckLength": "Length (m)",
+  "truckHint": "Leave blank what you don't need. Values must be greater than zero.",
+  "ebikeTitle": "E-bike",
+  "ebikeRange": "Range (km)",
+  "ebikeRangeHint": "If a route exceeds the range, we'll warn you before you start; it is not blocked.",
+  "trafficNoticeTitle": "Historical traffic",
+  "trafficNoticeBody": "Historical traffic is not available yet. Times are shown without traffic data.",
+  "saveVehicle": "Save profile",
+  "savingVehicle": "Saving…",
+  "vehicleSaved": "Done. Your vehicle profile is saved.",
+  "vehicleSaveError": "We couldn't save the profile. Please try again.",
+  "vehicleInvalid": "Check the values: they must be numbers greater than zero.",
+  "vehicleLoading": "Loading your profile…"
 }

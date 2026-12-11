@@ -17,9 +17,14 @@ import { NavigationMap } from './NavigationMap'
 import { NavigationPanel } from './NavigationPanel'
 import { OffRouteCard } from './OffRouteCard'
 import { RouteProgressBar } from './RouteProgressBar'
+import { parseVehicleProfile } from '../vehicle/schema'
+import { truckCostingOptions } from '../vehicle/types'
 import {
+  OFF_ROUTE_CHECK_INTERVAL_MS,
   buildNavigationRoute,
+  canAutoRecalculate,
   getNavigationProgress,
+  isOffRoute,
   remainingTripPoints,
 } from './navigation'
 import {
@@ -28,7 +33,10 @@ import {
   saveNavigationSession,
   type NavigationSession,
 } from './session'
-import { useNavigationLocation } from './useNavigationLocation'
+import {
+  useNavigationLocation,
+  type NavigationPosition,
+} from './useNavigationLocation'
 import { useNavigationVoice } from './useNavigationVoice'
 
 const MUTED_KEY = 'nortia.navigation.muted'
@@ -57,7 +65,13 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   const [recalculating, setRecalculating] = useState(false)
   const [recalcError, setRecalcError] = useState(false)
   const [routeVersion, setRouteVersion] = useState(0)
-  const offRouteCountRef = useRef(0)
+  const lastAutoAttemptRef = useRef<number | null>(null)
+  const recalculatingRef = useRef(false)
+  const progressRef = useRef<ReturnType<typeof getNavigationProgress> | null>(
+    null,
+  )
+  const positionRef = useRef<NavigationPosition | null>(null)
+  const recalculateRef = useRef<() => Promise<void>>(async () => {})
   const arrivedAnnouncedRef = useRef(false)
 
   const location = useNavigationLocation()
@@ -101,18 +115,49 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   }, [batteryNotice])
 
   useEffect(() => {
+    progressRef.current = progress
+  }, [progress])
+
+  useEffect(() => {
+    positionRef.current = location.position
+  }, [location.position])
+
+  useEffect(() => {
     if (!progress || !location.position) return
 
-    const threshold = Math.max(50, location.position.accuracy * 2)
-
-    if (progress.distanceFromRoute > threshold) {
-      offRouteCountRef.current += 1
-      if (offRouteCountRef.current >= 2) setOffRoute(true)
-    } else {
-      offRouteCountRef.current = 0
+    if (!isOffRoute(progress.distanceFromRoute, location.position.accuracy)) {
       setOffRoute(false)
     }
   }, [location.position, progress])
+
+  // Cada 10 s comprobamos la distancia a la polilínea y recalculamos solo.
+  useEffect(() => {
+    const check = () => {
+      const currentProgress = progressRef.current
+      const currentPosition = positionRef.current
+
+      if (
+        !currentProgress ||
+        !currentPosition ||
+        !isOffRoute(
+          currentProgress.distanceFromRoute,
+          currentPosition.accuracy,
+        )
+      ) {
+        return
+      }
+
+      setOffRoute(true)
+
+      if (canAutoRecalculate(lastAutoAttemptRef.current)) {
+        lastAutoAttemptRef.current = Date.now()
+        void recalculateRef.current()
+      }
+    }
+
+    const timer = window.setInterval(check, OFF_ROUTE_CHECK_INTERVAL_MS)
+    return () => window.clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     if (!arrived || arrivedAnnouncedRef.current) return
@@ -141,8 +186,9 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   }, [navigate])
 
   const handleRecalculate = useCallback(async () => {
-    if (!location.position || recalculating) return
+    if (!location.position || recalculatingRef.current) return
 
+    recalculatingRef.current = true
     setRecalculating(true)
     setRecalcError(false)
 
@@ -153,19 +199,26 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     )
 
     if (points.length < 2) {
+      recalculatingRef.current = false
       setRecalcError(true)
       setRecalculating(false)
       return
     }
+
+    const vehicleProfile = parseVehicleProfile(session.vehicleProfile)
+    const truck =
+      mode === 'truck' ? truckCostingOptions(vehicleProfile) : undefined
 
     try {
       const response = await requestRoute(points, mode, {
         baseUrl: VALHALLA_BASE_URL,
         language: session.language,
         units: 'kilometers',
-        ...(mode === 'car'
+        ...(session.departAt ? { dateTime: session.departAt } : {}),
+        ...(mode === 'car' || mode === 'truck'
           ? {}
           : { elevationInterval: ELEVATION_INTERVAL_METERS }),
+        ...(truck ? { costingOptions: { truck } } : {}),
         timeoutMs: 30_000,
       })
 
@@ -175,7 +228,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
         trip: response.trip,
         createdAt: Date.now(),
       })
-      offRouteCountRef.current = 0
+      lastAutoAttemptRef.current = null
       arrivedAnnouncedRef.current = false
       setOffRoute(false)
       setRecalcError(false)
@@ -184,16 +237,14 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     } catch {
       setRecalcError(true)
     } finally {
+      recalculatingRef.current = false
       setRecalculating(false)
     }
-  }, [
-    location.position,
-    mode,
-    progress?.legIndex,
-    recalculating,
-    session,
-    trip,
-  ])
+  }, [location.position, mode, progress?.legIndex, session, trip])
+
+  useEffect(() => {
+    recalculateRef.current = handleRecalculate
+  }, [handleRecalculate])
 
   return (
     <main

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { LoaderCircle, MapPin, Navigation, Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { MAX_ROUTE_POINTS } from './constants'
 import { PlaceAutocomplete } from './PlaceAutocomplete'
 import { RouteAlternatives } from './RouteAlternatives'
@@ -40,6 +41,9 @@ export function RoutePlanner() {
     error,
     optimized,
     canCalculate,
+    vehicleProfile,
+    truckConfigured,
+    ebikeWarning,
   } = useRoutePlanner()
   const closeRef = useRef<HTMLButtonElement>(null)
 
@@ -230,6 +234,22 @@ export function RoutePlanner() {
             <TravelModeSelector value={mode} onChange={setMode} />
           </div>
 
+          {mode === 'truck' ? (
+            <div className="mt-2 rounded-lg border border-map-border bg-map-primary p-3">
+              <p className="text-sm leading-snug text-map-muted">
+                {truckConfigured
+                  ? t('truckProfileActive')
+                  : t('truckProfileMissing')}
+              </p>
+              <Link
+                to="/settings/vehicle"
+                className="mt-1 inline-block min-h-11 py-2 text-sm font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 transition-colors hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                {t('configureVehicle')}
+              </Link>
+            </div>
+          ) : null}
+
           <div className="mt-4">
             <RoutePreferences
               mode={mode}
@@ -237,11 +257,17 @@ export function RoutePlanner() {
               onAvoidTollsChange={setAvoidTolls}
               avoidHighways={avoidHighways}
               onAvoidHighwaysChange={setAvoidHighways}
-              showKeepOrder={slots.length >= 3}
+              showKeepOrder={slots.length >= 3 && mode !== 'truck'}
               keepOrder={keepOrder}
               onKeepOrderChange={setKeepOrder}
             />
           </div>
+
+          {mode === 'truck' && slots.length >= 3 ? (
+            <p className="mt-1 px-1 text-sm leading-snug text-map-muted">
+              {t('truckKeepOrderHint')}
+            </p>
+          ) : null}
 
           {error ? (
             <div
@@ -279,6 +305,28 @@ export function RoutePlanner() {
                   optimized={optimized}
                 />
               </div>
+
+              {mode === 'ebike' && ebikeWarning ? (
+                <div
+                  role="status"
+                  className="rounded-lg border border-warning/50 bg-warning/10 p-3"
+                >
+                  <p className="text-base leading-snug text-warning">
+                    {ebikeWarning === 'missing'
+                      ? t('ebikeRangeMissing')
+                      : t('ebikeRangeExceeded', {
+                          range: vehicleProfile.ebike?.rangeKm ?? 0,
+                        })}
+                  </p>
+                  <Link
+                    to="/settings/vehicle"
+                    className="mt-1 inline-block min-h-11 py-2 text-sm font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 transition-colors hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  >
+                    {t('configureRange')}
+                  </Link>
+                </div>
+              ) : null}
+
               <button
                 type="button"
                 onClick={startNavigation}

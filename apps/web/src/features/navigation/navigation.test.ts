@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { ValhallaTrip } from '@nortia/shared'
 import { angleDifference, distanceMeters, projectOnSegment } from './geo'
 import {
+  OFF_ROUTE_CHECK_INTERVAL_MS,
+  OFF_ROUTE_RETRY_COOLDOWN_MS,
   buildNavigationRoute,
+  canAutoRecalculate,
+  deviationThreshold,
   getNavigationProgress,
+  isOffRoute,
   maneuverIconName,
   nextGpsMode,
   remainingTripPoints,
@@ -111,6 +116,21 @@ describe('navegación', () => {
       mode: 'high',
       straightSamples: 0,
     })
+  })
+
+  it('comprueba el desvío cada 10 s y respeta el umbral de 50 m', () => {
+    expect(OFF_ROUTE_CHECK_INTERVAL_MS).toBe(10_000)
+    expect(deviationThreshold(5)).toBe(50)
+    expect(deviationThreshold(40)).toBe(80)
+    expect(isOffRoute(60, 5)).toBe(true)
+    expect(isOffRoute(60, 40)).toBe(false)
+  })
+
+  it('espera antes de reintentar un recálculo automático', () => {
+    expect(OFF_ROUTE_RETRY_COOLDOWN_MS).toBe(30_000)
+    expect(canAutoRecalculate(null)).toBe(true)
+    expect(canAutoRecalculate(1_000, 20_000)).toBe(false)
+    expect(canAutoRecalculate(1_000, 31_000)).toBe(true)
   })
 
   it('dispara la voz solo dentro de los 400 m', () => {

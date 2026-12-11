@@ -30,7 +30,11 @@ export function OffRouteCard({
             {t('offRouteTitle')}
           </h2>
           <p className="mt-1 text-sm leading-snug text-map-muted">
-            {error ? t('recalculateError') : t('offRouteBody')}
+            {error
+              ? t('recalculateError')
+              : recalculating
+                ? t('offRouteAuto')
+                : t('offRouteBody')}
           </p>
           <button
             type="button"
@@ -47,7 +51,11 @@ export function OffRouteCard({
             ) : (
               <RefreshCw aria-hidden="true" size={18} />
             )}
-            {recalculating ? t('recalculating') : t('recalculate')}
+            {recalculating
+              ? t('recalculating')
+              : error
+                ? t('retry')
+                : t('recalculate')}
           </button>
         </div>
       </div>

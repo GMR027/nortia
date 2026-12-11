@@ -22,7 +22,13 @@ export type ValhallaProfile =
   | 'motorcycle'
 
 /** Modos que la app muestra en esta fase. */
-export const ACTIVE_TRAVEL_MODES = ['walk', 'bike', 'car'] as const
+export const ACTIVE_TRAVEL_MODES = [
+  'walk',
+  'bike',
+  'car',
+  'truck',
+  'ebike',
+] as const
 export type ActiveTravelMode = (typeof ACTIVE_TRAVEL_MODES)[number]
 
 /**
@@ -41,6 +47,37 @@ export const VALHALLA_PROFILE: Record<TravelMode, ValhallaProfile> = {
 
 export const DEFAULT_VALHALLA_URL = 'http://localhost:8002'
 
+/** Zona horaria de La Paz, Baja California Sur. */
+export const LA_PAZ_TIME_ZONE = 'America/Mazatlan'
+
+/**
+ * Hora local de La Paz en el formato que entiende Valhalla.
+ * En simple: “2026-12-11T13:30” para que Valhalla sepa a qué hora salimos.
+ */
+export function formatLaPazDateTime(date: Date = new Date()): string {
+  if (Number.isNaN(date.getTime())) {
+    throw new ValhallaError(
+      'invalidInput',
+      'La fecha de salida no es válida.',
+    )
+  }
+
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: LA_PAZ_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? '00'
+
+  return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}`
+}
+
 export type RoutePoint = {
   lat: number
   lng: number
@@ -58,6 +95,13 @@ export type ValhallaRequestOptions = {
   alternates?: number
   /** Metros entre muestras de elevación. Requiere datos de elevación. */
   elevationInterval?: number
+  /**
+   * Hora local de salida. Valhalla la usa para aplicar tráfico histórico
+   * cuando el grafo tiene un dataset de velocidades.
+   */
+  dateTime?: Date | string
+  /** 1 = salir a esa hora; 2 = llegar a esa hora. */
+  dateTimeType?: 1 | 2
   timeoutMs?: number
   signal?: AbortSignal
 }
@@ -245,6 +289,27 @@ function directionsOptions(options: ValhallaRequestOptions) {
   }
 }
 
+function dateTimeOptions(options: ValhallaRequestOptions) {
+  if (options.dateTime === undefined) return undefined
+
+  const value =
+    typeof options.dateTime === 'string'
+      ? options.dateTime.trim()
+      : formatLaPazDateTime(options.dateTime)
+
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
+    throw new ValhallaError(
+      'invalidInput',
+      'La hora de salida debe tener el formato AAAA-MM-DDTHH:MM.',
+    )
+  }
+
+  return {
+    type: options.dateTimeType ?? 1,
+    value,
+  }
+}
+
 function costingOptionsFor(
   mode: TravelMode,
   options: ValhallaRequestOptions,
@@ -381,6 +446,7 @@ export async function route(
 ): Promise<ValhallaRoute> {
   const safePoints = validatePoints(points, 2)
   const costing = costingOptionsFor(mode, options)
+  const dateTime = dateTimeOptions(options)
 
   return post<ValhallaRoute>(
     '/route',
@@ -389,6 +455,7 @@ export async function route(
       costing: resolveProfile(mode),
       directions_options: directionsOptions(options),
       ...(costing ? { costing_options: costing } : {}),
+      ...(dateTime ? { date_time: dateTime } : {}),
       ...(options.alternates !== undefined
         ? { alternates: options.alternates }
         : {}),
@@ -413,6 +480,7 @@ export async function optimizedRoute(
 ): Promise<ValhallaOptimizedRoute> {
   const safePoints = validatePoints(points, 3)
   const costing = costingOptionsFor(mode, options)
+  const dateTime = dateTimeOptions(options)
 
   return post<ValhallaOptimizedRoute>(
     '/optimized_route',
@@ -421,6 +489,7 @@ export async function optimizedRoute(
       costing: resolveProfile(mode),
       directions_options: directionsOptions(options),
       ...(costing ? { costing_options: costing } : {}),
+      ...(dateTime ? { date_time: dateTime } : {}),
       ...(options.elevationInterval !== undefined
         ? { elevation_interval: options.elevationInterval }
         : {}),

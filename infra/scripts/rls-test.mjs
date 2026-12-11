@@ -281,6 +281,46 @@ async function run() {
   )
   await expectNoRows('tracks', trackId, b, 'Tracks')
 
+  const ownVehicle = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { vehicle_profile: { truck: { heightM: 4.2 } } },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    ownVehicle.ok &&
+      ownVehicle.data?.[0]?.vehicle_profile?.truck?.heightM === 4.2,
+    'A puede guardar su perfil de vehículo',
+  )
+
+  const crossVehicle = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}&select=vehicle_profile`,
+    { token: b.token, key: ANON },
+  )
+  assert(
+    crossVehicle.ok && crossVehicle.data?.length === 0,
+    'B no puede leer el perfil de vehículo de A',
+  )
+
+  const invalidVehicle = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { vehicle_profile: [] },
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(
+    !invalidVehicle.ok,
+    'vehicle_profile debe ser un objeto JSON',
+  )
+
   const notificationId = await insertAsService('notifications', {
     user_id: a.id,
     type: 'system',

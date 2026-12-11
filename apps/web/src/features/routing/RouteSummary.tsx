@@ -49,7 +49,8 @@ export function RouteSummary({
         <span>
           {distance.value} {t(distance.unit === 'm' ? 'unitM' : 'unitKm')}
         </span>
-        {mode !== 'car' && candidate.ascent !== null ? (
+        {(mode === 'walk' || mode === 'bike' || mode === 'ebike') &&
+        candidate.ascent !== null ? (
           <span>{t('ascentValue', { value: candidate.ascent })}</span>
         ) : null}
       </div>

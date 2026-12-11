@@ -26,6 +26,7 @@ import { SecurityPage } from './features/security/SecurityPage'
 import { ProfilePage } from './features/profile/ProfilePage'
 import { DangerZonePage } from './features/settings/DangerZonePage'
 import { MapSettingsPage } from './features/settings/MapSettingsPage'
+import { VehicleSettingsPage } from './features/settings/VehicleSettingsPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -150,6 +151,16 @@ export default function App() {
                         <RequireAuth>
                           <OnboardingGuard>
                             <MapSettingsPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/settings/vehicle"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <VehicleSettingsPage />
                           </OnboardingGuard>
                         </RequireAuth>
                       }

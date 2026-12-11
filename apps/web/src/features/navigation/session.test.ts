@@ -50,7 +50,21 @@ afterEach(() => {
 describe('sesión de navegación', () => {
   it('valida la forma mínima de la sesión', () => {
     expect(isValidNavigationSession(session)).toBe(true)
+    expect(
+      isValidNavigationSession({
+        ...session,
+        mode: 'truck',
+        vehicleProfile: { truck: { heightM: 4.2 } },
+        departAt: '2026-12-11T13:30',
+      }),
+    ).toBe(true)
+    expect(
+      isValidNavigationSession({ ...session, mode: 'ebike' }),
+    ).toBe(true)
     expect(isValidNavigationSession({ ...session, mode: 'plane' })).toBe(false)
+    expect(
+      isValidNavigationSession({ ...session, departAt: 'mañana' }),
+    ).toBe(false)
     expect(isValidNavigationSession({ ...session, createdAt: 'ayer' })).toBe(
       false,
     )
@@ -68,6 +82,26 @@ describe('sesión de navegación', () => {
 
     clearNavigationSession()
     expect(loadNavigationSession()).toBeNull()
+  })
+
+  it('conserva el perfil del camión y la hora de salida', () => {
+    const storage = fakeStorage()
+    vi.stubGlobal('window', { sessionStorage: storage })
+
+    saveNavigationSession({
+      ...session,
+      mode: 'truck',
+      vehicleProfile: {
+        truck: { heightM: 4.2, weightT: 18 },
+      },
+      departAt: '2026-12-11T13:30',
+    })
+
+    expect(loadNavigationSession()).toMatchObject({
+      mode: 'truck',
+      vehicleProfile: { truck: { heightM: 4.2, weightT: 18 } },
+      departAt: '2026-12-11T13:30',
+    })
   })
 
   it('descarta una sesión caducada o corrupta', () => {

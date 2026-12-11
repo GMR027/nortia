@@ -51,7 +51,7 @@ export function RoutePreferences({
 
   return (
     <div className="grid gap-1">
-      {mode === 'car' ? (
+      {mode === 'car' || mode === 'truck' ? (
         <>
           <SwitchRow
             label={t('avoidTolls')}

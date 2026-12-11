@@ -1,18 +1,25 @@
-import type { ActiveTravelMode, ValhallaTrip } from '@nortia/shared'
+import {
+  ACTIVE_TRAVEL_MODES,
+  type ActiveTravelMode,
+  type ValhallaTrip,
+} from '@nortia/shared'
 import type { PlannerStop } from '../routing/types'
+import type { VehicleProfile } from '../vehicle/types'
 
 export type NavigationSession = {
   trip: ValhallaTrip
   mode: ActiveTravelMode
   language: 'es' | 'en'
   stops: PlannerStop[]
+  /** Medidas del vehículo para que el recálculo no pierda el camión. */
+  vehicleProfile?: VehicleProfile
+  /** Hora local de La Paz que se reutiliza en los recálculos. */
+  departAt?: string
   createdAt: number
 }
 
 const STORAGE_KEY = 'nortia.navigation.session'
 export const NAVIGATION_SESSION_TTL_MS = 2 * 60 * 60 * 1000
-
-const MODES: ActiveTravelMode[] = ['walk', 'bike', 'car']
 
 export function isValidNavigationSession(
   value: unknown,
@@ -23,8 +30,14 @@ export function isValidNavigationSession(
   return (
     typeof session.createdAt === 'number' &&
     typeof session.mode === 'string' &&
-    MODES.includes(session.mode as ActiveTravelMode) &&
+    ACTIVE_TRAVEL_MODES.includes(session.mode as ActiveTravelMode) &&
     (session.language === 'es' || session.language === 'en') &&
+    (session.departAt === undefined ||
+      (typeof session.departAt === 'string' &&
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(session.departAt))) &&
+    (session.vehicleProfile === undefined ||
+      (typeof session.vehicleProfile === 'object' &&
+        session.vehicleProfile !== null)) &&
     Array.isArray(session.stops) &&
     Boolean(
       session.trip &&

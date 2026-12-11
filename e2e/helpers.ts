@@ -192,6 +192,28 @@ export async function getProfile(userId: string): Promise<{
   return data[0] ?? null
 }
 
+export async function setVehicleProfile(
+  userId: string,
+  vehicleProfile: Record<string, unknown>,
+): Promise<void> {
+  const env = readEnv()
+  const baseUrl = env.SUPABASE_URL
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SERVICE_ROLE_KEY
+
+  if (!baseUrl || !serviceKey) return
+
+  await fetch(`${baseUrl}/rest/v1/user_settings?user_id=eq.${userId}`, {
+    method: 'PATCH',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=minimal',
+    },
+    body: JSON.stringify({ vehicle_profile: vehicleProfile }),
+  })
+}
+
 export async function setTwoFactorMethod(
   userId: string,
   method: 'none' | 'email' | 'totp',

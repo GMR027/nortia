@@ -1,18 +1,22 @@
-import { Bike, Car, Footprints } from 'lucide-react'
+import { BatteryCharging, Bike, Car, Footprints, Truck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ACTIVE_TRAVEL_MODES, type ActiveTravelMode } from '@nortia/shared'
-import { ROUTE_UI_COLORS } from './constants'
+import { LIGHT_ROUTE_MODES, ROUTE_UI_COLORS } from './constants'
 
 const icons = {
   walk: Footprints,
   bike: Bike,
   car: Car,
+  truck: Truck,
+  ebike: BatteryCharging,
 } as const
 
 const labels = {
   walk: 'modeWalk',
   bike: 'modeBike',
   car: 'modeCar',
+  truck: 'modeTruck',
+  ebike: 'modeEbike',
 } as const
 
 type TravelModeSelectorProps = {
@@ -31,7 +35,7 @@ export function TravelModeSelector({
       <legend className="text-base font-medium text-map-muted">
         {t('modeLabel')}
       </legend>
-      <div className="mt-2 grid grid-cols-3 gap-2">
+      <div className="mt-2 grid grid-cols-5 gap-1.5">
         {ACTIVE_TRAVEL_MODES.map((mode) => {
           const Icon = icons[mode]
           const active = mode === value
@@ -42,7 +46,7 @@ export function TravelModeSelector({
               type="button"
               aria-pressed={active}
               onClick={() => onChange(mode)}
-              className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg border px-2 text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg border px-1 text-xs font-semibold leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                 active
                   ? 'border-transparent'
                   : 'border-map-border bg-map-primary text-map-muted hover:border-mercedes-blue-gray hover:text-map-text'
@@ -51,12 +55,14 @@ export function TravelModeSelector({
                 active
                   ? {
                       backgroundColor: ROUTE_UI_COLORS[mode],
-                      color: mode === 'bike' ? '#07111c' : '#f4f1e8',
+                      color: LIGHT_ROUTE_MODES.has(mode)
+                        ? '#07111c'
+                        : '#f4f1e8',
                     }
                   : undefined
               }
             >
-              <Icon aria-hidden="true" size={20} />
+              <Icon aria-hidden="true" size={18} />
               {t(labels[mode])}
             </button>
           )

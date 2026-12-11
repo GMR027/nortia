@@ -8,7 +8,10 @@ cuentas con verificación por correo, la recuperación de contraseña, el onboar
 la protección en dos pasos, el perfil con avatar y usuario único, la exportación
 de datos y la eliminación de cuenta. También incluye el planificador de rutas
 con **Valhalla** y **Nominatim** y la **navegación guiada** con voz, cámara 3D,
-avisos de desvío y ahorro de batería. No hay búsqueda general.
+recalculo automático de desvíos y ahorro de batería. El planificador admite
+**caminar, bici, auto, camión y ebici**; el camión usa altura, peso, ancho y
+largo, y el ebici avisa si la ruta supera su autonomía sin bloquearla. No hay
+búsqueda general.
 
 ---
 
@@ -120,19 +123,23 @@ recuperación de contraseña. No se envía nada a Internet.
 
    **Rutas.** El botón **Ruta** abre el planificador. Busca un origen y un
    destino con autocompletado, o pulsa el **pin** de cada campo y **marca el
-   punto directamente en el mapa**. Elige **Caminar**, **Bici** o **Auto**,
-   añade hasta 3 paradas intermedias y pulsa **Calcular ruta**. La línea se
-   dibuja en verde (caminar), azul claro (bici) o azul oscuro (auto). En auto
-   puedes evitar peajes/autopistas y ver rutas alternativas. En caminar/bici se
-   muestra el desnivel. No hay consumo de gasolina ni batería.
+   punto directamente en el mapa**. Elige **Caminar**, **Bici**, **Auto**,
+   **Camión** o **Ebici**, añade hasta 3 paradas intermedias y pulsa **Calcular
+   ruta**. La línea se dibuja en verde (caminar), azul claro (bici), azul oscuro
+   (auto), ámbar oscuro (camión) o verde azulado (ebici). En auto y camión puedes
+   evitar peajes/autopistas; las alternativas son solo para auto. En
+   caminar/bici/ebici se muestra el desnivel. El camión usa las medidas de
+   **Ajustes → Vehículo**. Si eliges ebici y la ruta supera la autonomía, verás
+   un aviso, pero puedes continuar. No hay consumo de gasolina ni batería.
 
    **Navegación.** Pulsa **Iniciar navegación** en el resumen. La cámara sigue
    al usuario en 3D; si mueves el mapa, se desfija y aparece **Seguir**. La
    tarjeta superior muestra la próxima maniobra, la distancia y la vía actual;
    la barra inferior muestra la llegada, la distancia restante, la voz y
    **Terminar**. La voz anuncia cada maniobra 400 m antes y se puede silenciar.
-   Si te desvías, aparece **Recalcular**. El GPS baja a una lectura cada 3 s en
-   rectas para ahorrar batería.
+   Cada 10 s se comprueba el desvío; si te alejas más de 50 m, recalcula solo
+   desde tu posición. El botón **Recalcular** sigue disponible. El GPS baja a
+   una lectura cada 3 s en rectas para ahorrar batería.
 
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
@@ -149,8 +156,10 @@ recuperación de contraseña. No se envía nada a Internet.
 
    **Opcional: perfil y datos.** En **Ajustes → Perfil** cambia tu nombre,
    usuario único, foto e idioma. La foto se recorta a 400 × 400. En
-   **Ajustes → Zona de peligro** puedes descargar un ZIP con tus datos (válido
-   24 horas) o eliminar tu cuenta escribiendo `ELIMINAR` y confirmando.
+   **Ajustes → Vehículo** guarda las medidas del camión (altura, peso, ancho y
+   largo) o la autonomía del ebici. En **Ajustes → Zona de peligro** puedes
+   descargar un ZIP con tus datos (válido 24 horas) o eliminar tu cuenta
+   escribiendo `ELIMINAR` y confirmando.
 
 6. **El crédito lleva al sitio correcto:** haz clic en el crédito y debe abrir
    `openstreetmap.org/copyright` en otra pestaña.
@@ -165,7 +174,7 @@ recuperación de contraseña. No se envía nada a Internet.
 
    El primer arranque descarga el extracto de **Baja California Sur** (~12 MB)
    y construye los tiles; puede tardar unos minutos. `routing:test` comprueba
-   los tres modos básicos, el desnivel en caminar/bici, el reordenamiento de
+   los cinco modos activos, el desnivel en caminar/bici, el reordenamiento de
    tres paradas y una isocrona.
 
 8. **Las pruebas pasan:**
@@ -272,7 +281,7 @@ Nortia/
 ├─ infra/
 │  ├─ valhalla/       # motor de rutas, configuración y datos locales
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0018
+│  │  ├─ migrations/  # 0001–0019
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -370,6 +379,7 @@ pnpm db:check
 | `0016_export_places_photos.sql` | Exportación con etiquetas de lugares y fotos ocultas. |
 | `0017_moderation_enums.sql` | Estado `flagged`, motivos de desnudos/violencia, reportes resueltos y avisos de foto. |
 | `0018_moderation_triggers.sql` | Trigger de 3 reportes y aviso al dueño cuando se rechaza una foto. |
+| `0019_vehicle_profiles.sql` | `user_settings.vehicle_profile` (jsonb) para camión y ebici. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -429,8 +439,9 @@ datos de B, que una cuenta normal no escribe en los documentos legales, que las
 fotos privadas no se filtran, que las fotos públicas aprobadas sí se comparten,
 que tres reportes sin resolver marcan la foto como `flagged`, que una foto
 `flagged` deja de ser pública, que el rechazo crea un aviso, que `place-photos`
-rechaza más de 2 MB, que `markers` rechaza texto y que `user-exports` bloquea a
-las 24 horas. Al terminar borra todo. Son **40 comprobaciones**.
+rechaza más de 2 MB, que `markers` rechaza texto, que `user-exports` bloquea a
+las 24 horas y que el perfil de vehículo es privado. Al terminar borra todo. Son
+**43 comprobaciones**.
 
 ---
 
@@ -549,10 +560,10 @@ servicios de pago.
 - `optimizedRoute(points, mode, options)`: ruta con paradas reordenadas (TSP).
 - `isochrone(lat, lng, mode, time, options)`: zona alcanzable en minutos.
 
-En esta fase la app usa **walk, bike y car** en el planificador. El mapeo de
-los seis modos ya existe: `walk → pedestrian`, `bike → bicycle`, `car → auto`,
-`truck → truck`, `motorcycle → motorcycle` y `ebike → bicycle` con
-`use_hills=0`. Camión, moto y ebici se activarán en una parte posterior.
+En esta fase la app usa **walk, bike, car, truck y ebike** en el planificador.
+El mapeo de los seis modos ya existe: `walk → pedestrian`, `bike → bicycle`,
+`car → auto`, `truck → truck`, `motorcycle → motorcycle` y `ebike → bicycle` con
+`use_hills=0`. La moto queda para una parte posterior.
 
 **Planificador en la app.** El botón **Ruta** del mapa abre un panel con:
 
@@ -563,16 +574,25 @@ los seis modos ya existe: `walk → pedestrian`, `bike → bicycle`, `car → au
   mapa. Mientras eliges, el panel se aparta y un aviso te pide tocar el mapa.
   El punto se llama “Punto en el mapa” y se completa con una búsqueda inversa de
   Nominatim.
-- Selector **Caminar / Bici / Auto** con iconos.
-- En auto, toggles **Evitar peajes** y **Evitar autopistas**.
+- Selector **Caminar / Bici / Auto / Camión / Ebici** con iconos.
+- En auto y camión, toggles **Evitar peajes** y **Evitar autopistas**.
 - Con 2 puntos usa `route()`. Con 3+ puntos usa `optimizedRoute()` salvo que
-  actives **Mantener orden**.
+  actives **Mantener orden**. El camión siempre respeta el orden manual.
 - **Alternativas** solo en auto con 2 puntos; Valhalla no las soporta en rutas
   multipunto.
-- Resumen de distancia, tiempo y **desnivel** (solo caminar/bici). El tiempo es
-  estimado **sin tráfico** y no se muestra consumo de gasolina ni batería.
-- La línea se dibuja en el mapa: verde `#2f9e6f`, azul claro `#38bdf8` o azul
-  oscuro `#1d4ed8`, con borde blanco.
+- **Camión:** envía altura, peso, ancho y largo al costing `truck`. Las medidas
+  se guardan en **Ajustes → Vehículo** (`user_settings.vehicle_profile`).
+- **Ebici:** usa `bicycle` con `use_hills=0`. Si la ruta supera la autonomía,
+  muestra un aviso y permite iniciar la navegación; no bloquea.
+- Se envía `date_time` con la hora local de La Paz. El extracto actual **no
+  tiene dataset de tráfico histórico**, así que el ETA se etiqueta como
+  **“Tiempo estimado sin tráfico”**; el código queda listo para un `traffic.tar`
+  futuro.
+- Resumen de distancia, tiempo y **desnivel** (solo caminar/bici/ebici). No se
+  muestra consumo de gasolina ni batería.
+- La línea se dibuja en el mapa: verde `#2f9e6f`, azul claro `#38bdf8`, azul
+  oscuro `#1d4ed8`, ámbar oscuro `#b45309` o verde azulado `#0f766e`, con borde
+  blanco.
 
 > **Ojo con el TSP:** con tres puntos totales Valhalla no tiene nada que
 > reordenar, porque el primero y el último quedan fijos. La prueba real usa
@@ -594,8 +614,12 @@ al mapa.
   muestras**, baja a una lectura cada **3 s**; vuelve a 1 Hz al detectar una
   curva. Se muestra el aviso de consumo alto de batería y un indicador de
   ahorro.
-- Si la posición se aleja más de **50 m** de la ruta durante **2 lecturas**,
-  aparece **“Estás fuera de la ruta”** con **Recalcular**.
+- Cada **10 s** se comprueba la distancia a la polilínea. Si supera **50 m**
+  (ajustado por la precisión del GPS), aparece **“Estás fuera de la ruta”** y
+  recalcula automáticamente desde la posición actual, conservando las paradas.
+  Si falla, muestra **Recalcular** y espera 30 s antes de reintentar solo.
+- El camión conserva sus medidas en la sesión de navegación para que el
+  recálculo no pierda las restricciones. Se reutiliza la hora local de salida.
 - Al llegar se muestra **“Has llegado”**.
 - Funciona para invitados y no guarda nada en la base de datos.
 
@@ -750,7 +774,7 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 35 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 37 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
@@ -759,8 +783,9 @@ exportación lista, confirmación de eliminación, mapa principal, créditos,
 ajustes de mapa, mapa con lugares y filtros, ficha de lugar seleccionado,
 mis lugares, nuevo/editar lugar, detalle con galería, mapa con lugares guardados,
 detalle con moderación de fotos, planificador de ruta de escritorio,
-planificador de ruta móvil, navegación turn-by-turn de escritorio y
-navegación turn-by-turn móvil.
+planificador de ruta móvil, navegación turn-by-turn de escritorio,
+navegación turn-by-turn móvil, ajustes de vehículo de escritorio y ajustes de
+vehículo móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -1041,8 +1066,10 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   timeouts). También prueba el cliente de Nominatim (búsqueda e inversa), los
   colores de las vías, el formato de distancia/tiempo, la geometría de
   navegación, la próxima maniobra, el ETA, la voz a 400 m, el cambio de GPS en
-  rectas y la sesión de navegación. Son **58 pruebas**. Las **4 pruebas en
-  vivo** de Valhalla se saltan si no está encendido; se ejecutan con
+  rectas y la sesión de navegación. También prueba el perfil de vehículo, el
+  costing del camión, el aviso de autonomía del ebici, `date_time` con la hora
+  de La Paz y la comprobación de desvío cada 10 s. Son **68 pruebas**. Las **4
+  pruebas en vivo** de Valhalla se saltan si no está encendido; se ejecutan con
   `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
@@ -1071,16 +1098,18 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   en el mapa, que añadir una parada recalcula, que **Evitar peajes** cambia la
   petición y que las pestañas de alternativas cambian el resumen. Para la
   navegación simula la geolocalización y comprueba la cámara, el rumbo, el
-  2D/3D, la voz a 400 m, el aviso de batería, el desvío con recalculo, el cambio
-  de frecuencia del GPS y la vuelta al mapa. Son **27 pruebas E2E**. Para
+  2D/3D, la voz a 400 m, el aviso de batería, el recálculo automático a los 10 s,
+  el cambio de frecuencia del GPS y la vuelta al mapa. Para vehículos guarda el
+  perfil del camión, comprueba las medidas enviadas, que la altura cambia la
+  ruta y que el ebici avisa sin bloquear. Son **30 pruebas E2E**. Para
   ejecutarlas deben estar encendidos Supabase, Mailhog, `mail-templates` y
   `functions`, y el equipo necesita internet para los tiles. En simple: es como
   si una persona abriera las páginas y recorriera el flujo real.
 - **`pnpm routing:test`** habla con Valhalla de verdad: calcula rutas en walk,
-  bike y car, comprueba que el desnivel sea positivo en caminar/bici, valida
-  que el TSP mantenga el origen y el destino y reordene tres paradas, y
-  comprueba que la isocrona sea GeoJSON. Son **4 pruebas en vivo**. Necesita
-  `pnpm valhalla:up` y los datos de elevación.
+  bike, car, truck y ebike, comprueba que el desnivel sea positivo en
+  caminar/bici, valida que el TSP mantenga el origen y el destino y reordene
+  tres paradas, y comprueba que la isocrona sea GeoJSON. Son **4 pruebas en
+  vivo**. Necesita `pnpm valhalla:up` y los datos de elevación.
 - **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers, semillas,
   buckets y políticas de Storage. En simple: es el control de calidad de la
   base de datos.
@@ -1091,7 +1120,9 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   ocultan su lectura pública, que resolver un reporte evita falsos positivos,
   que el rechazo crea un aviso para el dueño, que el borrado suave oculta la
   foto pública, que el límite de 2 MB se respeta y que el TTL de 24 horas
-  bloquea la descarga. Son **40 comprobaciones**. Limpia todo al terminar.
+  bloquea la descarga. También comprueba que el perfil de vehículo es privado y
+  que debe ser un objeto JSON. Son **43 comprobaciones**. Limpia todo al
+  terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

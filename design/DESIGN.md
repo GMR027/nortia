@@ -160,12 +160,22 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Panel lateral derecho de 26 rem en escritorio; hoja inferior de hasta 88 % en móvil. Fondo `#16222e`, borde steel, tarjetas de 16 px y tipografía Noto Sans.
 - Campos de origen, destino y hasta 3 paradas intermedias. Autocompletado con mínimo 3 letras, estados de carga, sin resultados y error.
 - Cada campo tiene un botón de **pin** para marcar el punto en el mapa. El panel se aparta y un aviso inferior pide tocar el mapa; al elegir, el punto se completa con búsqueda inversa de Nominatim.
-- Selector de modo en tres botones de 48 px: **Caminar** verde `#2f9e6f`, **Bici** azul claro `#38bdf8` y **Auto** azul `#1d4ed8`. El activo se rellena con el color del modo.
-- Toggles de peajes/autopistas solo en auto; interruptor **Mantener orden** cuando hay 3 o más puntos.
-- Resumen: tiempo grande, distancia, desnivel solo en caminar/bici, nota **“Tiempo estimado sin tráfico”** y botón **Iniciar navegación**. No se muestra consumo de combustible.
+- Selector de modo en cinco botones compactos de 56 px: **Caminar** verde `#2f9e6f`, **Bici** azul claro `#38bdf8`, **Auto** azul `#1d4ed8`, **Camión** ámbar oscuro `#b45309` y **Ebici** verde azulado `#0f766e`. El activo se rellena con el color del modo; bici usa texto navy por contraste.
+- Toggles de peajes/autopistas en auto y camión; interruptor **Mantener orden** cuando hay 3 o más puntos, salvo en camión, que siempre respeta el orden.
+- Camión: nota **“Usa el perfil guardado en Ajustes · Vehículo”** con enlace a **Configurar perfil**; si faltan medidas, aviso de camión estándar.
+- Ebici: tarjeta ámbar de autonomía. Si falta configuración invita a **Configurar autonomía**; si la ruta supera el valor, dice **“La ruta supera la autonomía (X km). Puedes continuar.”** y no bloquea **Iniciar navegación**.
+- Resumen: tiempo grande, distancia, desnivel solo en caminar/bici/ebici, nota **“Tiempo estimado sin tráfico”** y botón **Iniciar navegación**. No se muestra consumo de combustible.
 - Alternativas en auto con 2 puntos: pestañas de 48 px, la activa con borde ámbar. La ruta seleccionada se dibuja más gruesa y las demás al 35 % de opacidad.
 - En el mapa: línea con borde blanco, marcadores **A** (origen), **1…n** (paradas) y **B** (destino).
 - Errores amables con **Reintentar**; la ruta anterior se retira si el cálculo falla.
+
+**Ajustes de vehículo:**
+
+- Misma cabecera y navegación de ajustes. Tarjeta **Camión** con campos de altura (m), peso (t), ancho (m) y largo (m) en dos columnas; placeholders 3.8, 12, 2.4 y 8.
+- Tarjeta **Bici eléctrica** con autonomía en km y la nota de que el aviso no bloquea la ruta.
+- Aviso informativo: el tráfico histórico no está disponible; los tiempos se muestran sin datos.
+- Botón **Guardar perfil** ámbar de 48 px; estados de guardado, éxito y error con texto, no solo color.
+- En móvil, campos en dos columnas compactas y navegación de ajustes desplazable.
 
 **Navegación turn-by-turn:**
 
@@ -174,7 +184,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Tarjeta de instrucción superior: icono grande en círculo ámbar, distancia **“En 350 m”** en title, instrucción en body y vía actual en texto secundario. Fondo navy, borde steel y radio de 16 px.
 - Barra inferior fija: ETA, distancia restante, botón de voz y **Terminar**. Incluye el crédito de OpenStreetMap.
 - Aviso descartable: **“Navegación activa, consumo alto de batería”**, con icono de batería ámbar.
-- Desvío: tarjeta **“Estás fuera de la ruta”** con **Recalcular**.
+- Desvío: cada 10 s se comprueba la distancia; la tarjeta **“Estás fuera de la ruta”** muestra **“Estamos calculando una ruta nueva…”** mientras recalcula sola. Si falla, **Recalcular** queda disponible y se espera 30 s antes de otro intento automático.
 - Llegada: tarjeta **“Has llegado”** con bandera.
 - La voz anuncia cada maniobra 400 m antes; es del navegador y se puede silenciar.
 - Marcador del usuario: flecha azul claro con anillo blanco que gira con el rumbo.

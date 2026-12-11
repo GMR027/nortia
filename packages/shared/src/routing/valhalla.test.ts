@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ACTIVE_TRAVEL_MODES,
   DEFAULT_VALHALLA_URL,
+  LA_PAZ_TIME_ZONE,
   VALHALLA_PROFILE,
+  formatLaPazDateTime,
   isochrone,
   optimizedRoute,
   route,
@@ -62,8 +64,14 @@ afterEach(() => {
 })
 
 describe('valhalla', () => {
-  it('mapea los seis modos y deja activos solo los tres básicos', () => {
-    expect(ACTIVE_TRAVEL_MODES).toEqual(['walk', 'bike', 'car'])
+  it('activa caminar, bici, auto, camión y ebici', () => {
+    expect(ACTIVE_TRAVEL_MODES).toEqual([
+      'walk',
+      'bike',
+      'car',
+      'truck',
+      'ebike',
+    ])
     expect(VALHALLA_PROFILE).toEqual({
       walk: 'pedestrian',
       bike: 'bicycle',
@@ -117,6 +125,66 @@ describe('valhalla', () => {
     expect(body.directions_options).toEqual({
       language: 'en-US',
       units: 'miles',
+    })
+  })
+
+  it('envía la hora local de La Paz para el tráfico histórico', async () => {
+    const fetchMock = mockFetch()
+    const departure = new Date('2026-12-11T20:30:00Z')
+
+    await route([center, malecon], 'car', { dateTime: departure })
+
+    expect(formatLaPazDateTime(departure)).toBe('2026-12-11T13:30')
+    expect(LA_PAZ_TIME_ZONE).toBe('America/Mazatlan')
+    expect(requestOf(fetchMock).body.date_time).toEqual({
+      type: 1,
+      value: '2026-12-11T13:30',
+    })
+  })
+
+  it('permite llegar a una hora y valida el formato', async () => {
+    const fetchMock = mockFetch()
+
+    await optimizedRoute([center, airport, malecon], 'car', {
+      dateTime: '2026-12-11T18:00',
+      dateTimeType: 2,
+    })
+
+    expect(requestOf(fetchMock).body.date_time).toEqual({
+      type: 2,
+      value: '2026-12-11T18:00',
+    })
+
+    const invalidFetch = mockFetch()
+    await expect(
+      route([center, malecon], 'car', { dateTime: 'mañana' }),
+    ).rejects.toMatchObject({ code: 'invalidInput' })
+    expect(invalidFetch).not.toHaveBeenCalled()
+  })
+
+  it('envía las medidas del camión al costing de Valhalla', async () => {
+    const fetchMock = mockFetch()
+
+    await route([center, malecon], 'truck', {
+      costingOptions: {
+        truck: {
+          height: 4.2,
+          weight: 18,
+          width: 2.5,
+          length: 10,
+        },
+      },
+    })
+
+    const costing = requestOf(fetchMock).body.costing_options as {
+      truck?: Record<string, number>
+    }
+
+    expect(costing.truck).toEqual({
+      height: 4.2,
+      weight: 18,
+      width: 2.5,
+      length: 10,
     })
   })
 

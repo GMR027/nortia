@@ -286,6 +286,13 @@ test('rutas: a pie en verde, añadir parada y evitar peajes', async ({
   await expect.poll(() => lineColor(page)).toBe('#2f9e6f')
   await expect.poll(() => routeFeatureCount(page)).toBeGreaterThan(0)
 
+  const firstRoute = requests.find((request) => request.kind === 'route')
+  const dateTime = firstRoute?.body.date_time as
+    | { type: number; value: string }
+    | undefined
+  expect(dateTime?.type).toBe(1)
+  expect(dateTime?.value).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+
   await dialog.getByRole('button', { name: 'Añadir parada' }).click()
   await chooseStop(
     page,

@@ -283,6 +283,36 @@ export function getNavigationProgress(
   }
 }
 
+/** Cada cuánto se comprueba el desvío durante la navegación. */
+export const OFF_ROUTE_CHECK_INTERVAL_MS = 10_000
+/** Espera mínima antes de otro recálculo automático fallido. */
+export const OFF_ROUTE_RETRY_COOLDOWN_MS = 30_000
+
+/**
+ * Umbral de desvío: 50 m o el doble de la precisión del GPS si es peor.
+ * En simple: no marcamos fuera de ruta por el ruido normal del GPS.
+ */
+export function deviationThreshold(accuracy: number): number {
+  return Math.max(50, (Number.isFinite(accuracy) ? accuracy : 0) * 2)
+}
+
+export function isOffRoute(
+  distanceFromRoute: number,
+  accuracy: number,
+): boolean {
+  return distanceFromRoute > deviationThreshold(accuracy)
+}
+
+export function canAutoRecalculate(
+  lastAttemptAt: number | null,
+  now = Date.now(),
+): boolean {
+  return (
+    lastAttemptAt === null ||
+    now - lastAttemptAt >= OFF_ROUTE_RETRY_COOLDOWN_MS
+  )
+}
+
 export type GpsModeResult = {
   mode: GpsMode
   straightSamples: number

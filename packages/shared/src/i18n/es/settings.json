@@ -87,6 +87,7 @@
 
   "navProfile": "Perfil",
   "navSecurity": "Seguridad",
+  "navVehicle": "Vehículo",
   "navDanger": "Zona de peligro",
   "profileTitle": "Tu perfil",
   "profileSubtitle": "Así te verás y así hablaremos contigo.",
@@ -154,5 +155,26 @@
   "saveMapPreferences": "Guardar preferencias",
   "savingMapPreferences": "Guardando…",
   "mapPreferencesSaved": "Listo. Tus preferencias del mapa quedaron guardadas.",
-  "mapPreferencesError": "No pudimos guardar las preferencias. Inténtalo de nuevo."
+  "mapPreferencesError": "No pudimos guardar las preferencias. Inténtalo de nuevo.",
+
+  "vehicleTitle": "Ajustes · Vehículo",
+  "vehicleSubtitle": "Configura tu camión o tu bici eléctrica para rutas más precisas.",
+  "truckTitle": "Camión",
+  "truckBody": "Usamos estas medidas para evitar restricciones de altura, peso, ancho y largo.",
+  "truckHeight": "Altura (m)",
+  "truckWeight": "Peso (t)",
+  "truckWidth": "Ancho (m)",
+  "truckLength": "Largo (m)",
+  "truckHint": "Deja vacío lo que no necesites. Los valores deben ser mayores que cero.",
+  "ebikeTitle": "Bici eléctrica",
+  "ebikeRange": "Autonomía (km)",
+  "ebikeRangeHint": "Si una ruta supera la autonomía, te avisaremos antes de empezar; no se bloquea.",
+  "trafficNoticeTitle": "Tráfico histórico",
+  "trafficNoticeBody": "El tráfico histórico no está disponible todavía. Los tiempos se muestran sin datos de tráfico.",
+  "saveVehicle": "Guardar perfil",
+  "savingVehicle": "Guardando…",
+  "vehicleSaved": "Listo. Tu perfil de vehículo quedó guardado.",
+  "vehicleSaveError": "No pudimos guardar el perfil. Inténtalo de nuevo.",
+  "vehicleInvalid": "Revisa los valores: deben ser números mayores que cero.",
+  "vehicleLoading": "Cargando tu perfil…"
 }

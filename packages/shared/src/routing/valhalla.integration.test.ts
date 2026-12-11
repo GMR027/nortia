@@ -24,12 +24,27 @@ const west = { lat: 24.142, lng: -110.33 }
 
 describeLive('valhalla en vivo', () => {
   it(
-    'responde a los tres modos básicos',
+    'responde a los cinco modos activos',
     async () => {
-      for (const mode of ['walk', 'bike', 'car'] as const) {
+      for (const mode of ['walk', 'bike', 'car', 'truck', 'ebike'] as const) {
         const result = await route([center, malecon], mode, {
           baseUrl,
           timeoutMs: 60_000,
+          ...(mode === 'truck'
+            ? {
+                costingOptions: {
+                  truck: {
+                    height: 4.2,
+                    weight: 18,
+                    width: 2.5,
+                    length: 10,
+                  },
+                },
+              }
+            : {}),
+          ...(mode === 'ebike'
+            ? { costingOptions: { bicycle: { use_hills: 0 } } }
+            : {}),
         })
 
         expect(result.trip.legs.length).toBeGreaterThan(0)

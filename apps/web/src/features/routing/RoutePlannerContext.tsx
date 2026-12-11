@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import {
+  formatLaPazDateTime,
   optimizedRoute,
   route,
   totalAscent,
@@ -30,6 +31,14 @@ import {
 } from './constants'
 import { reversePlace } from './nominatim'
 import { saveNavigationSession } from '../navigation/session'
+import { useVehicleProfile } from '../vehicle/useVehicleProfile'
+import {
+  ebikeRangeWarning,
+  hasTruckProfile as profileHasTruck,
+  truckCostingOptions,
+  type EbikeRangeWarning,
+  type VehicleProfile,
+} from '../vehicle/types'
 import type {
   PlannerError,
   PlannerStatus,
@@ -70,6 +79,9 @@ type RoutePlannerContextValue = {
   error: PlannerError | null
   optimized: boolean
   hasRoute: boolean
+  vehicleProfile: VehicleProfile
+  truckConfigured: boolean
+  ebikeWarning: EbikeRangeWarning
 }
 
 const RoutePlannerContext = createContext<RoutePlannerContextValue | null>(null)
@@ -94,6 +106,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const { locale } = useLocale()
   const { t } = useTranslation('routing')
   const navigate = useNavigate()
+  const { profile: vehicleProfile } = useVehicleProfile()
   const [open, setOpen] = useState(false)
   const [slots, setSlots] = useState<StopSlot[]>(createInitialSlots)
   const [mode, setMode] = useState<ActiveTravelMode>('walk')
@@ -139,7 +152,9 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
 
     if (routePoints.length !== slots.length) return
 
-    const isOptimized = routePoints.length >= 3 && !keepOrder
+    // El camión respeta el orden manual: su costing no se usa con TSP.
+    const isOptimized =
+      routePoints.length >= 3 && !keepOrder && mode !== 'truck'
     const controller = new AbortController()
     controllerRef.current?.abort()
     controllerRef.current = controller
@@ -149,27 +164,44 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     setStatus('loading')
     setError(null)
 
-    const autoOptions: Record<string, number> = {}
-    if (avoidTolls) autoOptions.use_tolls = 0
-    if (avoidHighways) autoOptions.use_highways = 0
+    const avoidOptions: Record<string, number> = {}
+    if (avoidTolls) avoidOptions.use_tolls = 0
+    if (avoidHighways) avoidOptions.use_highways = 0
 
-    const costingOptions =
-      mode === 'car' && Object.keys(autoOptions).length > 0
-        ? { auto: autoOptions }
-        : undefined
+    const costingOptions: Record<string, Record<string, unknown>> = {}
+
+    if (
+      (mode === 'car' || mode === 'truck') &&
+      Object.keys(avoidOptions).length > 0
+    ) {
+      costingOptions[mode === 'truck' ? 'truck' : 'auto'] = avoidOptions
+    }
+
+    if (mode === 'truck') {
+      const truck = truckCostingOptions(vehicleProfile)
+      if (truck) {
+        costingOptions.truck = {
+          ...costingOptions.truck,
+          ...truck,
+        }
+      }
+    }
+
+    const supportsElevation = mode !== 'car' && mode !== 'truck'
 
     const options = {
       baseUrl: VALHALLA_BASE_URL,
       language: locale,
       units: 'kilometers' as const,
       signal: controller.signal,
-      ...(mode === 'car'
-        ? {}
-        : { elevationInterval: ELEVATION_INTERVAL_METERS }),
+      dateTime: formatLaPazDateTime(),
+      ...(supportsElevation
+        ? { elevationInterval: ELEVATION_INTERVAL_METERS }
+        : {}),
       ...(routePoints.length === 2 && mode === 'car'
         ? { alternates: 2 }
         : {}),
-      ...(costingOptions ? { costingOptions } : {}),
+      ...(Object.keys(costingOptions).length > 0 ? { costingOptions } : {}),
     }
 
     try {
@@ -222,6 +254,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     locale,
     mode,
     slots,
+    vehicleProfile,
   ])
 
   const calculate = useCallback(() => {
@@ -318,6 +351,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     keepOrder,
     mode,
     pointSignature,
+    vehicleProfile,
   ])
 
   useEffect(
@@ -420,16 +454,33 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
       mode,
       language: locale,
       stops: points,
+      vehicleProfile,
+      departAt: formatLaPazDateTime(),
       createdAt: Date.now(),
     })
     navigate('/navigate')
-  }, [candidates, locale, mode, navigate, points, selectedIndex])
+  }, [
+    candidates,
+    locale,
+    mode,
+    navigate,
+    points,
+    selectedIndex,
+    vehicleProfile,
+  ])
 
   const openPlanner = useCallback(() => setOpen(true), [])
   const closePlanner = useCallback(() => {
     setPickingStopId(null)
     setOpen(false)
   }, [])
+
+  const selectedTrip =
+    candidates[selectedIndex]?.trip ?? candidates[0]?.trip ?? null
+  const ebikeWarning: EbikeRangeWarning =
+    mode === 'ebike' && selectedTrip
+      ? ebikeRangeWarning(vehicleProfile, selectedTrip.summary.length)
+      : null
 
   const value: RoutePlannerContextValue = {
     open,
@@ -463,6 +514,9 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     error,
     optimized,
     hasRoute: candidates.length > 0,
+    vehicleProfile,
+    truckConfigured: profileHasTruck(vehicleProfile),
+    ebikeWarning,
   }
 
   return (
