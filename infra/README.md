@@ -33,6 +33,42 @@ Edge Functions, aprobado para que el ZIP de exportación tenga memoria suficient
 - `http://localhost:8010/functions/v1` → funciones Edge.
 - `http://localhost:8025` → Mailhog, el buzón local de correo.
 
+## Valhalla (rutas)
+
+El motor de rutas vive en su propio compose, separado del de Supabase:
+
+| Servicio | Imagen | Puerto | Memoria |
+| --- | --- | --- | --- |
+| `valhalla` | `ghcr.io/valhalla/valhalla-scripted:3.9.3` | `8002` (solo local) | 3 GB de tope; ~90 MB en reposo |
+
+- `valhalla/custom_files/`: extracto OSM, tiles, `admins.sqlite` y
+  `timezones.sqlite`. No se versiona.
+- `valhalla/valhalla.json`: configuración generada con `valhalla_build_config`;
+  fija las rutas de los tiles, el puerto y los límites de servicio. Los
+  perfiles de costing se eligen en cada petición; no hay un flag de “perfiles”.
+- Extracto inicial: **Baja California Sur** (~12 MB) desde
+  `https://download.openstreetmap.fr/extracts/north-america/mexico/`.
+  Cubre La Paz y el resto del estado.
+- La app usa `walk`, `bike` y `car`. El mapeo de `truck`, `motorcycle` y
+  `ebike` ya existe en el cliente compartido, pero esas opciones no están
+  activas en la interfaz. `ebike` es `bicycle` con `use_hills=0`.
+- Valhalla no manda CORS. La app lo llama por `/valhalla`; el proxy está en
+  `apps/web/vite.config.ts`. En un servidor estático habrá que repetirlo.
+
+```bash
+pnpm valhalla:up
+pnpm valhalla:status
+pnpm valhalla:logs
+pnpm valhalla:rebuild
+pnpm valhalla:down
+pnpm valhalla:reset -- --yes
+pnpm routing:test
+```
+
+Para cambiar de región, edita `tile_urls` en `valhalla/docker-compose.yml`,
+borra los datos con `pnpm valhalla:reset -- --yes` y vuelve a arrancar. También
+puedes dejar un `.osm.pbf` local en `custom_files/` y quitar `tile_urls`.
+
 ## Correo local
 
 Auth envía todo a Mailhog. La plantilla de `volumes/templates/magic-link.html`
@@ -49,6 +85,9 @@ tal cual en producción.
 - `volumes/db/*.sql`: preparación inicial de la base (roles, JWT, Realtime).
 - `scripts/init.sh`: crea `.env`, genera llaves y contraseñas.
 - `scripts/db.sh`: aplica migraciones, resetea, revisa y marca admins.
+- `valhalla/docker-compose.yml`: el motor de rutas y su volumen de datos.
+- `valhalla/valhalla.json`: configuración de Valhalla (tiles, puerto y límites).
+- `scripts/valhalla.sh`: arranca, reconstruye y limpia el motor de rutas.
 
 ## Migraciones
 

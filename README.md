@@ -6,7 +6,9 @@ La primera ciudad de prueba es **La Paz, Baja California Sur**.
 Esta parte incluye el mapa base con estilos Mercedes, noche y satélite, las
 cuentas con verificación por correo, la recuperación de contraseña, el onboarding,
 la protección en dos pasos, el perfil con avatar y usuario único, la exportación
-de datos y la eliminación de cuenta. Todavía no hay rutas, búsqueda ni voz.
+de datos y la eliminación de cuenta. También está montado el motor de rutas
+Valhalla, aunque la app todavía no muestra la pantalla de rutas. No hay búsqueda
+ni voz.
 
 ---
 
@@ -137,7 +139,19 @@ recuperación de contraseña. No se envía nada a Internet.
 6. **El crédito lleva al sitio correcto:** haz clic en el crédito y debe abrir
    `openstreetmap.org/copyright` en otra pestaña.
 
-7. **Las pruebas pasan:**
+7. **El motor de rutas está sano:**
+
+   ```bash
+   pnpm valhalla:up
+   curl http://localhost:8002/status
+   pnpm routing:test
+   ```
+
+   El primer arranque descarga el extracto de **Baja California Sur** (~12 MB)
+   y construye los tiles; puede tardar unos minutos. `routing:test` comprueba
+   los tres modos básicos, el reordenamiento de tres paradas y una isocrona.
+
+8. **Las pruebas pasan:**
 
    ```bash
    pnpm test
@@ -145,7 +159,7 @@ recuperación de contraseña. No se envía nada a Internet.
    pnpm build
    ```
 
-8. **La prueba de navegador pasa** (abre la app de verdad, revisa el mapa, los
+9. **La prueba de navegador pasa** (abre la app de verdad, revisa el mapa, los
    lugares, los filtros, el crédito, el cambio de idioma, el registro con
    Mailhog, el aviso para invitados, la recuperación de contraseña, el 2FA y las
    sesiones):
@@ -160,12 +174,12 @@ recuperación de contraseña. No se envía nada a Internet.
    pnpm test:e2e:install
    ```
 
-9. **El idioma cambia al instante:** en la app, cambia el selector a **English**.
+10. **El idioma cambia al instante:** en la app, cambia el selector a **English**.
    El título debe pasar a **"Nortia is taking off 🚀"** sin recargar la página.
    Vuelve a **Español** y haz lo mismo en el panel:
    `pnpm dev:admin` → http://localhost:5174.
 
-10. **La base está completa:**
+11. **La base está completa:**
 
    ```bash
    pnpm db:check
@@ -204,6 +218,12 @@ pnpm db:reset        # borrar y reconstruir solo las tablas de Nortia
 pnpm db:check        # revisar tablas, RLS, semillas y Storage
 pnpm db:rls-test     # probar RLS y Storage con usuarios temporales
 pnpm db:admin tu@correo.com # marcar una cuenta como administradora
+pnpm valhalla:up     # encender el motor de rutas
+pnpm valhalla:down   # apagar Valhalla (no borra los tiles)
+pnpm valhalla:status # ver la versión y la fecha de los tiles
+pnpm valhalla:logs   # ver el build y las peticiones
+pnpm valhalla:rebuild # reconstruir los tiles desde el extracto
+pnpm routing:test    # probar rutas, TSP e isocrona contra Valhalla
 pnpm test            # pruebas rápidas (Vitest)
 pnpm test:e2e        # prueba la pantalla en un navegador real (Playwright)
 pnpm typecheck       # revisar tipos de TypeScript
@@ -229,8 +249,10 @@ Nortia/
 ├─ packages/
 │  └─ shared/
 │     ├─ src/i18n/    # textos es/en y selector de idioma
+│     ├─ src/routing/ # cliente de Valhalla (rutas, TSP e isocronas)
 │     └─ src/styles/  # tokens oficiales de Nortia
 ├─ infra/
+│  ├─ valhalla/       # motor de rutas, configuración y datos locales
 │  ├─ supabase/
 │  │  ├─ migrations/  # 0001–0018
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
@@ -238,6 +260,7 @@ Nortia/
 │  ├─ scripts/
 │  │  ├─ init.sh
 │  │  ├─ db.sh        # migrate, reset, check, admin
+│  │  ├─ valhalla.sh  # up, down, logs, rebuild y reset de rutas
 │  │  └─ rls-test.mjs # prueba RLS y Storage
 │  ├─ docker-compose.yml
 │  └─ volumes/        # configuración de Supabase, plantillas y funciones Edge
@@ -494,7 +517,73 @@ Si actualizas desde la parte 3.2, corre `pnpm run setup` para que se genere
 
 ---
 
-## 9. Idiomas y diseño
+## 9. Rutas con Valhalla
+
+El motor de rutas es **Valhalla 3.9.3**, autoalojado en Docker y escuchando en
+`http://localhost:8002`. Usa un extracto de **Baja California Sur** (unos 12 MB,
+de OSM France) que incluye La Paz y el resto del estado. No necesita claves ni
+servicios de pago.
+
+**Qué se puede pedir.** El cliente compartido
+`packages/shared/src/routing/valhalla.ts` expone:
+
+- `route(points, mode, options)`: ruta ordenada entre dos o más puntos.
+- `optimizedRoute(points, mode, options)`: ruta con paradas reordenadas (TSP).
+- `isochrone(lat, lng, mode, time, options)`: zona alcanzable en minutos.
+
+En esta fase la app usa **walk, bike y car**. El mapeo de los seis modos ya
+existe: `walk → pedestrian`, `bike → bicycle`, `car → auto`, `truck → truck`,
+`motorcycle → motorcycle` y `ebike → bicycle` con `use_hills=0`. Camión, moto y
+ebici se activarán en una parte posterior; no hay pantalla ni prueba E2E de
+ellos todavía.
+
+> **Ojo con el TSP:** con tres puntos totales Valhalla no tiene nada que
+> reordenar, porque el primero y el último quedan fijos. La prueba real usa
+> **origen + tres paradas + destino** (cinco puntos) y comprueba que las tres
+> paradas cambian de orden.
+
+**Memoria y disco.** El contenedor tiene un tope de **3 GB**, pero con este
+extracto usa unos **90 MB en reposo**. Los tiles ocupan unos **18 MB**, el PBF
+unos **12 MB** y las bases de admin/timezones unos **125 MB**. La primera
+construcción tarda un par de minutos; después el arranque es inmediato.
+Valhalla es un compose aparte del de Supabase: el tope de **3.25 GB** sigue
+siendo solo para Supabase y este motor no lo consume.
+
+**Comandos:**
+
+```bash
+pnpm valhalla:up      # descarga, construye y arranca (la primera vez tarda)
+pnpm valhalla:status  # versión y fecha de los tiles
+pnpm valhalla:logs    # build y peticiones en vivo
+pnpm valhalla:rebuild # borra los tiles y los reconstruye desde el PBF
+pnpm valhalla:reset -- --yes # borra extracto, tiles y configuración
+pnpm valhalla:down    # apaga el contenedor
+```
+
+**Cambiar de región.** El extracto se configura en
+`infra/valhalla/docker-compose.yml` con `tile_urls`. Para usar otra zona:
+
+1. Cambia la URL por otro `.osm.pbf` (por ejemplo, otra entidad de México en
+   https://download.openstreetmap.fr/extracts/).
+2. Ejecuta `pnpm valhalla:reset -- --yes` y luego `pnpm valhalla:up`.
+
+También puedes dejar un archivo `.osm.pbf` dentro de
+`infra/valhalla/custom_files/` y quitar `tile_urls`; el contenedor lo usará sin
+descargar nada. **Fuera del extracto no hay ruta**: Valhalla devuelve un error
+de puntos desconectados que el cliente traduce como `noRoute`.
+
+**CORS y proxy.** Valhalla no envía cabeceras CORS. Para el navegador, Vite
+hace de puente con la ruta `/valhalla` (ver `apps/web/vite.config.ts`). Si algún
+día sirves la PWA con otro servidor, tendrás que repetir ese proxy. Las pruebas
+de Node usan `http://localhost:8002` directamente.
+
+`valhalla.json` vive en `infra/valhalla/valhalla.json` y fija las rutas de los
+tiles, el puerto y los límites de servicio. El extracto, los tiles y las bases
+auxiliares viven en `infra/valhalla/custom_files/` y **no se versionan**.
+
+---
+
+## 10. Idiomas y diseño
 
 **Mapas.** El mapa usa MapLibre y tres estilos propios:
 
@@ -611,7 +700,7 @@ El flujo para una pantalla nueva está en [`design/README.md`](design/README.md)
 
 ---
 
-## 10. Si algo no funciona
+## 11. Si algo no funciona
 
 **Docker no responde**
 
@@ -623,6 +712,37 @@ sudo systemctl start docker
 
 Cambia `KONG_HTTP_PORT=8011` en `.env`, corre `pnpm run setup` y luego
 `pnpm supabase:up`.
+
+**Valhalla no responde, tarda o se reinicia**
+
+La primera vez descarga el extracto y construye los tiles; puede tardar varios
+minutos. Mira el progreso:
+
+```bash
+pnpm valhalla:logs
+```
+
+Cuando termine, comprueba:
+
+```bash
+pnpm valhalla:status
+```
+
+Si el build falló a medias, reconstruye con `pnpm valhalla:rebuild`. Si el
+problema es el extracto o la configuración, `pnpm valhalla:reset -- --yes` y
+vuelve a empezar.
+
+**El puerto 8002 está ocupado**
+
+Cambia el puerto en `infra/valhalla/docker-compose.yml` y el `target` del proxy
+`/valhalla` en `apps/web/vite.config.ts`. Reinicia Vite después de cambiar el
+proxy.
+
+**Valhalla dice que no hay ruta**
+
+La cobertura actual es **Baja California Sur**. Si el origen o el destino están
+fuera del extracto, Valhalla no puede conectarlos. Cambia el extracto y
+reconstruye los tiles; el resto de la app no cambia.
 
 **Un servicio se reinicia o Studio no abre**
 
@@ -806,12 +926,14 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
 
 ---
 
-## 11. Pruebas y calidad
+## 12. Pruebas y calidad
 
 - **Vitest** prueba la configuración de la ciudad, del mapa y de los idiomas,
   además de construir consultas Overpass, normalizar lugares, el clustering,
-  los perfiles de rendimiento y la protección de páginas privadas. Son **23
-  pruebas**.
+  los perfiles de rendimiento, la protección de páginas privadas y el cliente
+  de Valhalla (mapeos, peticiones, errores, `use_hills` y timeouts). Son **33
+  pruebas**. Las **3 pruebas en vivo** de Valhalla se saltan si no está
+  encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -838,6 +960,10 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   estar encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el
   equipo necesita internet para los tiles. En simple: es como si una persona
   abriera las páginas y recorriera el flujo real.
+- **`pnpm routing:test`** habla con Valhalla de verdad: calcula una ruta en
+  walk, bike y car, comprueba que el TSP mantiene el origen y el destino y
+  reordena tres paradas, y valida que la isocrona sea GeoJSON. Necesita
+  `pnpm valhalla:up`.
 - **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers, semillas,
   buckets y políticas de Storage. En simple: es el control de calidad de la
   base de datos.
@@ -854,7 +980,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
 
 ---
 
-## 12. Créditos legales
+## 13. Créditos legales
 
 El mapa siempre muestra:
 
@@ -869,7 +995,7 @@ los datos vienen de OpenStreetMap.
 
 ---
 
-## 13. Git
+## 14. Git
 
 El proyecto ya tiene sus commits locales. Para conectarlo a GitHub:
 

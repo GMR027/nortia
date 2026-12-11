@@ -24,7 +24,14 @@
     "db:reset": "bash infra/scripts/db.sh reset",
     "db:check": "bash infra/scripts/db.sh check",
     "db:admin": "bash infra/scripts/db.sh admin",
-    "db:rls-test": "node infra/scripts/rls-test.mjs"
+    "db:rls-test": "node infra/scripts/rls-test.mjs",
+    "valhalla:up": "bash infra/scripts/valhalla.sh up",
+    "valhalla:down": "bash infra/scripts/valhalla.sh down",
+    "valhalla:logs": "bash infra/scripts/valhalla.sh logs",
+    "valhalla:status": "bash infra/scripts/valhalla.sh status",
+    "valhalla:rebuild": "bash infra/scripts/valhalla.sh rebuild",
+    "valhalla:reset": "bash infra/scripts/valhalla.sh reset",
+    "routing:test": "VALHALLA_URL=${VALHALLA_URL:-http://localhost:8002} pnpm --filter @nortia/shared exec vitest run src/routing/valhalla.integration.test.ts --testTimeout=120000"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

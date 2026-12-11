@@ -1,0 +1,52 @@
+name: nortia-valhalla
+
+# ─────────────────────────────────────────────────────────────
+# Valhalla autoalojado para Nortia.
+# La primera vez descarga el extracto de Baja California Sur, construye los
+# tiles y arranca el servicio. En simple: es el motor que calcula las rutas.
+# ─────────────────────────────────────────────────────────────
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "2"
+
+services:
+  valhalla:
+    container_name: nortia-valhalla
+    image: ghcr.io/valhalla/valhalla-scripted:3.9.3
+    restart: unless-stopped
+    logging: *default-logging
+    # Los tiles quedan a nombre de tu usuario, no de root.
+    user: "${NORTIA_UID:-1000}:${NORTIA_GID:-1000}"
+    mem_limit: 3g
+    memswap_limit: 3g
+    mem_reservation: 256m
+    ports:
+      - "127.0.0.1:8002:8002"
+    volumes:
+      - ./custom_files:/custom_files
+    environment:
+      # Extracto de Baja California Sur (incluye La Paz). Se descarga solo la primera vez.
+      tile_urls: https://download.openstreetmap.fr/extracts/north-america/mexico/baja_california_sur-latest.osm.pbf
+      # Dos hilos bastan para una ciudad y mantienen el consumo bajo.
+      server_threads: "2"
+      build_admins: "True"
+      build_time_zones: "True"
+      build_elevation: "False"
+      build_tar: "True"
+      use_tiles_ignore_pbf: "True"
+      use_default_speeds_config: "False"
+      update_existing_config: "True"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://localhost:8002/status >/dev/null 2>&1 || exit 1",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      # El primer arranque descarga y construye; puede tardar varios minutos.
+      start_period: 600s

@@ -22,6 +22,10 @@ infra/volumes/snippets/*
 !infra/volumes/snippets/.gitkeep
 # Las funciones Edge sí se versionan: son código de Nortia.
 
+# Datos de Valhalla: extracto OSM, tiles y bases auxiliares.
+infra/valhalla/custom_files/*
+!infra/valhalla/custom_files/.gitkeep
+
 # Datos locales (por si alguien cambia los volúmenes con nombre por carpetas)
 infra/volumes/db/data/
 infra/volumes/storage/
