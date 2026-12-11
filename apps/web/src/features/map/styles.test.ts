@@ -31,6 +31,24 @@ describe('estilos del mapa', () => {
     expect(water?.paint?.['fill-color']).toBe('#a8c5d4')
   })
 
+  it('Mercedes usa amarillo en las vías principales y gris en las demás', () => {
+    expect(
+      mercedes.layers.find((layer) => layer.id === 'road-major')?.paint?.[
+        'line-color'
+      ],
+    ).toBe('#f2c200')
+    expect(
+      mercedes.layers.find((layer) => layer.id === 'road-secondary')?.paint?.[
+        'line-color'
+      ],
+    ).toBe('#c7c7c7')
+    expect(
+      mercedes.layers.find((layer) => layer.id === 'road-minor')?.paint?.[
+        'line-color'
+      ],
+    ).toBe('#dcdcdc')
+  })
+
   it('Noche y Satélite tienen fondos propios', () => {
     expect(dark.layers.find((layer) => layer.id === 'background')?.paint).toMatchObject({
       'background-color': '#0b1a2b',

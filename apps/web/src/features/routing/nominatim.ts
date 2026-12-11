@@ -104,6 +104,14 @@ function addressDetail(address: Record<string, string> | undefined): string | un
   return [...new Set(parts)].join(', ') || undefined
 }
 
+function remember(key: string, results: GeocodeResult[]): void {
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value
+    if (oldest) cache.delete(oldest)
+  }
+  cache.set(key, results)
+}
+
 function mapResult(item: NominatimItem, query: string): GeocodeResult | null {
   const lat = Number(item.lat)
   const lng = Number(item.lon)
@@ -206,11 +214,85 @@ export async function searchPlaces(
     .filter((item): item is GeocodeResult => item !== null)
     .slice(0, MAX_RESULTS)
 
-  if (cache.size >= MAX_CACHE_ENTRIES) {
-    const oldest = cache.keys().next().value
-    if (oldest) cache.delete(oldest)
-  }
-  cache.set(key, results)
+  remember(key, results)
 
   return results
+}
+
+/**
+ * Convierte una coordenada del mapa en un nombre de lugar.
+ * Se usa cuando la persona marca un punto directamente en el mapa.
+ */
+export async function reversePlace(
+  lat: number,
+  lng: number,
+  options: { language: 'es' | 'en'; signal?: AbortSignal },
+): Promise<GeocodeResult | null> {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+
+  const key = `reverse|${lat.toFixed(5)},${lng.toFixed(5)}|${options.language}`
+  const cached = cache.get(key)
+
+  if (cached) return cached[0] ?? null
+
+  await delay(
+    Math.max(0, REQUEST_INTERVAL_MS - (Date.now() - lastRequestAt)),
+    options.signal,
+  )
+  lastRequestAt = Date.now()
+
+  const params = new URLSearchParams({
+    format: 'jsonv2',
+    lat: String(lat),
+    lon: String(lng),
+    addressdetails: '1',
+    'accept-language': options.language,
+  })
+
+  let response: Response
+
+  try {
+    response = await fetch(`${NOMINATIM_URL}/reverse?${params.toString()}`, {
+      headers: { Accept: 'application/json' },
+      signal: options.signal,
+    })
+  } catch (error) {
+    if (options.signal?.aborted) {
+      throw new GeocodeError('cancelled', 'Búsqueda cancelada.', {
+        cause: error,
+      })
+    }
+
+    throw new GeocodeError('unavailable', 'No se pudo identificar el punto.', {
+      cause: error,
+    })
+  }
+
+  if (response.status === 429) {
+    throw new GeocodeError(
+      'rateLimited',
+      'Hay demasiadas búsquedas seguidas. Espera un momento.',
+    )
+  }
+
+  if (!response.ok) {
+    throw new GeocodeError('unavailable', 'No se pudo identificar el punto.')
+  }
+
+  let payload: NominatimItem
+
+  try {
+    payload = (await response.json()) as NominatimItem
+  } catch (error) {
+    throw new GeocodeError(
+      'unavailable',
+      'La búsqueda devolvió datos inválidos.',
+      { cause: error },
+    )
+  }
+
+  const result = mapResult(payload, `${lat.toFixed(5)}, ${lng.toFixed(5)}`)
+  remember(key, result ? [result] : [])
+
+  return result
 }

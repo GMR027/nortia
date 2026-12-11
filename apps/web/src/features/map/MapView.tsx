@@ -70,7 +70,8 @@ export function MapView() {
   const markerRef = useRef<Marker | null>(null)
   const appliedStyleRef = useRef<MapStyleName | null>(null)
   const preferencesRef = useRef<VisualPreferences | null>(null)
-  const { setMap, selectedPoint, setSelectedPoint } = useMap()
+  const { setMap, selectedPoint, setSelectedPoint, clickInterceptorRef } =
+    useMap()
   const { mapStyle, hillshade, is3D } = useMapPreferences()
   const { t } = useTranslation('map')
 
@@ -108,6 +109,13 @@ export function MapView() {
     }
 
     const onClick = (event: MapMouseEvent) => {
+      const intercepted = clickInterceptorRef.current?.({
+        longitude: event.lngLat.lng,
+        latitude: event.lngLat.lat,
+      })
+
+      if (intercepted) return
+
       try {
         const layers = [...POI_CLICKABLE_LAYERS, SAVED_PLACE_LAYER_ID].filter(
           (layer) => map.getLayer(layer),
@@ -147,7 +155,7 @@ export function MapView() {
       mapRef.current = null
       setMap(null)
     }
-  }, [setMap, setSelectedPoint])
+  }, [clickInterceptorRef, setMap, setSelectedPoint])
 
   useEffect(() => {
     const map = mapRef.current

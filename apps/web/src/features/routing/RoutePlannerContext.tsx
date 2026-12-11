@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   optimizedRoute,
   route,
@@ -17,12 +18,16 @@ import {
   type RoutePoint,
 } from '@nortia/shared'
 import { useLocale } from '@nortia/shared/i18n'
-import { useMap } from '../map/MapContext'
+import {
+  useMap,
+  type SelectedPoint,
+} from '../map/MapContext'
 import {
   ELEVATION_INTERVAL_METERS,
   MAX_ROUTE_POINTS,
   VALHALLA_BASE_URL,
 } from './constants'
+import { reversePlace } from './nominatim'
 import type {
   PlannerError,
   PlannerStatus,
@@ -50,6 +55,9 @@ type RoutePlannerContextValue = {
   setAvoidHighways: (value: boolean) => void
   keepOrder: boolean
   setKeepOrder: (value: boolean) => void
+  pickingStopId: string | null
+  pickOnMap: (id: string) => void
+  cancelPicking: () => void
   calculate: () => void
   clear: () => void
   candidates: RouteCandidate[]
@@ -79,14 +87,16 @@ function createInitialSlots(): StopSlot[] {
 }
 
 export function RoutePlannerProvider({ children }: { children: ReactNode }) {
-  const { map } = useMap()
+  const { map, clickInterceptorRef } = useMap()
   const { locale } = useLocale()
+  const { t } = useTranslation('routing')
   const [open, setOpen] = useState(false)
   const [slots, setSlots] = useState<StopSlot[]>(createInitialSlots)
   const [mode, setMode] = useState<ActiveTravelMode>('walk')
   const [avoidTolls, setAvoidTolls] = useState(false)
   const [avoidHighways, setAvoidHighways] = useState(false)
   const [keepOrder, setKeepOrder] = useState(false)
+  const [pickingStopId, setPickingStopId] = useState<string | null>(null)
   const [candidates, setCandidates] = useState<RouteCandidate[]>([])
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [status, setStatus] = useState<PlannerStatus>('idle')
@@ -106,6 +116,10 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   )
 
   const canCalculate = slots.length >= 2 && points.length === slots.length
+
+  const pointSignature = points
+    .map((point) => `${point.lat.toFixed(6)},${point.lng.toFixed(6)}`)
+    .join('|')
 
   const runCalculation = useCallback(async () => {
     if (!canCalculate) return
@@ -213,6 +227,78 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const calculateRef = useRef(calculate)
   calculateRef.current = calculate
 
+  const handleMapPick = useCallback(
+    (slotId: string, point: SelectedPoint) => {
+      const picked: PlannerStop = {
+        id: `map-${point.latitude.toFixed(5)}-${point.longitude.toFixed(5)}`,
+        label: t('mapPoint'),
+        detail: `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`,
+        lat: point.latitude,
+        lng: point.longitude,
+      }
+
+      setSlots((current) =>
+        current.map((slot) =>
+          slot.id === slotId
+            ? { ...slot, point: picked, query: picked.label }
+            : slot,
+        ),
+      )
+      setPickingStopId(null)
+
+      void reversePlace(point.latitude, point.longitude, {
+        language: locale,
+      })
+        .then((result) => {
+          if (!result) return
+
+          setSlots((current) =>
+            current.map((slot) => {
+              if (
+                slot.id !== slotId ||
+                !slot.point ||
+                slot.point.lat !== point.latitude ||
+                slot.point.lng !== point.longitude
+              ) {
+                return slot
+              }
+
+              const updated: PlannerStop = {
+                ...slot.point,
+                label: result.label,
+                ...(result.detail ? { detail: result.detail } : {}),
+              }
+
+              return { ...slot, point: updated, query: updated.label }
+            }),
+          )
+        })
+        .catch(() => {
+          // Si falla, el punto conserva las coordenadas.
+        })
+    },
+    [locale, t],
+  )
+
+  useEffect(() => {
+    if (!pickingStopId) return
+
+    const canvas = map?.getCanvas()
+    const previousCursor = canvas?.style.cursor
+
+    if (canvas) canvas.style.cursor = 'crosshair'
+
+    clickInterceptorRef.current = (point) => {
+      handleMapPick(pickingStopId, point)
+      return true
+    }
+
+    return () => {
+      clickInterceptorRef.current = null
+      if (canvas) canvas.style.cursor = previousCursor ?? ''
+    }
+  }, [clickInterceptorRef, handleMapPick, map, pickingStopId])
+
   useEffect(() => {
     if (!hasRouteRef.current || !canCalculate) return
 
@@ -227,7 +313,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     canCalculate,
     keepOrder,
     mode,
-    slots,
+    pointSignature,
   ])
 
   useEffect(
@@ -254,6 +340,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     setSlots((current) =>
       current.filter((slot) => slot.id !== id || slot.role !== 'stop'),
     )
+    setPickingStopId((current) => (current === id ? null : current))
   }, [])
 
   const setStopQuery = useCallback((id: string, query: string) => {
@@ -303,6 +390,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     requestIdRef.current += 1
     controllerRef.current?.abort()
     setSlots(createInitialSlots())
+    setPickingStopId(null)
     setCandidates([])
     setSelectedIndex(0)
     setStatus('idle')
@@ -311,8 +399,19 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     hasRouteRef.current = false
   }, [])
 
+  const pickOnMap = useCallback((id: string) => {
+    setPickingStopId(id)
+  }, [])
+
+  const cancelPicking = useCallback(() => {
+    setPickingStopId(null)
+  }, [])
+
   const openPlanner = useCallback(() => setOpen(true), [])
-  const closePlanner = useCallback(() => setOpen(false), [])
+  const closePlanner = useCallback(() => {
+    setPickingStopId(null)
+    setOpen(false)
+  }, [])
 
   const value: RoutePlannerContextValue = {
     open,
@@ -333,6 +432,9 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     setAvoidHighways,
     keepOrder,
     setKeepOrder,
+    pickingStopId,
+    pickOnMap,
+    cancelPicking,
     calculate,
     clear,
     candidates,

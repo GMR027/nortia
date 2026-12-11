@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   GeocodeError,
   resetNominatimCache,
+  reversePlace,
   searchPlaces,
 } from './nominatim'
 
@@ -87,6 +88,35 @@ describe('Nominatim', () => {
     await searchPlaces('La Paz', { language: 'es' })
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('convierte una coordenada del mapa en un lugar', async () => {
+    const fetchMock = mockFetch({
+      ...laPaz,
+      place_id: 99,
+      name: 'Malecón',
+      display_name: 'Malecón, La Paz, Baja California Sur, México',
+    })
+
+    const result = await reversePlace(24.162, -110.309, {
+      language: 'es',
+    })
+
+    expect(result).toMatchObject({
+      id: '99',
+      label: 'Malecón',
+      detail: 'La Paz, Baja California Sur, México',
+    })
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+
+    expect(url).toContain('https://nominatim.openstreetmap.org/reverse?')
+    expect(url).toContain('lat=24.162')
+    expect(url).toContain('lon=-110.309')
+    expect(url).toContain('format=jsonv2')
+    expect(url).toContain('addressdetails=1')
+    expect(url).toContain('accept-language=es')
+    expect(init.headers).toEqual({ Accept: 'application/json' })
   })
 
   it('marca el límite de peticiones con 429', async () => {

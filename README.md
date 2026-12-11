@@ -119,11 +119,12 @@ recuperación de contraseña. No se envía nada a Internet.
    en dorado en el mapa.
 
    **Rutas.** El botón **Ruta** abre el planificador. Busca un origen y un
-   destino con autocompletado, elige **Caminar**, **Bici** o **Auto**, añade
-   hasta 3 paradas intermedias y pulsa **Calcular ruta**. La línea se dibuja en
-   verde (caminar), azul claro (bici) o azul oscuro (auto). En auto puedes
-   evitar peajes/autopistas y ver rutas alternativas. En caminar/bici se muestra
-   el desnivel. No hay consumo de gasolina ni batería.
+   destino con autocompletado, o pulsa el **pin** de cada campo y **marca el
+   punto directamente en el mapa**. Elige **Caminar**, **Bici** o **Auto**,
+   añade hasta 3 paradas intermedias y pulsa **Calcular ruta**. La línea se
+   dibuja en verde (caminar), azul claro (bici) o azul oscuro (auto). En auto
+   puedes evitar peajes/autopistas y ver rutas alternativas. En caminar/bici se
+   muestra el desnivel. No hay consumo de gasolina ni batería.
 
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
@@ -550,6 +551,10 @@ los seis modos ya existe: `walk → pedestrian`, `bike → bicycle`, `car → au
 - Hasta **5 puntos en total**: origen, destino y 3 paradas intermedias.
 - Autocompletado con **Nominatim**; mínimo 3 letras, una petición por segundo y
   caché de resultados.
+- Cada campo tiene un botón de **pin** para marcar ese punto directamente en el
+  mapa. Mientras eliges, el panel se aparta y un aviso te pide tocar el mapa.
+  El punto se llama “Punto en el mapa” y se completa con una búsqueda inversa de
+  Nominatim.
 - Selector **Caminar / Bici / Auto** con iconos.
 - En auto, toggles **Evitar peajes** y **Evitar autopistas**.
 - Con 2 puntos usa `route()`. Con 3+ puntos usa `optimizedRoute()` salvo que
@@ -624,8 +629,9 @@ tiles, la elevación y las bases auxiliares viven en
 **Mapas.** El mapa usa MapLibre y tres estilos propios:
 
 - `apps/web/src/features/map/styles/mercedes2013.json`: fondo `#e8e6df`, agua
-  `#a8c5d4`, carreteras blancas con borde `#c8b878`, secundarias `#f5f2ea` y
-  una capa base de ruta `#f2c200`.
+  `#a8c5d4`, vías principales amarillas `#f2c200` con borde `#b88900`,
+  secundarias grises `#c7c7c7` con borde `#a6a6a6`, menores `#dcdcdc` con borde
+  `#b8b8b8` y una capa base de ruta `#f2c200`.
 - `dark.json`: fondo azul marino, menos brillo y las mismas capas.
 - `satellite.json`: imagen de Sentinel-2 con etiquetas y capa de ruta encima.
 
@@ -985,9 +991,10 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   además de construir consultas Overpass, normalizar lugares, el clustering,
   los perfiles de rendimiento, la protección de páginas privadas y el cliente
   de Valhalla (mapeos, peticiones, errores, `use_hills`, desnivel, polilínea y
-  timeouts). También prueba el cliente de Nominatim y el formato de
-  distancia/tiempo. Son **45 pruebas**. Las **4 pruebas en vivo** de Valhalla
-  se saltan si no está encendido; se ejecutan con `pnpm routing:test`.
+  timeouts). También prueba el cliente de Nominatim (búsqueda e inversa), los
+  colores de las vías y el formato de distancia/tiempo. Son **47 pruebas**. Las
+  **4 pruebas en vivo** de Valhalla se saltan si no está encendido; se ejecutan
+  con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -1011,12 +1018,13 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   prueba el guardado sin internet, la sincronización al volver y la protección
   para invitados. También comprueba los estados de moderación del dueño y los
   motivos nuevos de reporte. Para el planificador simula Nominatim y Valhalla y
-  comprueba que la ruta a pie se dibuja en verde, que añadir una parada
-  recalcula, que **Evitar peajes** cambia la petición y que las pestañas de
-  alternativas cambian el resumen. Son **23 pruebas E2E**. Para ejecutarlas
-  deben estar encendidos Supabase, Mailhog, `mail-templates` y `functions`, y
-  el equipo necesita internet para los tiles. En simple: es como si una persona
-  abriera las páginas y recorriera el flujo real.
+  comprueba que la ruta a pie se dibuja en verde, que se puede marcar el origen
+  en el mapa, que añadir una parada recalcula, que **Evitar peajes** cambia la
+  petición y que las pestañas de alternativas cambian el resumen. Son **24
+  pruebas E2E**. Para ejecutarlas deben estar encendidos Supabase, Mailhog,
+  `mail-templates` y `functions`, y el equipo necesita internet para los tiles.
+  En simple: es como si una persona abriera las páginas y recorriera el flujo
+  real.
 - **`pnpm routing:test`** habla con Valhalla de verdad: calcula rutas en walk,
   bike y car, comprueba que el desnivel sea positivo en caminar/bici, valida
   que el TSP mantenga el origen y el destino y reordene tres paradas, y

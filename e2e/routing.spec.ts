@@ -149,6 +149,33 @@ async function mockRouting(page: Page): Promise<RouteRequest[]> {
     },
   )
 
+  await page.route(
+    'https://nominatim.openstreetmap.org/reverse**',
+    async (route) => {
+      const url = new URL(route.request().url())
+      const lat = url.searchParams.get('lat') ?? '0'
+      const lon = url.searchParams.get('lon') ?? '0'
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          place_id: 10,
+          lat,
+          lon,
+          name: 'Punto elegido',
+          display_name: 'Punto elegido, La Paz, Baja California Sur, México',
+          type: 'house',
+          address: {
+            city: 'La Paz',
+            state: 'Baja California Sur',
+            country: 'México',
+          },
+        }),
+      })
+    },
+  )
+
   await page.route('**/valhalla/optimized_route**', async (route) => {
     const body = JSON.parse(route.request().postData() ?? '{}') as Record<
       string,
@@ -287,6 +314,47 @@ test('rutas: a pie en verde, añadir parada y evitar peajes', async ({
     (lastOptimized?.body.costing_options as { auto?: { use_tolls?: number } })
       ?.auto?.use_tolls,
   ).toBe(0)
+})
+
+test('rutas: marca el origen directamente en el mapa', async ({ page }) => {
+  test.setTimeout(120_000)
+  await prepare(page)
+  const requests = await mockRouting(page)
+
+  await page.goto('/map')
+  await page.getByRole('button', { name: 'Ruta' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Planifica tu ruta' })
+  await dialog
+    .getByRole('button', { name: 'Elegir Origen en el mapa' })
+    .click()
+
+  await expect(
+    page.getByText('Toca el mapa para elegir Origen.'),
+  ).toBeVisible()
+
+  await page.mouse.click(300, 420)
+
+  await expect(
+    page.getByText('Toca el mapa para elegir Origen.'),
+  ).toBeHidden()
+  await expect(
+    dialog.getByRole('combobox', { name: 'Buscar Origen' }),
+  ).toHaveValue('Punto elegido')
+
+  await chooseStop(page, 'Buscar Destino', 'Malecón', /Malecón/)
+  await dialog.getByRole('button', { name: 'Calcular ruta' }).click()
+
+  const summary = dialog.locator('#route-summary-panel')
+  await expect(summary.getByText('35 min')).toBeVisible()
+
+  const routeRequest = requests.find((request) => request.kind === 'route')
+  const locations = routeRequest?.body.locations as
+    | Array<{ lat: number; lon: number }>
+    | undefined
+
+  expect(locations).toHaveLength(2)
+  expect(locations?.[0]?.lat).not.toBeCloseTo(center.lat, 4)
 })
 
 test('rutas: alternativas en auto', async ({ page }) => {

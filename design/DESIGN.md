@@ -8,11 +8,11 @@
 
 ## 1. Dirección
 
-Nortia se siente como la navegación de un Mercedes-Benz de 2013: sobria, precisa y tranquila. La información importante aparece de inmediato; lo demás se aparta. El mapa es nocturno, con azul profundo y grises cálidos. El amarillo se reserva para las acciones principales y el foco; la línea de ruta usa el color del modo.
+Nortia se siente como la navegación de un Mercedes-Benz de 2013: sobria, precisa y tranquila. La información importante aparece de inmediato; lo demás se aparta. El mapa es nocturno, con azul profundo y grises cálidos. El amarillo identifica las vías principales y las acciones; la línea de ruta usa el color del modo.
 
 Principios:
 1. Legibilidad antes que espectáculo.
-2. Un solo acento fuerte: el amarillo de acción. La ruta usa el color del modo.
+2. Un solo acento fuerte: el amarillo de acción y de las vías principales. La ruta activa usa el color del modo.
 3. Alto contraste y objetivos táctiles de 44 px como mínimo.
 4. El color nunca es la única señal: siempre va acompañado de texto o icono.
 5. Movimiento corto y discreto; se apaga en equipos de gama baja o con movimiento reducido.
@@ -28,7 +28,7 @@ Principios:
 | mercedes-silver | #aab6c2 | Texto secundario. |
 | mercedes-mist | #d7dde2 | Texto de apoyo y etiquetas. |
 | mercedes-paper | #f4f1e8 | Texto principal. |
-| mercedes-amber | #f2c200 | Acción principal, foco y pestaña activa. |
+| mercedes-amber | #f2c200 | Acción principal, foco, pestaña activa y vías principales. |
 | mercedes-amber-soft | #ffd84d | Hover y estados activos del amarillo. |
 | mercedes-blue-gray | #5c7186 | Acento moderno de UI, bordes activos. |
 | mercedes-blue-gray-soft | #8fa3b5 | Acento de texto sobre azul. |
@@ -105,9 +105,12 @@ Estilo **Mercedes 2013** (claro, por defecto):
 | --- | --- |
 | Fondo / papel | `#e8e6df` |
 | Agua | `#a8c5d4` |
-| Carretera principal | `#ffffff` |
-| Borde de carretera | `#c8b878` |
-| Carretera secundaria | `#f5f2ea` |
+| Vía principal | `#f2c200` |
+| Borde de vía principal | `#b88900` |
+| Vía secundaria | `#c7c7c7` |
+| Borde de vía secundaria | `#a6a6a6` |
+| Vía menor | `#dcdcdc` |
+| Borde de vía menor | `#b8b8b8` |
 | Ruta (base) | `#f2c200` |
 | Ruta a pie | `#2f9e6f` |
 | Ruta en bici | `#38bdf8` |
@@ -156,6 +159,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Entrada: botón **Ruta** en la cabecera del mapa.
 - Panel lateral derecho de 26 rem en escritorio; hoja inferior de hasta 88 % en móvil. Fondo `#16222e`, borde steel, tarjetas de 16 px y tipografía Noto Sans.
 - Campos de origen, destino y hasta 3 paradas intermedias. Autocompletado con mínimo 3 letras, estados de carga, sin resultados y error.
+- Cada campo tiene un botón de **pin** para marcar el punto en el mapa. El panel se aparta y un aviso inferior pide tocar el mapa; al elegir, el punto se completa con búsqueda inversa de Nominatim.
 - Selector de modo en tres botones de 48 px: **Caminar** verde `#2f9e6f`, **Bici** azul claro `#38bdf8` y **Auto** azul `#1d4ed8`. El activo se rellena con el color del modo.
 - Toggles de peajes/autopistas solo en auto; interruptor **Mantener orden** cuando hay 3 o más puntos.
 - Resumen: tiempo grande, distancia, desnivel solo en caminar/bici y nota **“Tiempo estimado sin tráfico”**. No se muestra consumo de combustible.

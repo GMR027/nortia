@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { LoaderCircle, Plus, X } from 'lucide-react'
+import { LoaderCircle, MapPin, Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { MAX_ROUTE_POINTS } from './constants'
 import { PlaceAutocomplete } from './PlaceAutocomplete'
@@ -27,6 +27,9 @@ export function RoutePlanner() {
     setAvoidHighways,
     keepOrder,
     setKeepOrder,
+    pickingStopId,
+    pickOnMap,
+    cancelPicking,
     calculate,
     clear,
     candidates,
@@ -45,23 +48,18 @@ export function RoutePlanner() {
     closeRef.current?.focus()
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closePlanner()
+      if (event.key !== 'Escape') return
+
+      if (pickingStopId) {
+        cancelPicking()
+      } else {
+        closePlanner()
+      }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [closePlanner, open])
-
-  if (!open) return null
-
-  const selectedCandidate = candidates[selectedIndex] ?? candidates[0]
-  const hasAlternatives = candidates.length > 1
-  const calculateLabel =
-    status === 'loading'
-      ? t('calculating')
-      : candidates.length > 0
-        ? t('recalculate')
-        : t('calculate')
+  }, [cancelPicking, closePlanner, open, pickingStopId])
 
   const labels = new Map<string, string>()
   let stopNumber = 0
@@ -76,6 +74,46 @@ export function RoutePlanner() {
       labels.set(slot.id, t('stop', { number: stopNumber }))
     }
   }
+
+  if (pickingStopId) {
+    const pickLabel = labels.get(pickingStopId) ?? t('origin')
+
+    return (
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-30 flex justify-center px-4">
+        <div
+          role="status"
+          className="pointer-events-auto flex max-w-lg items-center gap-3 rounded-xl border border-map-border bg-map-elevated/95 px-4 py-3 text-map-text shadow-panel"
+        >
+          <MapPin
+            aria-hidden="true"
+            size={20}
+            className="shrink-0 text-mercedes-accent"
+          />
+          <p className="text-base leading-snug">
+            {t('pickOnMapHint', { label: pickLabel })}
+          </p>
+          <button
+            type="button"
+            onClick={cancelPicking}
+            className="min-h-11 shrink-0 rounded-lg px-2 text-base font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 transition-colors hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            {t('cancel')}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (!open) return null
+
+  const selectedCandidate = candidates[selectedIndex] ?? candidates[0]
+  const hasAlternatives = candidates.length > 1
+  const calculateLabel =
+    status === 'loading'
+      ? t('calculating')
+      : candidates.length > 0
+        ? t('recalculate')
+        : t('calculate')
 
   return (
     <div
@@ -139,6 +177,16 @@ export function RoutePlanner() {
                       autoFocus={slot.role === 'origin'}
                     />
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => pickOnMap(slot.id)}
+                    aria-label={t('pickOnMapAria', { label })}
+                    title={t('pickOnMapAria', { label })}
+                    className="mb-0.5 grid size-12 shrink-0 place-items-center rounded-lg border border-map-border text-map-muted transition-colors hover:border-mercedes-blue-gray hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  >
+                    <MapPin aria-hidden="true" size={18} />
+                  </button>
 
                   {slot.role === 'stop' ? (
                     <button
