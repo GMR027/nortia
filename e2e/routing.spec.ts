@@ -22,12 +22,12 @@ const walkTrip = {
   legs: [
     {
       shape: WALK_SHAPE,
-      summary: { length: 2938, time: 2088.298 },
+      summary: { length: 2.938, time: 2088.298 },
       elevation_interval: 30,
       elevation: [10, 20, 15, 25],
     },
   ],
-  summary: { length: 2938, time: 2088.298 },
+  summary: { length: 2.938, time: 2088.298 },
 }
 
 const carTrip = {
@@ -38,10 +38,10 @@ const carTrip = {
   legs: [
     {
       shape: CAR_SHAPE,
-      summary: { length: 4540, time: 286.977 },
+      summary: { length: 4.54, time: 286.977 },
     },
   ],
-  summary: { length: 4540, time: 286.977 },
+  summary: { length: 4.54, time: 286.977 },
 }
 
 const carAlternativeTrip = {
@@ -52,10 +52,10 @@ const carAlternativeTrip = {
   legs: [
     {
       shape: BIKE_SHAPE,
-      summary: { length: 5200, time: 420 },
+      summary: { length: 5.2, time: 420 },
     },
   ],
-  summary: { length: 5200, time: 420 },
+  summary: { length: 5.2, time: 420 },
 }
 
 const optimizedTrip = {
@@ -67,12 +67,12 @@ const optimizedTrip = {
   legs: [
     {
       shape: WALK_SHAPE,
-      summary: { length: 6200, time: 720 },
+      summary: { length: 6.2, time: 720 },
       elevation_interval: 30,
       elevation: [10, 20, 15, 25, 30],
     },
   ],
-  summary: { length: 6200, time: 720 },
+  summary: { length: 6.2, time: 720 },
 }
 
 const optimizedTollsTrip = {
@@ -80,10 +80,10 @@ const optimizedTollsTrip = {
   legs: [
     {
       shape: CAR_SHAPE,
-      summary: { length: 7000, time: 900 },
+      summary: { length: 7, time: 900 },
     },
   ],
-  summary: { length: 7000, time: 900 },
+  summary: { length: 7, time: 900 },
 }
 
 type RouteRequest = {
@@ -281,6 +281,7 @@ test('rutas: a pie en verde, añadir parada y evitar peajes', async ({
 
   const summary = dialog.locator('#route-summary-panel')
   await expect(summary.getByText('35 min')).toBeVisible()
+  await expect(summary.getByText('2.9 km')).toBeVisible()
   await expect(summary.getByText('+20 m')).toBeVisible()
   await expect.poll(() => lineColor(page)).toBe('#2f9e6f')
   await expect.poll(() => routeFeatureCount(page)).toBeGreaterThan(0)

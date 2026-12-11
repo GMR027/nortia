@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import {
   optimizedRoute,
   route,
@@ -28,6 +29,7 @@ import {
   VALHALLA_BASE_URL,
 } from './constants'
 import { reversePlace } from './nominatim'
+import { saveNavigationSession } from '../navigation/session'
 import type {
   PlannerError,
   PlannerStatus,
@@ -59,6 +61,7 @@ type RoutePlannerContextValue = {
   pickOnMap: (id: string) => void
   cancelPicking: () => void
   calculate: () => void
+  startNavigation: () => void
   clear: () => void
   candidates: RouteCandidate[]
   selectedIndex: number
@@ -90,6 +93,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const { map, clickInterceptorRef } = useMap()
   const { locale } = useLocale()
   const { t } = useTranslation('routing')
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [slots, setSlots] = useState<StopSlot[]>(createInitialSlots)
   const [mode, setMode] = useState<ActiveTravelMode>('walk')
@@ -407,6 +411,20 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     setPickingStopId(null)
   }, [])
 
+  const startNavigation = useCallback(() => {
+    const candidate = candidates[selectedIndex]
+    if (!candidate) return
+
+    saveNavigationSession({
+      trip: candidate.trip,
+      mode,
+      language: locale,
+      stops: points,
+      createdAt: Date.now(),
+    })
+    navigate('/navigate')
+  }, [candidates, locale, mode, navigate, points, selectedIndex])
+
   const openPlanner = useCallback(() => setOpen(true), [])
   const closePlanner = useCallback(() => {
     setPickingStopId(null)
@@ -436,6 +454,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     pickOnMap,
     cancelPicking,
     calculate,
+    startNavigation,
     clear,
     candidates,
     selectedIndex,

@@ -1,0 +1,417 @@
+import {
+  decodeValhallaShape,
+  type RoutePoint,
+  type ValhallaTrip,
+} from '@nortia/shared'
+import {
+  angleDifference,
+  bearingDegrees,
+  clamp,
+  distanceMeters,
+  projectOnSegment,
+  type LatLng,
+  type LngLat,
+} from './geo'
+
+export type GpsMode = 'high' | 'low'
+
+export type NavigationManeuver = {
+  id: string
+  type: number
+  instruction: string
+  verbal: string
+  legIndex: number
+  beginIndex: number
+  endIndex: number
+  beginDistance: number
+  endDistance: number
+  time: number
+  streetName?: string
+  beginStreetName?: string
+}
+
+export type NavigationLeg = {
+  index: number
+  startIndex: number
+  endIndex: number
+  startDistance: number
+  endDistance: number
+}
+
+export type NavigationRoute = {
+  coordinates: LngLat[]
+  cumulative: number[]
+  totalDistance: number
+  totalTime: number
+  legs: NavigationLeg[]
+  maneuvers: NavigationManeuver[]
+}
+
+export type NavigationProgress = {
+  position: LatLng
+  heading: number | null
+  distanceAlong: number
+  distanceFromRoute: number
+  progress: number
+  legIndex: number
+  currentManeuver: NavigationManeuver | null
+  nextManeuver: NavigationManeuver | null
+  distanceToNext: number
+  currentStreet?: string
+  remainingDistance: number
+  remainingTime: number
+  eta: Date
+  arrived: boolean
+}
+
+function toLatLng([lng, lat]: LngLat): LatLng {
+  return { lat, lng }
+}
+
+function safeIndex(index: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, index))
+}
+
+/**
+ * Convierte el trip de Valhalla en una geometría con distancias acumuladas
+ * y maniobras listas para navegar.
+ */
+export function buildNavigationRoute(trip: ValhallaTrip): NavigationRoute | null {
+  const coordinates: LngLat[] = []
+  const cumulative: number[] = []
+  const legs: NavigationLeg[] = []
+  const maneuvers: NavigationManeuver[] = []
+  let total = 0
+
+  trip.legs.forEach((leg, legIndex) => {
+    const points = decodeValhallaShape(leg.shape)
+    if (points.length === 0) return
+
+    const startIndex = coordinates.length
+
+    points.forEach((point) => {
+      if (coordinates.length > 0) {
+        const previous = toLatLng(coordinates[coordinates.length - 1])
+        const current = toLatLng(point)
+        total += distanceMeters(previous, current)
+      } else {
+        total = 0
+      }
+
+      coordinates.push(point)
+      cumulative.push(total)
+    })
+
+    const endIndex = coordinates.length - 1
+    legs.push({
+      index: legIndex,
+      startIndex,
+      endIndex,
+      startDistance: cumulative[startIndex] ?? 0,
+      endDistance: cumulative[endIndex] ?? total,
+    })
+
+    ;(leg.maneuvers ?? []).forEach((maneuver, maneuverIndex) => {
+      const rawBegin = startIndex + (maneuver.begin_shape_index ?? 0)
+      const rawEnd = startIndex + (maneuver.end_shape_index ?? rawBegin - startIndex)
+      const beginIndex = safeIndex(rawBegin, startIndex, endIndex)
+      const endIndexSafe = safeIndex(
+        Math.max(rawEnd, beginIndex),
+        beginIndex,
+        endIndex,
+      )
+      const instruction = maneuver.instruction?.trim() ?? ''
+      const beginStreetName =
+        maneuver.begin_street_names?.[0] ?? maneuver.street_names?.[0]
+
+      maneuvers.push({
+        id: `${legIndex}-${maneuverIndex}-${beginIndex}`,
+        type: maneuver.type ?? 0,
+        instruction,
+        verbal:
+          maneuver.verbal_pre_transition_instruction?.trim() || instruction,
+        legIndex,
+        beginIndex,
+        endIndex: endIndexSafe,
+        beginDistance: cumulative[beginIndex] ?? 0,
+        endDistance: cumulative[endIndexSafe] ?? cumulative[endIndex] ?? 0,
+        time: maneuver.time ?? 0,
+        ...(maneuver.street_names?.[0]
+          ? { streetName: maneuver.street_names[0] }
+          : {}),
+        ...(beginStreetName ? { beginStreetName } : {}),
+      })
+    })
+  })
+
+  if (coordinates.length < 2 || total <= 0) return null
+
+  if (maneuvers.length === 0) {
+    maneuvers.push({
+      id: 'destination',
+      type: 4,
+      instruction: '',
+      verbal: '',
+      legIndex: Math.max(0, legs.length - 1),
+      beginIndex: coordinates.length - 1,
+      endIndex: coordinates.length - 1,
+      beginDistance: total,
+      endDistance: total,
+      time: 0,
+    })
+  }
+
+  maneuvers.sort((a, b) => a.beginDistance - b.beginDistance)
+
+  return {
+    coordinates,
+    cumulative,
+    totalDistance: total,
+    totalTime: trip.summary.time,
+    legs,
+    maneuvers,
+  }
+}
+
+function nearestSegment(
+  route: NavigationRoute,
+  position: LatLng,
+): { index: number; t: number; distance: number } {
+  let best = { index: 0, t: 0, distance: Number.POSITIVE_INFINITY }
+
+  for (let index = 0; index < route.coordinates.length - 1; index += 1) {
+    const projection = projectOnSegment(
+      position,
+      toLatLng(route.coordinates[index]),
+      toLatLng(route.coordinates[index + 1]),
+    )
+
+    if (projection.distance < best.distance) {
+      best = {
+        index,
+        t: projection.t,
+        distance: projection.distance,
+      }
+    }
+  }
+
+  return best
+}
+
+/**
+ * Calcula el avance del usuario sobre la ruta, la próxima maniobra,
+ * la vía actual, el tiempo restante y la ETA.
+ */
+export function getNavigationProgress(
+  route: NavigationRoute,
+  position: LatLng,
+  heading: number | null,
+  now = Date.now(),
+): NavigationProgress {
+  const segment = nearestSegment(route, position)
+  const from = route.cumulative[segment.index] ?? 0
+  const to = route.cumulative[segment.index + 1] ?? from
+  const distanceAlong = clamp(from + (to - from) * segment.t, 0, route.totalDistance)
+
+  const legIndex =
+    route.legs.find((leg) => distanceAlong <= leg.endDistance + 1)?.index ??
+    Math.max(0, route.legs.length - 1)
+
+  const currentManeuver =
+    [...route.maneuvers]
+      .reverse()
+      .find((maneuver) => maneuver.beginDistance <= distanceAlong + 5) ?? null
+
+  const nextManeuver =
+    route.maneuvers.find(
+      (maneuver) =>
+        maneuver.type !== 1 && maneuver.beginDistance > distanceAlong + 2,
+    ) ?? null
+
+  const remainingDistance = Math.max(0, route.totalDistance - distanceAlong)
+  const distanceToNext = nextManeuver
+    ? Math.max(0, nextManeuver.beginDistance - distanceAlong)
+    : remainingDistance
+
+  let remainingTime = 0
+
+  for (const maneuver of route.maneuvers) {
+    if (maneuver.endDistance <= distanceAlong) continue
+
+    if (maneuver.beginDistance >= distanceAlong) {
+      remainingTime += maneuver.time
+      continue
+    }
+
+    const span = Math.max(1, maneuver.endDistance - maneuver.beginDistance)
+    const used = clamp(distanceAlong - maneuver.beginDistance, 0, span)
+    remainingTime += maneuver.time * (1 - used / span)
+  }
+
+  if (remainingTime <= 0 && route.totalDistance > 0) {
+    remainingTime = route.totalTime * (remainingDistance / route.totalDistance)
+  }
+
+  const segmentHeading =
+    route.coordinates[segment.index + 1] !== undefined
+      ? bearingDegrees(
+          toLatLng(route.coordinates[segment.index]),
+          toLatLng(route.coordinates[segment.index + 1]),
+        )
+      : null
+
+  return {
+    position,
+    heading: heading ?? segmentHeading,
+    distanceAlong,
+    distanceFromRoute: segment.distance,
+    progress: clamp(distanceAlong / route.totalDistance, 0, 1),
+    legIndex,
+    currentManeuver,
+    nextManeuver,
+    distanceToNext,
+    ...(currentManeuver?.streetName || currentManeuver?.beginStreetName
+      ? {
+          currentStreet:
+            currentManeuver.streetName ?? currentManeuver.beginStreetName,
+        }
+      : {}),
+    remainingDistance,
+    remainingTime,
+    eta: new Date(now + remainingTime * 1000),
+    arrived: remainingDistance <= 20,
+  }
+}
+
+export type GpsModeResult = {
+  mode: GpsMode
+  straightSamples: number
+}
+
+/**
+ * Cambia entre GPS de 1 Hz y GPS cada 3 s según la variación del rumbo.
+ * Tres muestras seguidas con menos de 10° activan el ahorro.
+ */
+export function nextGpsMode(
+  mode: GpsMode,
+  previousHeading: number | null,
+  heading: number | null,
+  straightSamples: number,
+): GpsModeResult {
+  if (previousHeading === null || heading === null) {
+    return { mode, straightSamples: 0 }
+  }
+
+  const delta = angleDifference(previousHeading, heading)
+
+  if (mode === 'low') {
+    return delta >= 10
+      ? { mode: 'high', straightSamples: 0 }
+      : { mode: 'low', straightSamples: Math.min(straightSamples + 1, 999) }
+  }
+
+  if (delta < 10) {
+    const next = straightSamples + 1
+    return next >= 3
+      ? { mode: 'low', straightSamples: 0 }
+      : { mode: 'high', straightSamples: next }
+  }
+
+  return { mode: 'high', straightSamples: 0 }
+}
+
+/** La voz se dispara una sola vez al entrar en los últimos 400 m. */
+export function shouldAnnounce(
+  distanceMeters: number,
+  alreadyAnnounced: boolean,
+): boolean {
+  return !alreadyAnnounced && distanceMeters <= 400 && distanceMeters > 15
+}
+
+export type ManeuverIconName =
+  | 'left'
+  | 'right'
+  | 'slight-left'
+  | 'slight-right'
+  | 'sharp-left'
+  | 'sharp-right'
+  | 'straight'
+  | 'uturn'
+  | 'roundabout'
+  | 'destination'
+  | 'merge'
+  | 'ferry'
+  | 'default'
+
+export function maneuverIconName(type: number): ManeuverIconName {
+  switch (type) {
+    case 2:
+    case 10:
+    case 18:
+    case 20:
+    case 23:
+      return 'right'
+    case 9:
+    case 38:
+      return 'slight-right'
+    case 11:
+      return 'sharp-right'
+    case 3:
+    case 15:
+    case 19:
+    case 21:
+    case 24:
+      return 'left'
+    case 16:
+    case 39:
+      return 'slight-left'
+    case 14:
+      return 'sharp-left'
+    case 12:
+    case 13:
+      return 'uturn'
+    case 26:
+    case 27:
+      return 'roundabout'
+    case 4:
+    case 5:
+    case 6:
+      return 'destination'
+    case 25:
+      return 'merge'
+    case 28:
+    case 29:
+      return 'ferry'
+    case 1:
+    case 7:
+    case 8:
+    case 17:
+    case 22:
+      return 'straight'
+    default:
+      return 'default'
+  }
+}
+
+/**
+ * Puntos para recalcular: la posición actual, la parada de la pierna actual
+ * y las paradas que quedan hasta el destino.
+ */
+export function remainingTripPoints(
+  trip: ValhallaTrip,
+  legIndex: number,
+  current: LatLng,
+): RoutePoint[] {
+  const locations = trip.locations ?? []
+  const remaining = locations.slice(Math.max(0, legIndex + 1))
+  const target = remaining.length > 0 ? remaining : locations.slice(-1)
+
+  return [
+    { lat: current.lat, lng: current.lng },
+    ...target.map((location) => ({
+      lat: location.lat,
+      lng: location.lon,
+      ...(location.name ? { name: location.name } : {}),
+    })),
+  ]
+}

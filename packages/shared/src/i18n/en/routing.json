@@ -43,6 +43,7 @@
   "duration": "Time",
   "ascent": "Ascent",
   "estimatedNoTraffic": "Estimated time without traffic",
+  "startNavigation": "Start navigation",
   "optimized": "Optimized order",
   "alternatives": "Alternative routes",
   "routeNumber": "Route {{number}}",

@@ -10,6 +10,7 @@ export const NAMESPACES = [
   'map',
   'places',
   'routing',
+  'navigation',
   'settings',
   'notifications',
   'legal',

@@ -162,10 +162,23 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Cada campo tiene un botón de **pin** para marcar el punto en el mapa. El panel se aparta y un aviso inferior pide tocar el mapa; al elegir, el punto se completa con búsqueda inversa de Nominatim.
 - Selector de modo en tres botones de 48 px: **Caminar** verde `#2f9e6f`, **Bici** azul claro `#38bdf8` y **Auto** azul `#1d4ed8`. El activo se rellena con el color del modo.
 - Toggles de peajes/autopistas solo en auto; interruptor **Mantener orden** cuando hay 3 o más puntos.
-- Resumen: tiempo grande, distancia, desnivel solo en caminar/bici y nota **“Tiempo estimado sin tráfico”**. No se muestra consumo de combustible.
+- Resumen: tiempo grande, distancia, desnivel solo en caminar/bici, nota **“Tiempo estimado sin tráfico”** y botón **Iniciar navegación**. No se muestra consumo de combustible.
 - Alternativas en auto con 2 puntos: pestañas de 48 px, la activa con borde ámbar. La ruta seleccionada se dibuja más gruesa y las demás al 35 % de opacidad.
 - En el mapa: línea con borde blanco, marcadores **A** (origen), **1…n** (paradas) y **B** (destino).
 - Errores amables con **Reintentar**; la ruta anterior se retira si el cálculo falla.
+
+**Navegación turn-by-turn:**
+
+- Mapa a pantalla completa en 3D, pitch 45° y rumbo dinámico. La cámara sigue al usuario; al mover el mapa se desfija y aparece **Seguir**. El botón **2D/3D** alterna la inclinación.
+- Barra de progreso muy fina en la parte superior, ámbar `#f2c200`.
+- Tarjeta de instrucción superior: icono grande en círculo ámbar, distancia **“En 350 m”** en title, instrucción en body y vía actual en texto secundario. Fondo navy, borde steel y radio de 16 px.
+- Barra inferior fija: ETA, distancia restante, botón de voz y **Terminar**. Incluye el crédito de OpenStreetMap.
+- Aviso descartable: **“Navegación activa, consumo alto de batería”**, con icono de batería ámbar.
+- Desvío: tarjeta **“Estás fuera de la ruta”** con **Recalcular**.
+- Llegada: tarjeta **“Has llegado”** con bandera.
+- La voz anuncia cada maniobra 400 m antes; es del navegador y se puede silenciar.
+- Marcador del usuario: flecha azul claro con anillo blanco que gira con el rumbo.
+- Todo con objetivos de 44 px, alto contraste y respeto a `prefers-reduced-motion`.
 
 ## 7. Accesibilidad
 

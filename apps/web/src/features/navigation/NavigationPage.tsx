@@ -1,0 +1,299 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Boxes, LocateFixed } from 'lucide-react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import {
+  route as requestRoute,
+  type ValhallaTrip,
+} from '@nortia/shared'
+import { useLocale } from '@nortia/shared/i18n'
+import {
+  ELEVATION_INTERVAL_METERS,
+  VALHALLA_BASE_URL,
+} from '../routing/constants'
+import { BatteryNotice } from './BatteryNotice'
+import { NavigationBottomBar } from './NavigationBottomBar'
+import { NavigationMap } from './NavigationMap'
+import { NavigationPanel } from './NavigationPanel'
+import { OffRouteCard } from './OffRouteCard'
+import { RouteProgressBar } from './RouteProgressBar'
+import {
+  buildNavigationRoute,
+  getNavigationProgress,
+  remainingTripPoints,
+} from './navigation'
+import {
+  clearNavigationSession,
+  loadNavigationSession,
+  saveNavigationSession,
+  type NavigationSession,
+} from './session'
+import { useNavigationLocation } from './useNavigationLocation'
+import { useNavigationVoice } from './useNavigationVoice'
+
+const MUTED_KEY = 'nortia.navigation.muted'
+
+function readMuted(): boolean {
+  if (typeof window === 'undefined') return false
+
+  try {
+    return window.localStorage.getItem(MUTED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function NavigationExperience({ session }: { session: NavigationSession }) {
+  const { t } = useTranslation('navigation')
+  const navigate = useNavigate()
+  const { locale } = useLocale()
+  const [trip, setTrip] = useState<ValhallaTrip>(session.trip)
+  const [mode] = useState(session.mode)
+  const [is3D, setIs3D] = useState(true)
+  const [following, setFollowing] = useState(true)
+  const [muted, setMuted] = useState(readMuted)
+  const [batteryNotice, setBatteryNotice] = useState(true)
+  const [offRoute, setOffRoute] = useState(false)
+  const [recalculating, setRecalculating] = useState(false)
+  const [recalcError, setRecalcError] = useState(false)
+  const [routeVersion, setRouteVersion] = useState(0)
+  const offRouteCountRef = useRef(0)
+  const arrivedAnnouncedRef = useRef(false)
+
+  const location = useNavigationLocation()
+  const navigationRoute = useMemo(() => buildNavigationRoute(trip), [trip])
+  const progress = useMemo(
+    () =>
+      navigationRoute && location.position
+        ? getNavigationProgress(
+            navigationRoute,
+            location.position,
+            location.heading,
+          )
+        : null,
+    [location.heading, location.position, navigationRoute],
+  )
+  const arrived = progress?.arrived ?? false
+
+  const voice = useNavigationVoice({
+    language: session.language,
+    muted,
+    instruction: progress?.nextManeuver?.verbal,
+    distance: progress?.distanceToNext ?? null,
+    maneuverId: progress?.nextManeuver?.id,
+    routeKey: `${routeVersion}-${trip.summary.time}`,
+    enabled: !arrived && !offRoute,
+  })
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(MUTED_KEY, muted ? '1' : '0')
+    } catch {
+      // Si el navegador bloquea el almacenamiento, el botón sigue en memoria.
+    }
+  }, [muted])
+
+  useEffect(() => {
+    if (!batteryNotice) return
+
+    const timer = window.setTimeout(() => setBatteryNotice(false), 10_000)
+    return () => window.clearTimeout(timer)
+  }, [batteryNotice])
+
+  useEffect(() => {
+    if (!progress || !location.position) return
+
+    const threshold = Math.max(50, location.position.accuracy * 2)
+
+    if (progress.distanceFromRoute > threshold) {
+      offRouteCountRef.current += 1
+      if (offRouteCountRef.current >= 2) setOffRoute(true)
+    } else {
+      offRouteCountRef.current = 0
+      setOffRoute(false)
+    }
+  }, [location.position, progress])
+
+  useEffect(() => {
+    if (!arrived || arrivedAnnouncedRef.current) return
+    arrivedAnnouncedRef.current = true
+
+    if (
+      muted ||
+      typeof window === 'undefined' ||
+      !('speechSynthesis' in window)
+    ) {
+      return
+    }
+
+    const utterance = new SpeechSynthesisUtterance(t('arrivedVoice'))
+    utterance.lang = session.language === 'es' ? 'es-MX' : 'en-US'
+    window.speechSynthesis.cancel()
+    window.speechSynthesis.speak(utterance)
+  }, [arrived, muted, session.language, t])
+
+  const handleEnd = useCallback(() => {
+    clearNavigationSession()
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel()
+    }
+    navigate('/map', { replace: true })
+  }, [navigate])
+
+  const handleRecalculate = useCallback(async () => {
+    if (!location.position || recalculating) return
+
+    setRecalculating(true)
+    setRecalcError(false)
+
+    const points = remainingTripPoints(
+      trip,
+      progress?.legIndex ?? 0,
+      location.position,
+    )
+
+    if (points.length < 2) {
+      setRecalcError(true)
+      setRecalculating(false)
+      return
+    }
+
+    try {
+      const response = await requestRoute(points, mode, {
+        baseUrl: VALHALLA_BASE_URL,
+        language: session.language,
+        units: 'kilometers',
+        ...(mode === 'car'
+          ? {}
+          : { elevationInterval: ELEVATION_INTERVAL_METERS }),
+        timeoutMs: 30_000,
+      })
+
+      setTrip(response.trip)
+      saveNavigationSession({
+        ...session,
+        trip: response.trip,
+        createdAt: Date.now(),
+      })
+      offRouteCountRef.current = 0
+      arrivedAnnouncedRef.current = false
+      setOffRoute(false)
+      setRecalcError(false)
+      setFollowing(true)
+      setRouteVersion((current) => current + 1)
+    } catch {
+      setRecalcError(true)
+    } finally {
+      setRecalculating(false)
+    }
+  }, [
+    location.position,
+    mode,
+    progress?.legIndex,
+    recalculating,
+    session,
+    trip,
+  ])
+
+  return (
+    <main
+      className="relative h-dvh w-full overflow-hidden bg-map-surface text-map-text"
+      data-gps-mode={location.gpsMode}
+      data-mode={mode}
+    >
+      <NavigationMap
+        trip={trip}
+        mode={mode}
+        position={location.position}
+        heading={location.heading ?? progress?.heading ?? null}
+        is3D={is3D}
+        following={following}
+        onUserMove={() => setFollowing(false)}
+      />
+
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 pt-[env(safe-area-inset-top)]">
+        <RouteProgressBar progress={progress?.progress ?? 0} />
+      </div>
+
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+1rem)] sm:justify-start sm:p-4">
+        <div className="pointer-events-auto w-full max-w-xl">
+          <NavigationPanel
+            progress={progress}
+            arrived={arrived}
+            locationError={location.error}
+            onRetryLocation={location.retry}
+          />
+        </div>
+      </div>
+
+      <div className="absolute right-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-2 sm:right-4">
+        <button
+          type="button"
+          onClick={() => setIs3D((current) => !current)}
+          aria-pressed={is3D}
+          aria-label={is3D ? t('view2D') : t('view3D')}
+          title={is3D ? t('view2D') : t('view3D')}
+          className="grid min-h-12 min-w-12 place-items-center rounded-xl border border-map-border bg-map-primary-strong/95 px-2 text-sm font-semibold text-map-text shadow-panel transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <Boxes aria-hidden="true" size={20} />
+          <span className="mt-0.5 text-xs">{is3D ? '2D' : '3D'}</span>
+        </button>
+
+        {!following ? (
+          <button
+            type="button"
+            onClick={() => setFollowing(true)}
+            className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-mercedes-accent px-3 text-sm font-semibold text-accent-contrast shadow-panel transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            <LocateFixed aria-hidden="true" size={20} />
+            {t('follow')}
+          </button>
+        ) : null}
+      </div>
+
+      <div className="pointer-events-none absolute inset-x-0 bottom-40 z-20 flex flex-col items-center gap-2 px-3 sm:bottom-32">
+        {batteryNotice ? (
+          <div className="pointer-events-auto w-full max-w-lg">
+            <BatteryNotice onClose={() => setBatteryNotice(false)} />
+          </div>
+        ) : null}
+
+        {offRoute ? (
+          <div className="pointer-events-auto flex w-full justify-center">
+            <OffRouteCard
+              recalculating={recalculating}
+              error={recalcError}
+              onRecalculate={() => {
+                void handleRecalculate()
+              }}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      <div className="absolute inset-x-0 bottom-0 z-30">
+        <NavigationBottomBar
+          progress={progress}
+          language={locale}
+          gpsMode={location.gpsMode}
+          muted={muted}
+          voiceSupported={voice.supported}
+          onToggleMuted={() => setMuted((current) => !current)}
+          onEnd={handleEnd}
+        />
+      </div>
+    </main>
+  )
+}
+
+export function NavigationPage() {
+  const [session] = useState<NavigationSession | null>(() =>
+    loadNavigationSession(),
+  )
+
+  if (!session) {
+    return <Navigate to="/map" replace />
+  }
+
+  return <NavigationExperience session={session} />
+}

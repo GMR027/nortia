@@ -14,6 +14,7 @@ import { OnboardingGuard } from './features/onboarding/OnboardingGuard'
 import { OnboardingPage } from './features/onboarding/OnboardingPage'
 import { MapPage } from './features/map/MapPage'
 import { MapProvider } from './features/map/MapContext'
+import { NavigationPage } from './features/navigation/NavigationPage'
 import { MapPreferencesProvider } from './features/map/MapPreferencesContext'
 import { OfflinePlacesProvider } from './features/places/OfflinePlacesContext'
 import { PlaceDetailPage } from './features/places/PlaceDetailPage'
@@ -57,6 +58,14 @@ export default function App() {
                               </RoutePlannerProvider>
                             </POIProvider>
                           </MapProvider>
+                        </OnboardingGuard>
+                      }
+                    />
+                    <Route
+                      path="/navigate"
+                      element={
+                        <OnboardingGuard>
+                          <NavigationPage />
                         </OnboardingGuard>
                       }
                     />

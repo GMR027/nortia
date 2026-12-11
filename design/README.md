@@ -15,8 +15,9 @@ protección por correo**, **Dispositivos y sesiones**, **Ajustes · Perfil**,
 cuenta**, **Mapa principal**, **Créditos e información**, **Ajustes · Mapa**,
 **Mapa con lugares y filtros**, **Ficha de lugar seleccionado**, **Mis lugares**,
 **Nuevo/editar lugar**, **Detalle con galería**, **Mapa con lugares guardados**,
-**Detalle con moderación de fotos**, **Planificador de rutas** (escritorio) y
-**Planificador de rutas móvil**.
+**Detalle con moderación de fotos**, **Planificador de rutas** (escritorio),
+**Planificador de rutas móvil**, **Navegación turn-by-turn** (escritorio) y
+**Navegación turn-by-turn móvil**.
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.

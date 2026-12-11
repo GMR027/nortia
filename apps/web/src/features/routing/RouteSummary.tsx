@@ -16,7 +16,8 @@ export function RouteSummary({
   optimized,
 }: RouteSummaryProps) {
   const { t } = useTranslation('routing')
-  const distance = formatDistance(candidate.trip.summary.length)
+  // Valhalla devuelve las distancias en kilómetros; la UI trabaja en metros.
+  const distance = formatDistance(candidate.trip.summary.length * 1000)
   const duration = formatDuration(candidate.trip.summary.time)
   const durationText =
     duration.hours > 0

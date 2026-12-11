@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest'
+import type { ValhallaTrip } from '@nortia/shared'
+import { angleDifference, distanceMeters, projectOnSegment } from './geo'
+import {
+  buildNavigationRoute,
+  getNavigationProgress,
+  maneuverIconName,
+  nextGpsMode,
+  remainingTripPoints,
+  shouldAnnounce,
+} from './navigation'
+
+const WALK_SHAPE =
+  'ypp`m@lv}kqEaEuEmMaNsGoGsIgIoToQ_VwRgXuSuZiU{Z_VsXcTe[}U{[uUut@{j@g^mXiTsOox@om@sw@gm@yY}To\\wVup@}f@yu@ok@gs@aj@gu@}k@ch@xw@u\\uX}t@mm@iu@cj@qh@fz@gh@xy@yh@tz@yg@by@kh@|y@mh@`z@eh@vy@kHjL'
+
+const start = { lat: 24.142621, lng: -110.312823 }
+const end = { lat: 24.162034, lng: -110.308971 }
+
+const trip: ValhallaTrip = {
+  locations: [
+    { lat: start.lat, lon: start.lng, name: 'Origen' },
+    { lat: end.lat, lon: end.lng, name: 'Destino' },
+  ],
+  legs: [
+    {
+      shape: WALK_SHAPE,
+      summary: { length: 2.938, time: 1200 },
+      maneuvers: [
+        {
+          type: 1,
+          instruction: 'Camina por Isabel la Católica.',
+          verbal_pre_transition_instruction:
+            'Camina por Isabel la Católica. Después gira a la derecha.',
+          time: 120,
+          begin_shape_index: 0,
+          end_shape_index: 8,
+          street_names: ['Isabel la Católica'],
+        },
+        {
+          type: 10,
+          instruction: 'Gira a la derecha en Malecón.',
+          verbal_pre_transition_instruction: 'Gira a la derecha en Malecón.',
+          time: 600,
+          begin_shape_index: 8,
+          end_shape_index: 30,
+          begin_street_names: ['Isabel la Católica'],
+          street_names: ['Malecón'],
+        },
+        {
+          type: 4,
+          instruction: 'Has llegado a tu destino.',
+          time: 0,
+          begin_shape_index: 35,
+          end_shape_index: 35,
+        },
+      ],
+    },
+  ],
+  summary: { length: 2.938, time: 1200 },
+}
+
+describe('navegación', () => {
+  it('construye la geometría y las maniobras del trip', () => {
+    const route = buildNavigationRoute(trip)
+
+    expect(route).not.toBeNull()
+    expect(route?.coordinates).toHaveLength(36)
+    expect(route?.totalDistance).toBeGreaterThan(2_000)
+    expect(route?.maneuvers).toHaveLength(3)
+    expect(route?.legs).toHaveLength(1)
+    expect(route?.maneuvers[1]?.streetName).toBe('Malecón')
+  })
+
+  it('encuentra la próxima maniobra y la vía actual al inicio', () => {
+    const route = buildNavigationRoute(trip)!
+    const now = Date.UTC(2026, 0, 1, 12, 0, 0)
+    const progress = getNavigationProgress(route, start, 45, now)
+
+    expect(progress.progress).toBeLessThan(0.05)
+    expect(progress.currentManeuver?.type).toBe(1)
+    expect(progress.currentStreet).toBe('Isabel la Católica')
+    expect(progress.nextManeuver?.type).toBe(10)
+    expect(progress.distanceToNext).toBeGreaterThan(0)
+    expect(progress.remainingTime).toBeGreaterThan(0)
+    expect(progress.arrived).toBe(false)
+    expect(progress.eta.getTime()).toBe(now + progress.remainingTime * 1000)
+  })
+
+  it('detecta la llegada y la distancia fuera de ruta', () => {
+    const route = buildNavigationRoute(trip)!
+    const arrived = getNavigationProgress(route, end, 45)
+    const offRoute = getNavigationProgress(route, {
+      lat: start.lat + 0.01,
+      lng: start.lng,
+    }, null)
+
+    expect(arrived.arrived).toBe(true)
+    expect(arrived.progress).toBeGreaterThan(0.95)
+    expect(offRoute.distanceFromRoute).toBeGreaterThan(500)
+  })
+
+  it('cambia a GPS lento tras tres rumbos rectos y vuelve en curva', () => {
+    const first = nextGpsMode('high', 90, 92, 0)
+    const second = nextGpsMode('high', 90, 92, first.straightSamples)
+    const third = nextGpsMode('high', 90, 92, second.straightSamples)
+
+    expect(first).toEqual({ mode: 'high', straightSamples: 1 })
+    expect(second).toEqual({ mode: 'high', straightSamples: 2 })
+    expect(third).toEqual({ mode: 'low', straightSamples: 0 })
+    expect(nextGpsMode('low', 90, 120, 0)).toEqual({
+      mode: 'high',
+      straightSamples: 0,
+    })
+  })
+
+  it('dispara la voz solo dentro de los 400 m', () => {
+    expect(shouldAnnounce(500, false)).toBe(false)
+    expect(shouldAnnounce(400, false)).toBe(true)
+    expect(shouldAnnounce(400, true)).toBe(false)
+    expect(shouldAnnounce(10, false)).toBe(false)
+  })
+
+  it('mapea los tipos de maniobra a iconos', () => {
+    expect(maneuverIconName(10)).toBe('right')
+    expect(maneuverIconName(15)).toBe('left')
+    expect(maneuverIconName(26)).toBe('roundabout')
+    expect(maneuverIconName(4)).toBe('destination')
+    expect(maneuverIconName(1)).toBe('straight')
+    expect(maneuverIconName(99)).toBe('default')
+  })
+
+  it('prepara los puntos que faltan para recalcular', () => {
+    const points = remainingTripPoints(trip, 0, start)
+
+    expect(points).toHaveLength(2)
+    expect(points[0]).toMatchObject(start)
+    expect(points[1]).toMatchObject({ lat: end.lat, lng: end.lng })
+  })
+
+  it('mide distancias, rumbos y proyecciones', () => {
+    expect(distanceMeters({ lat: 0, lng: 0 }, { lat: 0, lng: 0.001 })).toBeCloseTo(
+      111,
+      -1,
+    )
+    expect(angleDifference(350, 10)).toBe(20)
+
+    const projection = projectOnSegment(
+      { lat: 0.001, lng: 0.5 },
+      { lat: 0, lng: 0 },
+      { lat: 0, lng: 1 },
+    )
+
+    expect(projection.t).toBeCloseTo(0.5, 2)
+    expect(projection.distance).toBeGreaterThan(100)
+  })
+})

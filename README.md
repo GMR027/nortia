@@ -7,8 +7,8 @@ Esta parte incluye el mapa base con estilos Mercedes, noche y satélite, las
 cuentas con verificación por correo, la recuperación de contraseña, el onboarding,
 la protección en dos pasos, el perfil con avatar y usuario único, la exportación
 de datos y la eliminación de cuenta. También incluye el planificador de rutas
-con **Valhalla** y **Nominatim**: hasta 5 puntos, alternativas en auto y
-desnivel en caminar/bici. No hay búsqueda general ni voz.
+con **Valhalla** y **Nominatim** y la **navegación guiada** con voz, cámara 3D,
+avisos de desvío y ahorro de batería. No hay búsqueda general.
 
 ---
 
@@ -125,6 +125,14 @@ recuperación de contraseña. No se envía nada a Internet.
    dibuja en verde (caminar), azul claro (bici) o azul oscuro (auto). En auto
    puedes evitar peajes/autopistas y ver rutas alternativas. En caminar/bici se
    muestra el desnivel. No hay consumo de gasolina ni batería.
+
+   **Navegación.** Pulsa **Iniciar navegación** en el resumen. La cámara sigue
+   al usuario en 3D; si mueves el mapa, se desfija y aparece **Seguir**. La
+   tarjeta superior muestra la próxima maniobra, la distancia y la vía actual;
+   la barra inferior muestra la llegada, la distancia restante, la voz y
+   **Terminar**. La voz anuncia cada maniobra 400 m antes y se puede silenciar.
+   Si te desvías, aparece **Recalcular**. El GPS baja a una lectura cada 3 s en
+   rectas para ahorrar batería.
 
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
@@ -253,7 +261,7 @@ incluidas las cuentas y los archivos. Úsalo solo cuando quieras empezar de cero
 Nortia/
 ├─ apps/
 │  ├─ web/            # la app de mapas (React + Vite + MapLibre)
-│  │  └─ src/features # auth, onboarding, mapa, lugares, rutas, seguridad y perfil
+│  │  └─ src/features # auth, onboarding, mapa, lugares, rutas, navegación, seguridad y perfil
 │  └─ admin/          # el panel del equipo
 ├─ e2e/               # pruebas de navegador (Playwright)
 ├─ packages/
@@ -288,8 +296,8 @@ El paquete `shared` usa **Zod** para validar datos. En simple: Zod es un
 La ciudad inicial ya está validada ahí.
 
 Los textos viven en `packages/shared/src/i18n/es` y `.../en`, separados en
-`common`, `auth`, `map`, `places`, `routing`, `settings`, `notifications`,
-`legal` y `errors`.
+`common`, `auth`, `map`, `places`, `routing`, `navigation`, `settings`,
+`notifications`, `legal` y `errors`.
 Los tokens de color, letra y espacio viven en
 `packages/shared/src/styles/tokens.css` y se convierten en clases como
 `bg-map-primary` gracias a `tailwind.config.ts`.
@@ -571,6 +579,26 @@ los seis modos ya existe: `walk → pedestrian`, `bike → bicycle`, `car → au
 > **origen + tres paradas + destino** (cinco puntos) y comprueba que las tres
 > paradas cambian de orden.
 
+**Navegación guiada.** El botón **Iniciar navegación** del resumen abre
+`/navigate` y guarda la ruta en `sessionStorage`; si no hay ruta válida, vuelve
+al mapa.
+
+- Cámara 3D con **pitch 45°** y rumbo dinámico. Si mueves el mapa, la cámara se
+  desfija y aparece **Seguir**; el botón **2D/3D** cambia la inclinación.
+- Arriba: barra de progreso, próxima maniobra con icono grande, distancia y vía
+  actual.
+- Abajo: ETA, distancia restante, silenciar voz y **Terminar**.
+- Voz del navegador **400 m antes** de cada maniobra, en el idioma de la ruta.
+  Se puede silenciar y no envía audio a ningún servidor.
+- GPS de alta precisión. Si el rumbo varía menos de **10°** durante **3
+  muestras**, baja a una lectura cada **3 s**; vuelve a 1 Hz al detectar una
+  curva. Se muestra el aviso de consumo alto de batería y un indicador de
+  ahorro.
+- Si la posición se aleja más de **50 m** de la ruta durante **2 lecturas**,
+  aparece **“Estás fuera de la ruta”** con **Recalcular**.
+- Al llegar se muestra **“Has llegado”**.
+- Funciona para invitados y no guarda nada en la base de datos.
+
 **Nominatim.** La búsqueda usa el servicio público de OpenStreetMap por defecto.
 Respeta el límite de **1 petición por segundo** y guarda resultados en caché. Si
 más adelante quieres una instancia propia, define `VITE_NOMINATIM_URL` en
@@ -722,7 +750,7 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 33 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 35 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
@@ -730,8 +758,9 @@ correo, códigos de respaldo, dispositivos conectados, perfil, zona de peligro,
 exportación lista, confirmación de eliminación, mapa principal, créditos,
 ajustes de mapa, mapa con lugares y filtros, ficha de lugar seleccionado,
 mis lugares, nuevo/editar lugar, detalle con galería, mapa con lugares guardados,
-detalle con moderación de fotos, planificador de ruta de escritorio y
-planificador de ruta móvil.
+detalle con moderación de fotos, planificador de ruta de escritorio,
+planificador de ruta móvil, navegación turn-by-turn de escritorio y
+navegación turn-by-turn móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -802,6 +831,24 @@ letras y espera un momento. Si el problema sigue, revisa la conexión o define
 
 El desnivel solo se calcula si Valhalla tiene datos de elevación. Comprueba que
 `build_elevation` siga en `True` y reconstruye con `pnpm valhalla:rebuild`.
+
+**La navegación no pide la ubicación**
+
+El navegador solo permite geolocalización en `localhost` o HTTPS. Revisa los
+permisos del sitio y pulsa **Reintentar** en la tarjeta de aviso. En un equipo
+sin GPS, la navegación no puede seguir la posición.
+
+**La cámara no sigue o no se oye la voz**
+
+Si moviste el mapa, pulsa **Seguir**. Si la voz está silenciada, usa el botón del
+altavoz en la barra inferior. Si el navegador no tiene voces instaladas, el
+botón aparece desactivado y la navegación sigue funcionando sin audio.
+
+**El GPS tarda en actualizar**
+
+Si el rumbo cambia poco, la navegación baja a una lectura cada 3 s para ahorrar
+batería. Es normal: al llegar a una curva vuelve a 1 Hz. El aviso de consumo
+alto de batería recuerda que la navegación activa usa el GPS de forma intensiva.
 
 **Un servicio se reinicia o Studio no abre**
 
@@ -992,9 +1039,11 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   los perfiles de rendimiento, la protección de páginas privadas y el cliente
   de Valhalla (mapeos, peticiones, errores, `use_hills`, desnivel, polilínea y
   timeouts). También prueba el cliente de Nominatim (búsqueda e inversa), los
-  colores de las vías y el formato de distancia/tiempo. Son **47 pruebas**. Las
-  **4 pruebas en vivo** de Valhalla se saltan si no está encendido; se ejecutan
-  con `pnpm routing:test`.
+  colores de las vías, el formato de distancia/tiempo, la geometría de
+  navegación, la próxima maniobra, el ETA, la voz a 400 m, el cambio de GPS en
+  rectas y la sesión de navegación. Son **58 pruebas**. Las **4 pruebas en
+  vivo** de Valhalla se saltan si no está encendido; se ejecutan con
+  `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -1020,11 +1069,13 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   motivos nuevos de reporte. Para el planificador simula Nominatim y Valhalla y
   comprueba que la ruta a pie se dibuja en verde, que se puede marcar el origen
   en el mapa, que añadir una parada recalcula, que **Evitar peajes** cambia la
-  petición y que las pestañas de alternativas cambian el resumen. Son **24
-  pruebas E2E**. Para ejecutarlas deben estar encendidos Supabase, Mailhog,
-  `mail-templates` y `functions`, y el equipo necesita internet para los tiles.
-  En simple: es como si una persona abriera las páginas y recorriera el flujo
-  real.
+  petición y que las pestañas de alternativas cambian el resumen. Para la
+  navegación simula la geolocalización y comprueba la cámara, el rumbo, el
+  2D/3D, la voz a 400 m, el aviso de batería, el desvío con recalculo, el cambio
+  de frecuencia del GPS y la vuelta al mapa. Son **27 pruebas E2E**. Para
+  ejecutarlas deben estar encendidos Supabase, Mailhog, `mail-templates` y
+  `functions`, y el equipo necesita internet para los tiles. En simple: es como
+  si una persona abriera las páginas y recorriera el flujo real.
 - **`pnpm routing:test`** habla con Valhalla de verdad: calcula rutas en walk,
   bike y car, comprueba que el desnivel sea positivo en caminar/bici, valida
   que el TSP mantenga el origen y el destino y reordene tres paradas, y

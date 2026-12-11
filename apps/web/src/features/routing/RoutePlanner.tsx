@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { LoaderCircle, MapPin, Plus, X } from 'lucide-react'
+import { LoaderCircle, MapPin, Navigation, Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { MAX_ROUTE_POINTS } from './constants'
 import { PlaceAutocomplete } from './PlaceAutocomplete'
@@ -31,6 +31,7 @@ export function RoutePlanner() {
     pickOnMap,
     cancelPicking,
     calculate,
+    startNavigation,
     clear,
     candidates,
     selectedIndex,
@@ -278,6 +279,14 @@ export function RoutePlanner() {
                   optimized={optimized}
                 />
               </div>
+              <button
+                type="button"
+                onClick={startNavigation}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-mercedes-accent px-5 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                <Navigation aria-hidden="true" size={20} />
+                {t('startNavigation')}
+              </button>
               <button
                 type="button"
                 onClick={clear}

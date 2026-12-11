@@ -4,6 +4,7 @@ import enCommon from './en/common.json'
 import enErrors from './en/errors.json'
 import enLegal from './en/legal.json'
 import enMap from './en/map.json'
+import enNavigation from './en/navigation.json'
 import enNotifications from './en/notifications.json'
 import enPlaces from './en/places.json'
 import enRouting from './en/routing.json'
@@ -13,6 +14,7 @@ import esCommon from './es/common.json'
 import esErrors from './es/errors.json'
 import esLegal from './es/legal.json'
 import esMap from './es/map.json'
+import esNavigation from './es/navigation.json'
 import esNotifications from './es/notifications.json'
 import esPlaces from './es/places.json'
 import esRouting from './es/routing.json'
@@ -29,6 +31,7 @@ export const resources: Resource = {
     map: esMap,
     places: esPlaces,
     routing: esRouting,
+    navigation: esNavigation,
     settings: esSettings,
     notifications: esNotifications,
     legal: esLegal,
@@ -40,6 +43,7 @@ export const resources: Resource = {
     map: enMap,
     places: enPlaces,
     routing: enRouting,
+    navigation: enNavigation,
     settings: enSettings,
     notifications: enNotifications,
     legal: enLegal,

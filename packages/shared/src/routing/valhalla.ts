@@ -106,10 +106,17 @@ export type ValhallaLocation = {
 export type ValhallaManeuver = {
   type?: number
   instruction?: string
+  verbal_pre_transition_instruction?: string
+  verbal_post_transition_instruction?: string
+  /** Kilómetros, igual que el resumen de Valhalla. */
   length?: number
   time?: number
   begin_shape_index?: number
   end_shape_index?: number
+  street_names?: string[]
+  begin_street_names?: string[]
+  end_street_names?: string[]
+  roundabout_exit_count?: number
   [key: string]: unknown
 }
 
