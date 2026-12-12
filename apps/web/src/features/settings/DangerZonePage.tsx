@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { FormAlert } from '../auth/FormAlert'
 import { useOfflinePlaces } from '../places/OfflinePlacesContext'
-import { SettingsNav } from '../settings/SettingsNav'
 import { supabase } from '../../lib/supabase'
 
 const primaryButtonClass =
@@ -193,14 +192,8 @@ export function DangerZonePage() {
     : null
 
   return (
-    <main className="min-h-dvh bg-map-primary px-4 py-6 text-map-text sm:px-6">
+    <main className="text-map-text">
       <div className="mx-auto w-full max-w-3xl">
-        <Link
-          to="/map"
-          className="inline-block text-base text-map-muted underline decoration-map-muted/40 underline-offset-4 transition-colors hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
-          {t('auth:backToMap')}
-        </Link>
 
         <header className="mt-4">
           <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
@@ -214,12 +207,13 @@ export function DangerZonePage() {
           </p>
         </header>
 
-        <SettingsNav />
-
         <div className="mt-6 grid gap-5">
           {error ? <FormAlert message={t(error)} /> : null}
 
-          <section className="rounded-2xl border border-map-border bg-map-elevated p-5 shadow-panel sm:p-6">
+          <section
+            id="export"
+            className="scroll-mt-6 rounded-2xl border border-map-border bg-map-elevated p-5 shadow-panel sm:p-6"
+          >
             <h2 className="text-title font-semibold leading-tight">
               {t('settings:exportTitle')}
             </h2>

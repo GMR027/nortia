@@ -283,7 +283,7 @@ recuperación de contraseña. No se envía nada a Internet.
    ```
 
    `db:check` debe mostrar **22 tablas**, **12 categorías**, **4 ajustes**,
-   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **40
+   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **104
    comprobaciones** de seguridad y Storage. En Studio → Table Editor deben
    aparecer todas las tablas.
 
@@ -459,6 +459,7 @@ pnpm db:check
 | `0026_announcements_changelog.sql` | Lecturas de avisos, versiones vistas, changelog bilingüe y aviso automático al publicar una versión estable. |
 | `0027_legal_types.sql` | Añade `legal_notice` al tipo de documento legal. |
 | `0028_legal_acceptances.sql` | Reaceptación, hash de IP, textos legales bilingües y bloqueo de escritura directa de aceptaciones. |
+| `0029_settings_shell.sql` | Accesibilidad (`a11y_*`), consentimiento de ubicación y visibilidad privada/pública del perfil. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -552,14 +553,21 @@ respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
 | `/forgot-password` | Sin cuenta | Pedir un enlace de recuperación. |
 | `/reset-password` | Enlace válido | Crear una contraseña nueva. |
 | `/onboarding` | Cuenta verificada | Idioma, ubicación, rendimiento y cierre. |
+| `/settings` | Cuenta verificada | Shell con barra lateral, menú móvil y todas las secciones. |
 | `/settings/profile` | Cuenta verificada | Nombre, usuario único, avatar de 400 × 400 e idioma. |
 | `/settings/map` | Cuenta verificada | Estilo del mapa y relieve. |
 | `/settings/navigation` | Cuenta verificada | Vista de maniobra: modo, posición, activación, antelación y duración. |
 | `/settings/voice` | Cuenta verificada | Voz, descarga de modelos, volumen y velocidad. |
 | `/settings/offline` | Cuenta verificada | Zonas descargadas, cuota, progreso y rectángulo personalizado. |
+| `/settings/storage` | Cuenta verificada | Uso real de fotos y mapas descargados, cuota y accesos para gestionar. |
 | `/settings/marker` | Cuenta verificada | Icono, PNG personalizado, ancla, escala y rotación del marcador. |
 | `/settings/security` | Cuenta verificada | Activar 2FA, ver códigos de respaldo y cerrar sesiones. |
 | `/settings/notifications` | Cuenta verificada | Categorías, push por dispositivo y horario de silencio. |
+| `/settings/performance` | Cuenta verificada | Automático, modo rápido o más detalle. |
+| `/settings/accessibility` | Cuenta verificada | Texto grande, alto contraste y reducir animaciones. |
+| `/settings/privacy` | Cuenta verificada | Consentimiento de ubicación, visibilidad del perfil y descarga de datos. |
+| `/settings/legal` | Cuenta verificada | Versiones vigentes y estado de aceptación de los documentos. |
+| `/settings/about` | Cuenta verificada | Versión, canal, novedades, legal y soporte. |
 | `/settings/danger-zone` | Cuenta verificada | Exportar los datos o eliminar la cuenta. |
 
 **Reglas de esta parte:**
@@ -984,7 +992,7 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 83 pantallas generadas en Stitch son: registro, verificación de correo,
+Las pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
@@ -1015,7 +1023,12 @@ avisos de escritorio, historial de avisos móvil, novedades de escritorio,
 novedades móvil, actualización obligatoria de escritorio, actualización
 obligatoria móvil, crear cuenta con aceptación legal de escritorio, crear
 cuenta con aceptación legal móvil, legal de escritorio, legal móvil, revisión
-de documentos legales de escritorio y revisión de documentos legales móvil.
+de documentos legales de escritorio y revisión de documentos legales móvil,
+shell de Ajustes de escritorio, shell de Ajustes móvil con menú abierto,
+rendimiento de escritorio, rendimiento móvil, accesibilidad de escritorio,
+accesibilidad móvil, almacenamiento de escritorio, almacenamiento móvil,
+privacidad de escritorio, privacidad móvil, acerca de escritorio y acerca de
+móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -1344,7 +1357,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   descarte y las ventanas de fechas; para versiones prueba la comparación
   numérica, las betas y el umbral de actualización; para legal prueba la
   selección de la versión vigente y los documentos pendientes de aceptar. Son
-  **141 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  **148 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
   encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
@@ -1410,7 +1423,10 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   página Markdown con historial de versiones y el modal de reaceptación. Para
   vehículos guarda el perfil del
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
-  ebici avisa sin bloquear. Son **59 pruebas E2E**. Para ejecutarlas deben estar
+  ebici avisa sin bloquear. También recorre el shell de Ajustes en escritorio y
+  móvil, guarda rendimiento, accesibilidad y privacidad, y comprueba que el
+  almacenamiento suma fotos y descargas reales. Son **62 pruebas E2E**. Para
+  ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera
   las páginas y recorriera el flujo real.
@@ -1435,7 +1451,10 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   que la distancia debe estar entre 100 y 1000 m, que A puede guardar y
   descargar su marcador, que B no puede leerlo ni descargarlo, que la escala
   debe estar entre 0.6 y 1.6, que A puede guardar sus ajustes de voz, que B no
-  puede leerlos y que `voice_rate` debe estar entre 0.7 y 1.3. Para mapas sin
+  puede leerlos y que `voice_rate` debe estar entre 0.7 y 1.3. También comprueba
+  que la accesibilidad y el consentimiento de ubicación son privados, que A
+  puede guardar la visibilidad de su perfil y que solo admite `private` o
+  `public`. Para mapas sin
   conexión comprueba que una región pública se lee sin sesión, que A crea una
   zona privada con su bbox calculada, que B no puede leerla, editarla ni
   borrarla, que una cuenta normal no puede editar ni crear regiones públicas,

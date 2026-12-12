@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocale, type Locale } from '@nortia/shared/i18n'
 import { useAuth } from '../auth/AuthContext'
 import { FormAlert } from '../auth/FormAlert'
 import { FormField } from '../auth/FormField'
 import { FullPageLoading } from '../../components/FullPageLoading'
-import { SettingsNav } from '../settings/SettingsNav'
 import { resizeAvatar } from './avatar'
 import { supabase } from '../../lib/supabase'
 
@@ -184,14 +182,8 @@ export function ProfilePage() {
   }
 
   return (
-    <main className="min-h-dvh bg-map-primary px-4 py-6 text-map-text sm:px-6">
+    <main className="text-map-text">
       <div className="mx-auto w-full max-w-3xl">
-        <Link
-          to="/map"
-          className="inline-block text-base text-map-muted underline decoration-map-muted/40 underline-offset-4 transition-colors hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
-          {t('auth:backToMap')}
-        </Link>
 
         <header className="mt-4">
           <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
@@ -204,8 +196,6 @@ export function ProfilePage() {
             {t('settings:profileSubtitle')}
           </p>
         </header>
-
-        <SettingsNav />
 
         <form onSubmit={handleSubmit} className="mt-6 grid gap-5" noValidate>
           {error ? <FormAlert message={t(error)} /> : null}

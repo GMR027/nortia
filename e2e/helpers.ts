@@ -255,6 +255,53 @@ export async function setPerformanceMode(
   })
 }
 
+export async function getUserSettings(
+  userId: string,
+  select: string,
+): Promise<Record<string, unknown> | null> {
+  const env = readEnv()
+  const baseUrl = env.SUPABASE_URL
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SERVICE_ROLE_KEY
+  if (!baseUrl || !serviceKey) return null
+
+  const response = await fetch(
+    `${baseUrl}/rest/v1/user_settings?user_id=eq.${userId}&select=${encodeURIComponent(select)}`,
+    {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+    },
+  )
+
+  if (!response.ok) return null
+  const rows = (await response.json()) as Array<Record<string, unknown>>
+  return rows[0] ?? null
+}
+
+export async function getProfileVisibility(
+  userId: string,
+): Promise<string | null> {
+  const env = readEnv()
+  const baseUrl = env.SUPABASE_URL
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SERVICE_ROLE_KEY
+  if (!baseUrl || !serviceKey) return null
+
+  const response = await fetch(
+    `${baseUrl}/rest/v1/profiles?id=eq.${userId}&select=profile_visibility`,
+    {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+    },
+  )
+
+  if (!response.ok) return null
+  const rows = (await response.json()) as Array<{ profile_visibility: string }>
+  return rows[0]?.profile_visibility ?? null
+}
+
 export async function getOfflineRegion(
   slug: string,
 ): Promise<{ id: string; size_bytes: number; version: string } | null> {

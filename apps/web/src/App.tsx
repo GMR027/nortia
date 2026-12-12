@@ -33,6 +33,13 @@ import { POIProvider } from './features/pois/POIContext'
 import { RoutePlannerProvider } from './features/routing/RoutePlannerContext'
 import { SecurityPage } from './features/security/SecurityPage'
 import { ProfilePage } from './features/profile/ProfilePage'
+import { SettingsLayout } from './features/settings/SettingsLayout'
+import { PerformanceSettingsPage } from './features/settings/PerformanceSettingsPage'
+import { AccessibilitySettingsPage } from './features/settings/AccessibilitySettingsPage'
+import { StorageSettingsPage } from './features/settings/StorageSettingsPage'
+import { PrivacySettingsPage } from './features/settings/PrivacySettingsPage'
+import { LegalSettingsPage } from './features/settings/LegalSettingsPage'
+import { AboutSettingsPage } from './features/settings/AboutSettingsPage'
 import { DangerZonePage } from './features/settings/DangerZonePage'
 import { JunctionViewSettingsPage } from './features/settings/JunctionViewSettingsPage'
 import { MarkerSettingsPage } from './features/settings/MarkerSettingsPage'
@@ -48,6 +55,7 @@ import { WhatsNewPage } from './features/versions/WhatsNewPage'
 import { UpdateRequiredModal } from './features/versions/UpdateRequiredModal'
 import { TracksPage } from './features/tracks/TracksPage'
 import { JunctionViewPreferencesProvider } from './features/navigation/JunctionViewPreferencesContext'
+import { UserPreferencesProvider } from './features/settings/UserPreferencesContext'
 
 export default function App() {
   return (
@@ -65,6 +73,7 @@ export default function App() {
       <BrowserRouter>
         <LocaleGate>
           <AuthProvider>
+            <UserPreferencesProvider>
             <QueryCacheReset />
             <NotificationsProvider>
               <OfflineMapProvider>
@@ -164,109 +173,53 @@ export default function App() {
                         </RequireAuth>
                       }
                     />
-                    <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
                     <Route
-                      path="/settings/profile"
+                      path="/settings"
                       element={
                         <RequireAuth>
                           <OnboardingGuard>
-                            <ProfilePage />
+                            <SettingsLayout />
                           </OnboardingGuard>
                         </RequireAuth>
                       }
-                    />
-                    <Route
-                      path="/settings/security"
-                      element={
-                        <RequireAuth>
-                          <OnboardingGuard>
-                            <SecurityPage />
-                          </OnboardingGuard>
-                        </RequireAuth>
-                      }
-                    />
-                    <Route
-                      path="/settings/map"
-                      element={
-                        <RequireAuth>
-                          <OnboardingGuard>
-                            <MapSettingsPage />
-                          </OnboardingGuard>
-                        </RequireAuth>
-                      }
-                    />
-                    <Route
-                      path="/settings/navigation"
-                      element={
-                        <RequireAuth>
-                          <OnboardingGuard>
-                            <JunctionViewPreferencesProvider>
-                              <JunctionViewSettingsPage />
-                            </JunctionViewPreferencesProvider>
-                          </OnboardingGuard>
-                        </RequireAuth>
-                      }
-                    />
-                    <Route
-                      path="/settings/marker"
-                      element={
-                        <RequireAuth>
-                          <OnboardingGuard>
-                            <MarkerSettingsPage />
-                          </OnboardingGuard>
-                        </RequireAuth>
-                      }
-                    />
-                    <Route
-                      path="/settings/voice"
-                      element={
-                        <RequireAuth>
-                          <OnboardingGuard>
-                            <VoiceSettingsPage />
-                          </OnboardingGuard>
-                        </RequireAuth>
-                      }
-                    />
-                    <Route
-                      path="/settings/offline"
-                      element={
-                        <RequireAuth>
-                          <OnboardingGuard>
-                            <OfflineSettingsPage />
-                          </OnboardingGuard>
-                        </RequireAuth>
-                      }
-                    />
-                    <Route
-                      path="/settings/vehicle"
-                      element={
-                        <RequireAuth>
-                          <OnboardingGuard>
-                            <VehicleSettingsPage />
-                          </OnboardingGuard>
-                        </RequireAuth>
-                      }
-                    />
-                    <Route
-                      path="/settings/notifications"
-                      element={
-                        <RequireAuth>
-                          <OnboardingGuard>
-                            <NotificationsSettingsPage />
-                          </OnboardingGuard>
-                        </RequireAuth>
-                      }
-                    />
-                    <Route
-                      path="/settings/danger-zone"
-                      element={
-                        <RequireAuth>
-                          <OnboardingGuard>
-                            <DangerZonePage />
-                          </OnboardingGuard>
-                        </RequireAuth>
-                      }
-                    />
+                    >
+                      <Route
+                        index
+                        element={<Navigate to="profile" replace />}
+                      />
+                      <Route path="profile" element={<ProfilePage />} />
+                      <Route path="security" element={<SecurityPage />} />
+                      <Route
+                        path="notifications"
+                        element={<NotificationsSettingsPage />}
+                      />
+                      <Route
+                        path="navigation"
+                        element={
+                          <JunctionViewPreferencesProvider>
+                            <JunctionViewSettingsPage />
+                          </JunctionViewPreferencesProvider>
+                        }
+                      />
+                      <Route path="marker" element={<MarkerSettingsPage />} />
+                      <Route path="vehicle" element={<VehicleSettingsPage />} />
+                      <Route path="map" element={<MapSettingsPage />} />
+                      <Route path="voice" element={<VoiceSettingsPage />} />
+                      <Route path="offline" element={<OfflineSettingsPage />} />
+                      <Route path="storage" element={<StorageSettingsPage />} />
+                      <Route
+                        path="performance"
+                        element={<PerformanceSettingsPage />}
+                      />
+                      <Route
+                        path="accessibility"
+                        element={<AccessibilitySettingsPage />}
+                      />
+                      <Route path="privacy" element={<PrivacySettingsPage />} />
+                      <Route path="legal" element={<LegalSettingsPage />} />
+                      <Route path="about" element={<AboutSettingsPage />} />
+                      <Route path="danger-zone" element={<DangerZonePage />} />
+                    </Route>
                     <Route path="*" element={<Navigate to="/map" replace />} />
                   </Routes>
                   <LegalReacceptanceModal />
@@ -276,6 +229,7 @@ export default function App() {
               </OfflinePlacesProvider>
               </OfflineMapProvider>
             </NotificationsProvider>
+            </UserPreferencesProvider>
           </AuthProvider>
         </LocaleGate>
       </BrowserRouter>

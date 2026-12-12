@@ -5,6 +5,7 @@ import { useLocale, type Locale } from '@nortia/shared/i18n'
 import { useAuth } from '../auth/AuthContext'
 import { AuthSubmitButton } from '../auth/AuthSubmitButton'
 import { FullPageLoading } from '../../components/FullPageLoading'
+import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { supabase } from '../../lib/supabase'
 
 type Step = 'welcome' | 'language' | 'location' | 'performance' | 'finish'
@@ -75,6 +76,7 @@ export function OnboardingPage() {
   const { t } = useTranslation(['common', 'errors'])
   const { loading, user, profile, refreshProfile } = useAuth()
   const { locale, changeLocale } = useLocale()
+  const { updatePreferences, refreshPreferences } = useUserPreferences()
   const navigate = useNavigate()
 
   const [step, setStep] = useState<Step>('welcome')
@@ -136,6 +138,7 @@ export function OnboardingPage() {
 
     try {
       await saveSettings({ performance_mode: performance })
+      await refreshPreferences()
       setStep('finish')
     } catch {
       setError('onboarding.saveError')
@@ -153,14 +156,22 @@ export function OnboardingPage() {
     }
 
     navigator.geolocation.getCurrentPosition(
-      () => setLocationStatus('granted'),
+      () => {
+        setLocationStatus('granted')
+        void updatePreferences({ locationConsent: true })
+      },
       (geoError) => {
-        setLocationStatus(
-          geoError.code === geoError.PERMISSION_DENIED ? 'denied' : 'unavailable',
-        )
+        const denied = geoError.code === geoError.PERMISSION_DENIED
+        setLocationStatus(denied ? 'denied' : 'unavailable')
+        if (denied) void updatePreferences({ locationConsent: false })
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
     )
+  }
+
+  const skipLocation = () => {
+    void updatePreferences({ locationConsent: false })
+    setStep('performance')
   }
 
   const finishOnboarding = async () => {
@@ -293,7 +304,7 @@ export function OnboardingPage() {
                 <button
                   type="button"
                   className={secondaryButtonClass}
-                  onClick={() => setStep('performance')}
+                  onClick={skipLocation}
                 >
                   {t('onboarding.notNow')}
                 </button>

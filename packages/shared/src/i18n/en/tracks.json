@@ -39,5 +39,6 @@
   "deleteBody": "It will be removed from your account and this device.",
   "deleteConfirm": "Yes, delete it",
   "noTracks": "You haven't saved any tracks yet.",
-  "link": "Tracks"
+  "link": "Tracks",
+  "locationConsent": "You turned off location in Settings › Privacy. Turn it on to record tracks."
 }

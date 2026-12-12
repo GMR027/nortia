@@ -7,7 +7,6 @@ import { mapAuthError } from '../auth/authErrors'
 import { FormAlert } from '../auth/FormAlert'
 import { FormField } from '../auth/FormField'
 import { MailhogLink } from '../auth/MailhogLink'
-import { SettingsNav } from '../settings/SettingsNav'
 import type { SessionInfo, TotpEnrollment } from '../auth/types'
 
 const primaryButtonClass =
@@ -699,7 +698,7 @@ export function SecurityPage() {
 
   if (panel === 'backup') {
     return (
-      <main className="min-h-dvh bg-map-primary px-4 py-6 text-map-text sm:px-6">
+      <main className="text-map-text">
         <div className="mx-auto w-full max-w-3xl">
           <Link
             to="/settings/security"
@@ -729,14 +728,8 @@ export function SecurityPage() {
   }
 
   return (
-    <main className="min-h-dvh bg-map-primary px-4 py-6 text-map-text sm:px-6">
+    <main className="text-map-text">
       <div className="mx-auto w-full max-w-3xl">
-        <Link
-          to="/map"
-          className="inline-block text-base text-map-muted underline decoration-map-muted/40 underline-offset-4 transition-colors hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
-          {t('auth:backToMap')}
-        </Link>
 
         <header className="mt-4">
           <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
@@ -749,8 +742,6 @@ export function SecurityPage() {
             {t('settings:securitySubtitle')}
           </p>
         </header>
-
-        <SettingsNav />
 
         <div className="mt-6 grid gap-5">
           {twoFactorMethod === 'none' ? (
@@ -987,7 +978,10 @@ export function SecurityPage() {
             ) : sessions.length === 0 ? (
               <p className="text-body text-map-muted">{t('settings:sessionsEmpty')}</p>
             ) : (
-              <ul className="grid gap-3">
+              <ul
+                data-testid="security-sessions"
+                className="grid gap-3"
+              >
                 {sessions.map((session) => (
                   <li
                     key={session.id}

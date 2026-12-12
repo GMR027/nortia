@@ -212,7 +212,7 @@ test('sesiones: lista dispositivos y cierra todas invalidando refresh tokens', a
 
     await pageOne.goto('/settings/security')
     await expect(pageOne.getByRole('heading', { name: 'Dispositivos conectados' })).toBeVisible()
-    await expect(pageOne.locator('ul li')).toHaveCount(2)
+    await expect(pageOne.getByTestId('security-sessions').locator('li')).toHaveCount(2)
 
     await pageOne.getByRole('button', { name: 'Cerrar todas las sesiones' }).click()
     await expect(

@@ -43,6 +43,11 @@ cuenta**, **Mapa principal**, **Créditos e información**, **Ajustes · Mapa**,
 móvil**, **Crear cuenta con aceptación legal** (escritorio), **Crear cuenta con
 aceptación legal móvil**, **Legal** (escritorio), **Legal móvil**, **Revisión
 de documentos legales** (escritorio) y **Revisión de documentos legales móvil**.
+En esta fase se añadieron **Ajustes · Shell de escritorio**, **Ajustes · Shell
+móvil con menú abierto**, **Ajustes · Rendimiento** (escritorio y móvil),
+**Ajustes · Accesibilidad** (escritorio y móvil), **Ajustes · Almacenamiento**
+(escritorio y móvil), **Ajustes · Privacidad** (escritorio y móvil) y
+**Ajustes · Acerca de** (escritorio y móvil).
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.

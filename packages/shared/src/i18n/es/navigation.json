@@ -62,5 +62,6 @@
   "junctionRoundaboutHint": "La salida resaltada es la que sigue tu ruta.",
   "junctionTunnelHint": "Mantén la ruta dentro del túnel.",
   "junctionBridgeHint": "Mantén la ruta sobre el puente.",
-  "junctionTurnHint": "La flecha ámbar indica hacia dónde sigue la ruta."
+  "junctionTurnHint": "La flecha ámbar indica hacia dónde sigue la ruta.",
+  "locationConsent": "Has desactivado la ubicación en Ajustes › Privacidad. Actívala para navegar."
 }

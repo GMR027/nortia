@@ -21,6 +21,19 @@ export async function fetchLegalDocuments(
   return (data ?? []) as LegalDocumentRow[]
 }
 
+export async function fetchActiveLegalDocuments(): Promise<
+  LegalDocumentRow[]
+> {
+  const { data, error } = await supabase
+    .from('legal_documents')
+    .select(LEGAL_COLUMNS)
+    .eq('is_active', true)
+    .order('effective_at', { ascending: false })
+
+  if (error) throw error
+  return (data ?? []) as LegalDocumentRow[]
+}
+
 export async function fetchRequiredLegalDocuments(): Promise<
   LegalDocumentRow[]
 > {

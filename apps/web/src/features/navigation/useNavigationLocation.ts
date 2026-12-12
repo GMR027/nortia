@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { bearingDegrees, distanceMeters, type LatLng } from './geo'
 import { nextGpsMode, type GpsMode } from './navigation'
 
@@ -13,6 +14,7 @@ export type LocationErrorCode =
   | 'unavailable'
   | 'timeout'
   | 'unsupported'
+  | 'consent'
 
 const HIGH_OPTIONS: PositionOptions = {
   enableHighAccuracy: true,
@@ -35,6 +37,8 @@ function errorCode(error: GeolocationPositionError): LocationErrorCode {
  * cada 3 segundos. Al detectar una curva vuelve a 1 Hz.
  */
 export function useNavigationLocation() {
+  const { preferences, loading: preferencesLoading } = useUserPreferences()
+  const locationConsent = preferences.locationConsent
   const [position, setPosition] = useState<NavigationPosition | null>(null)
   const [heading, setHeading] = useState<number | null>(null)
   const [gpsMode, setGpsMode] = useState<GpsMode>('high')
@@ -48,6 +52,15 @@ export function useNavigationLocation() {
   const straightSamplesRef = useRef(0)
 
   useEffect(() => {
+    if (preferencesLoading) return
+
+    if (!locationConsent) {
+      setPosition(null)
+      setHeading(null)
+      setError('consent')
+      return
+    }
+
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setError('unsupported')
       return
@@ -158,7 +171,7 @@ export function useNavigationLocation() {
       if (watchId !== null) navigator.geolocation.clearWatch(watchId)
       if (pollId !== null) window.clearInterval(pollId)
     }
-  }, [gpsMode, retryKey])
+  }, [gpsMode, locationConsent, preferencesLoading, retryKey])
 
   const retry = useCallback(() => {
     setError(null)

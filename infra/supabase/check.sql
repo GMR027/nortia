@@ -299,6 +299,40 @@ begin
     select count(*)
     from information_schema.columns
     where table_schema = 'public'
+      and table_name = 'user_settings'
+      and column_name in (
+        'a11y_text_large',
+        'a11y_high_contrast',
+        'a11y_reduce_motion',
+        'location_consent'
+      )
+  ) < 4 then
+    raise exception 'Faltan las preferencias de accesibilidad y privacidad. Aplica la migración 0029.';
+  end if;
+
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'profiles'
+      and column_name = 'profile_visibility'
+  ) then
+    raise exception 'Falta profiles.profile_visibility. Aplica la migración 0029.';
+  end if;
+
+  if (
+    select count(*)
+    from pg_enum
+    where enumtypid = 'public.profile_visibility'::regtype
+      and enumlabel in ('private', 'public')
+  ) < 2 then
+    raise exception 'Falta el enum profile_visibility. Aplica la migración 0029.';
+  end if;
+
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
       and table_name = 'offline_regions'
       and column_name in (
         'owner_id',

@@ -62,5 +62,6 @@
   "junctionRoundaboutHint": "The highlighted exit follows your route.",
   "junctionTunnelHint": "Stay on the route inside the tunnel.",
   "junctionBridgeHint": "Stay on the route across the bridge.",
-  "junctionTurnHint": "The amber arrow shows where the route continues."
+  "junctionTurnHint": "The amber arrow shows where the route continues.",
+  "locationConsent": "You turned off location in Settings › Privacy. Turn it on to navigate."
 }

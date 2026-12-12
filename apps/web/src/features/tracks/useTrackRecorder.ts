@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { distanceMeters, type LatLng } from '../navigation/geo'
 import type { RecordedTrack } from './types'
 
-type RecorderError = 'denied' | 'unavailable' | 'timeout' | 'unsupported'
+type RecorderError =
+  | 'denied'
+  | 'unavailable'
+  | 'timeout'
+  | 'unsupported'
+  | 'consent'
 
 function errorCode(error: GeolocationPositionError): RecorderError {
   if (error.code === error.PERMISSION_DENIED) return 'denied'
@@ -11,6 +17,8 @@ function errorCode(error: GeolocationPositionError): RecorderError {
 }
 
 export function useTrackRecorder() {
+  const { preferences, loading: preferencesLoading } = useUserPreferences()
+  const locationConsent = preferences.locationConsent
   const [recording, setRecording] = useState(false)
   const [points, setPoints] = useState<Array<[number, number]>>([])
   const [distanceM, setDistanceM] = useState(0)
@@ -39,6 +47,11 @@ export function useTrackRecorder() {
   useEffect(() => clear, [clear])
 
   const start = useCallback(() => {
+    if (preferencesLoading || !locationConsent) {
+      if (!preferencesLoading) setError('consent')
+      return
+    }
+
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setError('unsupported')
       return
@@ -94,7 +107,7 @@ export function useTrackRecorder() {
         Math.max(0, Math.round((Date.now() - startedMsRef.current) / 1000)),
       )
     }, 1_000)
-  }, [clear])
+  }, [clear, locationConsent, preferencesLoading])
 
   const stop = useCallback((): RecordedTrack | null => {
     clear()

@@ -103,6 +103,20 @@ Sombras:
 
 **Preferencias de notificaciones:** tarjetas con el mismo patrón que el resto de Ajustes. Cada categoría es una fila con interruptor. El push tiene un interruptor general y una fila para el dispositivo actual con estado y botón de activar o desactivar. El horario de silencio usa dos campos de hora, muestra la zona horaria del navegador y avisa cuando el silencio está activo. Los permisos denegados, los navegadores sin soporte y la falta de configuración se explican con texto, nunca solo con color.
 
+**Shell de Ajustes:** en escritorio, barra lateral fija de 18 rem con fondo grafito, borde steel, enlace **Volver al mapa**, marca Nortia y título **Ajustes**. La navegación se agrupa en **Cuenta** (Perfil, Seguridad, Notificaciones), **Navegación** (Vista de maniobra, Marcador, Vehículo), **Mapas** (Mapa, Voz, Sin conexión, Almacenamiento), **Experiencia** (Rendimiento, Accesibilidad) y **Privacidad y soporte** (Privacidad, Legal, Acerca de, Zona de peligro). Cada fila mide 48 px, lleva icono lineal y la sección activa se rellena de amarillo con texto azul profundo. El contenido conserva el banner de avisos en la parte superior. En móvil, la barra lateral desaparece, la cabecera muestra flecha atrás, título y botón de menú, y la navegación se abre como tarjeta desplegable; al elegir una sección se cierra sola. El foco visible y el área táctil de 48 px se mantienen en ambos tamaños.
+
+**Rendimiento:** tres tarjetas apiladas —**Automático**, **Modo rápido** y **Más detalle**— con una línea de explicación cada una. La seleccionada usa borde y check amarillos. Al elegir se guarda `user_settings.performance_mode` y el mapa cambia sin recargar. Debajo se indica el perfil resuelto para el dispositivo.
+
+**Accesibilidad:** tres filas interruptor de 48 px: **Texto más grande**, **Alto contraste** y **Reducir animaciones**. Los cambios se aplican al instante sobre `<html>` con `data-text-size="large"`, `data-contrast="high"` y `data-reduce-motion="true"`; se guardan en `a11y_text_large`, `a11y_high_contrast` y `a11y_reduce_motion`. El aviso de éxito usa texto además de color.
+
+**Almacenamiento:** tarjeta **Uso total** con la suma real de `photos.size_bytes` y `offline_downloads.downloaded_bytes`, barra de cuota, porcentaje, plan gratuito y espacio restante. Debajo, dos tarjetas con el desglose de fotos y mapas descargados, número de elementos y enlaces **Gestionar fotos** (`/places`) y **Gestionar descargas** (`/settings/offline`). La cuota sale de `global_settings`: 500 MB gratis y 2 GB premium.
+
+**Privacidad:** tarjeta **Ubicación** con consentimiento explícito; si se apaga, navegación y recorridos no inician el GPS y muestran un aviso. Tarjeta **Visibilidad del perfil** con radios **Privado** y **Público**, guardados en `profiles.profile_visibility`. Tarjeta **Descargar mis datos** que enlaza a la exportación ZIP de Zona de peligro.
+
+**Legal:** lista de documentos vigentes con versión, fecha y estado **Aceptado el…** o **Pendiente de aceptación**. Cada fila abre `/legal/:type`; las aceptaciones solo las escribe el servidor.
+
+**Acerca de:** versión (`__APP_VERSION__`), canal **Estable**, acceso a **Novedades**, enlaces a los cuatro documentos legales y correo de soporte `soporte@nortia.local` con `mailto:`.
+
 **Banner de avisos:** tarjeta compacta en la parte superior del mapa y de Ajustes. Usa un icono y una etiqueta de severidad —Información en azul-gris, Aviso en ámbar, Crítico en rojo—, título en paper, cuerpo en silver y dos acciones: **Ver más** en amarillo y **Descartar** con borde. No tapa el contenido: empuja la tarjeta del mapa hacia abajo. En móvil, las acciones se apilan.
 
 **Historial de avisos:** página `/announcements` con el mismo ancho que Ajustes. Cada aviso es una tarjeta con chip de severidad, estado **Activo/Finalizado**, fechas, cuerpo y enlace. El aviso que abre el banner se resalta con borde amarillo. Los invitados ven un aviso para entrar y solo los avisos activos.

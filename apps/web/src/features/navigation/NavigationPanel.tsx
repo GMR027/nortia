@@ -17,6 +17,7 @@ const LOCATION_ERROR_KEYS: Record<LocationErrorCode, string> = {
   unavailable: 'locationUnavailable',
   timeout: 'locationTimeout',
   unsupported: 'locationUnsupported',
+  consent: 'locationConsent',
 }
 
 export function NavigationPanel({

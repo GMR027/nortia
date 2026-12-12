@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react'
-import { useAuth } from '../auth/AuthContext'
-import { supabase } from '../../lib/supabase'
+import { useUserPreferences } from '../settings/UserPreferencesContext'
 import {
   measureFps,
   profileForHardware,
   profileForMode,
-  readPerformanceMode,
-  type PerformanceMode,
   type PerformanceProfile,
 } from './profile'
 
@@ -22,33 +19,9 @@ function hardwareProfile(): PerformanceProfile {
  * si está en automático, mira la memoria, los núcleos y una prueba corta de FPS.
  */
 export function usePerformanceProfile(): PerformanceProfile {
-  const { user } = useAuth()
-  const [mode, setMode] = useState<PerformanceMode>(() => readPerformanceMode())
+  const { preferences } = useUserPreferences()
+  const mode = preferences.performanceMode
   const [measured, setMeasured] = useState<PerformanceProfile | null>(null)
-
-  useEffect(() => {
-    if (!user) {
-      setMode(readPerformanceMode())
-      return
-    }
-
-    let active = true
-
-    void supabase
-      .from('user_settings')
-      .select('performance_mode')
-      .eq('user_id', user.id)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!active || error || !data?.performance_mode) return
-        const saved = data.performance_mode as PerformanceMode
-        setMode(saved === 'fast' || saved === 'detailed' ? saved : 'auto')
-      })
-
-    return () => {
-      active = false
-    }
-  }, [user])
 
   useEffect(() => {
     if (mode !== 'auto') {

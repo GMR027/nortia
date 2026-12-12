@@ -39,5 +39,6 @@
   "deleteBody": "Se quitará de tu cuenta y de este dispositivo.",
   "deleteConfirm": "Sí, borrarlo",
   "noTracks": "Todavía no has guardado ningún recorrido.",
-  "link": "Recorridos"
+  "link": "Recorridos",
+  "locationConsent": "Has desactivado la ubicación en Ajustes › Privacidad. Actívala para grabar recorridos."
 }

@@ -496,6 +496,76 @@ async function run() {
     'voice_rate debe estar entre 0.7 y 1.3',
   )
 
+  const ownSettingsPrivacy = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: {
+        a11y_text_large: true,
+        a11y_high_contrast: true,
+        a11y_reduce_motion: true,
+        location_consent: false,
+      },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    ownSettingsPrivacy.ok &&
+      ownSettingsPrivacy.data?.[0]?.a11y_text_large === true &&
+      ownSettingsPrivacy.data?.[0]?.location_consent === false,
+    'A puede guardar accesibilidad y consentimiento de ubicación',
+  )
+
+  const crossSettingsPrivacy = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}&select=a11y_text_large,location_consent`,
+    { token: b.token, key: ANON },
+  )
+  assert(
+    crossSettingsPrivacy.ok && crossSettingsPrivacy.data?.length === 0,
+    'B no puede leer la accesibilidad de A',
+  )
+
+  const ownVisibility = await api(
+    `/rest/v1/profiles?id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { profile_visibility: 'public' },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    ownVisibility.ok && ownVisibility.data?.[0]?.profile_visibility === 'public',
+    'A puede elegir la visibilidad de su perfil',
+  )
+
+  const crossVisibility = await api(
+    `/rest/v1/profiles?id=eq.${a.id}&select=profile_visibility`,
+    { token: b.token, key: ANON },
+  )
+  assert(
+    crossVisibility.ok && crossVisibility.data?.length === 0,
+    'B no puede leer la visibilidad del perfil de A',
+  )
+
+  const invalidVisibility = await api(
+    `/rest/v1/profiles?id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { profile_visibility: 'friends' },
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(
+    !invalidVisibility.ok,
+    'profile_visibility solo admite private o public',
+  )
+
   const publicRegions = await api(
     '/rest/v1/offline_regions?select=id,slug,min_lng,size_bytes&is_active=eq.true&owner_id=is.null&limit=1',
     { token: ANON, key: ANON },
