@@ -11,6 +11,8 @@ declare
     'legal_acceptances',
     'app_versions',
     'notices',
+    'announcement_reads',
+    'user_version_seen',
     'poi_categories',
     'saved_places',
     'photos',
@@ -427,6 +429,42 @@ begin
     raise exception 'El trigger de push no comprueba las preferencias. Aplica la migración 0025.';
   end if;
 
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'app_versions'
+      and column_name in ('changelog_md', 'changelog_md_en', 'is_stable')
+  ) < 3 then
+    raise exception 'Faltan columnas del changelog. Aplica la migración 0026.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_trigger
+    where tgrelid = 'public.app_versions'::regclass
+      and tgname = 'app_versions_notify_insert'
+      and not tgisinternal
+  ) then
+    raise exception 'Falta el aviso automático de versiones. Aplica la migración 0026.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_policies
+    where schemaname = 'public'
+      and tablename = 'notices'
+      and policyname = 'notices_authenticated_history_read'
+  ) then
+    raise exception 'Falta el historial de avisos para cuentas. Aplica la migración 0026.';
+  end if;
+
+  if not exists (
+    select 1 from public.app_versions where version = '0.1.0'
+  ) then
+    raise exception 'Falta la versión inicial del changelog. Aplica la migración 0026.';
+  end if;
+
   if not exists (
     select 1
     from pg_publication_tables
@@ -600,10 +638,11 @@ select
   'OK' as resultado,
   (select count(*) from information_schema.tables where table_schema = 'public' and table_name in (
     'profiles', 'user_settings', 'notification_preferences', 'legal_documents',
-    'legal_acceptances', 'app_versions', 'notices', 'poi_categories', 'saved_places',
-    'photos', 'photo_reports', 'tracks', 'notifications', 'push_subscriptions',
-    'offline_regions', 'offline_downloads', 'support_tickets', 'admin_audit_log',
-    'data_exports', 'global_settings'
+    'legal_acceptances', 'app_versions', 'notices', 'announcement_reads',
+    'user_version_seen', 'poi_categories', 'saved_places', 'photos', 'photo_reports',
+    'tracks', 'notifications', 'push_subscriptions', 'offline_regions',
+    'offline_downloads', 'support_tickets', 'admin_audit_log', 'data_exports',
+    'global_settings'
   )) as tablas,
   (select count(*) from public.poi_categories) as categorias,
   (select count(*) from public.global_settings) as ajustes,

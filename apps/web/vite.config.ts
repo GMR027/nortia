@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import packageJson from './package.json'
 
 // Valhalla no manda CORS. La app lo llama por /valhalla y Vite hace de puente.
 const valhallaProxy = {
@@ -13,6 +14,9 @@ const valhallaProxy = {
 
 export default defineConfig({
   envDir: '../../',
+  define: {
+    __APP_VERSION__: JSON.stringify(packageJson.version),
+  },
   plugins: [react(), tailwindcss()],
   worker: {
     format: 'es',

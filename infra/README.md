@@ -94,13 +94,13 @@ tal cual en producción.
 
 ## Migraciones
 
-- `supabase/migrations/0001_extensions.sql` … `0025_push_dispatch_guard.sql`:
+- `supabase/migrations/0001_extensions.sql` … `0026_announcements_changelog.sql`:
   el esquema de Nortia, sus índices, triggers, RLS, buckets de Storage,
   semillas, el estado de 2FA/sesiones, el perfil/exportación, las preferencias
   del mapa, las etiquetas de OpenStreetMap, los lugares guardados con fotos, la
-  moderación por reportes, los mapas sin conexión y el centro de notificaciones
-  con Realtime, push, caducidad de 30 días y pre-check de preferencias antes de
-  encolar el push.
+  moderación por reportes, los mapas sin conexión, el centro de notificaciones
+  con Realtime/push y el changelog con avisos, lecturas y notificación
+  automática al publicar una versión estable.
 - `supabase/backfill.sql`: crea perfiles y preferencias para cuentas que ya
   existían.
 - `supabase/check.sql`: comprueba tablas, RLS, funciones, semillas y Storage.
@@ -154,8 +154,11 @@ La tabla `notifications` está en la publicación `supabase_realtime` y usa
 borrados respetando RLS. `send-push` acepta `notification_id` (lo usa el
 trigger) o un payload directo con `user_id`, `title`, `body`, `action_url` y
 `category`. El trigger `0025` solo llama a la función si
-`notification_push_allowed` devuelve `allowed`. Si cambias las funciones Edge,
-reinicia el contenedor; Edge Runtime cachea los trabajadores.
+`notification_push_allowed` devuelve `allowed`. La migración `0026` añade
+`announcement_reads` y `user_version_seen`; los triggers de `app_versions`
+actualizan `current_version` y crean un aviso de categoría `updates` al publicar
+una versión estable. Si cambias las funciones Edge, reinicia el contenedor; Edge
+Runtime cachea los trabajadores.
 
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml restart functions

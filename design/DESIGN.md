@@ -103,6 +103,14 @@ Sombras:
 
 **Preferencias de notificaciones:** tarjetas con el mismo patrón que el resto de Ajustes. Cada categoría es una fila con interruptor. El push tiene un interruptor general y una fila para el dispositivo actual con estado y botón de activar o desactivar. El horario de silencio usa dos campos de hora, muestra la zona horaria del navegador y avisa cuando el silencio está activo. Los permisos denegados, los navegadores sin soporte y la falta de configuración se explican con texto, nunca solo con color.
 
+**Banner de avisos:** tarjeta compacta en la parte superior del mapa y de Ajustes. Usa un icono y una etiqueta de severidad —Información en azul-gris, Aviso en ámbar, Crítico en rojo—, título en paper, cuerpo en silver y dos acciones: **Ver más** en amarillo y **Descartar** con borde. No tapa el contenido: empuja la tarjeta del mapa hacia abajo. En móvil, las acciones se apilan.
+
+**Historial de avisos:** página `/announcements` con el mismo ancho que Ajustes. Cada aviso es una tarjeta con chip de severidad, estado **Activo/Finalizado**, fechas, cuerpo y enlace. El aviso que abre el banner se resalta con borde amarillo. Los invitados ven un aviso para entrar y solo los avisos activos.
+
+**Novedades:** página `/whats-new` con tarjetas por versión. Cabecera con `vX.Y.Z`, fecha y chip **Visto**; el changelog se renderiza como Markdown (títulos, listas, enlaces y código) con la tipografía y los colores del sistema. La versión enlazada desde una notificación se resalta.
+
+**Actualización obligatoria:** modal global bloqueante, sin botón de cerrar. Fondo navy con velo, tarjeta centrada, icono de actualización, comparación de versión instalada/mínima/última y un único botón principal **Actualizar ahora**. Escape y Tab quedan atrapados en el botón.
+
 ## 6. Mapa
 
 Estilo **Mercedes 2013** (claro, por defecto):

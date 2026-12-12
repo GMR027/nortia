@@ -9,6 +9,7 @@ import { useAuth } from '../auth/AuthContext'
 import { OfflineBanner } from '../offline/OfflineBanner'
 import { SyncIndicator } from '../sync/SyncIndicator'
 import { NotificationBell } from '../notifications/NotificationBell'
+import { AnnouncementBanner } from '../announcements/AnnouncementBanner'
 import { SavedPlacesLayer } from '../places/SavedPlacesLayer'
 import { POICard } from '../pois/POICard'
 import { POIFiltersPanel } from '../pois/POIFiltersPanel'
@@ -119,6 +120,7 @@ export function MapPage() {
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-4 sm:justify-start sm:p-6">
         <section className="pointer-events-auto w-full max-w-lg rounded-2xl border border-map-border bg-map-elevated/95 px-5 py-4 shadow-panel backdrop-blur">
+          <AnnouncementBanner className="mb-3" />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-base font-semibold uppercase tracking-[0.22em] text-mercedes-accent">
               <span className="sm:hidden">Nortia</span>

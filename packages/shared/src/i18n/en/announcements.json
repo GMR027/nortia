@@ -1,0 +1,48 @@
+{
+  "banner": {
+    "label": "Nortia notice",
+    "viewMore": "See more",
+    "dismiss": "Dismiss",
+    "severity": {
+      "info": "Information",
+      "warning": "Notice",
+      "critical": "Critical"
+    }
+  },
+  "history": {
+    "title": "Notices",
+    "subtitle": "Everything Nortia has shared, in order.",
+    "empty": "No notices have been published yet.",
+    "active": "Active",
+    "ended": "Ended",
+    "read": "Read",
+    "dismissed": "Dismissed",
+    "published": "Published on {{date}}",
+    "until": "Until {{date}}",
+    "openLink": "Open link",
+    "guestNote": "As a guest you see active notices. Sign in to keep what you have read and see the full history.",
+    "signIn": "Sign in",
+    "viewWhatsNew": "See what's new",
+    "loadError": "We could not load notices. Check your connection."
+  },
+  "whatsNew": {
+    "title": "What's new",
+    "subtitle": "The changes in each version of Nortia, explained calmly.",
+    "empty": "No versions have been published yet.",
+    "seen": "Seen",
+    "noDetails": "This version has no release notes.",
+    "viewAnnouncements": "See notices",
+    "guestNote": "You can read what's new without an account. Sign in if you want Nortia to remember what you have seen.",
+    "signIn": "Sign in",
+    "loadError": "We could not load what's new. Check your connection."
+  },
+  "update": {
+    "title": "Update Nortia",
+    "body": "This version is no longer supported. Update to keep using the map, your places and your routes.",
+    "appVersion": "Your version",
+    "minimum": "Minimum supported",
+    "latest": "Latest published",
+    "updateNow": "Update now",
+    "updating": "Updating…"
+  }
+}

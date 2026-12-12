@@ -41,6 +41,9 @@ import { VehicleSettingsPage } from './features/settings/VehicleSettingsPage'
 import { VoiceSettingsPage } from './features/settings/VoiceSettingsPage'
 import { OfflineSettingsPage } from './features/settings/OfflineSettingsPage'
 import { NotificationsSettingsPage } from './features/settings/NotificationsSettingsPage'
+import { AnnouncementsPage } from './features/announcements/AnnouncementsPage'
+import { WhatsNewPage } from './features/versions/WhatsNewPage'
+import { UpdateRequiredModal } from './features/versions/UpdateRequiredModal'
 import { TracksPage } from './features/tracks/TracksPage'
 import { JunctionViewPreferencesProvider } from './features/navigation/JunctionViewPreferencesContext'
 
@@ -82,6 +85,8 @@ export default function App() {
                         </OnboardingGuard>
                       }
                     />
+                    <Route path="/announcements" element={<AnnouncementsPage />} />
+                    <Route path="/whats-new" element={<WhatsNewPage />} />
                     <Route
                       path="/navigate"
                       element={
@@ -261,6 +266,7 @@ export default function App() {
                     />
                     <Route path="*" element={<Navigate to="/map" replace />} />
                   </Routes>
+                  <UpdateRequiredModal />
                 </MfaGate>
                 </MapPreferencesProvider>
               </OfflinePlacesProvider>

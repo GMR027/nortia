@@ -101,7 +101,7 @@ recuperación de contraseña. No se envía nada a Internet.
 
 3. **Studio abre:** entra a http://localhost:8010, escribe el usuario y la
    contraseña, y verás el panel de Supabase. En **Table Editor** deben aparecer
-   las 20 tablas de Nortia.
+   las 22 tablas de Nortia.
 
 4. **La app abre:** entra a http://localhost:5173. La primera vez te pedirá
    elegir idioma; elige **Español**. Después debes ver las calles de La Paz con
@@ -201,6 +201,13 @@ recuperación de contraseña. No se envía nada a Internet.
    las categorías activas, el interruptor general y el silencio; al pulsar una
    notificación se abre su ruta. Los avisos se conservan **30 días**.
 
+   **Avisos y novedades.** Si publicas un aviso activo, aparece en la parte
+   superior del mapa y de Ajustes; **Ver más** abre `/announcements` y
+   **Descartar** lo guarda. `/whats-new` muestra el changelog de las versiones
+   estables y marca la más reciente como vista. Si la versión instalada baja de
+   `min_supported_version`, la app queda bloqueada por el modal de
+   actualización.
+
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
    contraseña de al menos 10 caracteres, con una mayúscula y un número. Verás
@@ -275,7 +282,7 @@ recuperación de contraseña. No se envía nada a Internet.
    pnpm db:rls-test
    ```
 
-   `db:check` debe mostrar **20 tablas**, **12 categorías**, **4 ajustes**,
+   `db:check` debe mostrar **22 tablas**, **12 categorías**, **4 ajustes**,
    **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **40
    comprobaciones** de seguridad y Storage. En Studio → Table Editor deben
    aparecer todas las tablas.
@@ -344,7 +351,7 @@ Nortia/
 ├─ infra/
 │  ├─ valhalla/       # motor de rutas, configuración y datos locales
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0025
+│  │  ├─ migrations/  # 0001–0026
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -449,6 +456,7 @@ pnpm db:check
 | `0023_offline_maps.sql` | Regiones públicas y privadas, bbox, zooms, cuota de 500 MB y semilla de cuatro zonas. |
 | `0024_notifications.sql` | Centro de notificaciones: categorías, caducidad de 30 días, preferencias, Realtime, push y limpieza diaria. |
 | `0025_push_dispatch_guard.sql` | El trigger solo encola push si las preferencias, la categoría y el silencio lo permiten. |
+| `0026_announcements_changelog.sql` | Lecturas de avisos, versiones vistas, changelog bilingüe y aviso automático al publicar una versión estable. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -498,7 +506,7 @@ pnpm db:check
 pnpm db:rls-test
 ```
 
-`db:check` debe mostrar **20 tablas**, **RLS activo en las 20**, **12
+`db:check` debe mostrar **22 tablas**, **RLS activo en las 22**, **12
 categorías**, **4 ajustes**, **5 buckets** y **20 políticas de Storage**. En
 Studio → **Table Editor** deben aparecer las tablas. También verás
 `schema_migrations`: es la libreta interna del sistema de migraciones.
@@ -526,6 +534,8 @@ respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
 | Ruta | Quién entra | Qué hace |
 | --- | --- | --- |
 | `/map` | Todo el mundo | Mapa principal. Sin cuenta se puede explorar. |
+| `/announcements` | Todo el mundo | Historial de avisos; las cuentas guardan lectura y descartes. |
+| `/whats-new` | Todo el mundo | Changelog de versiones; las cuentas guardan lo que ya vieron. |
 | `/navigate` | Sesión de navegación | Navegación guiada y vista de maniobra. |
 | `/places` | Cuenta verificada | Lista de lugares guardados, favoritos y pendientes de subir. |
 | `/places/new` | Cuenta verificada | Crear un lugar con mini-mapa y fotos. |
@@ -900,6 +910,22 @@ avisa a `send-push` mediante `pg_net` cuando el aviso puede salir; además del
 `action_url` y `category`. La llave de servicio se guarda en Vault, no en la
 migración.
 
+**Avisos y novedades.** La tabla `notices` guarda los avisos con severidad
+**info**, **warning** o **critical** y una ventana de fechas. El banner aparece
+en la parte superior del mapa y de Ajustes, consulta cada 15 s y muestra el aviso
+activo de mayor severidad que la persona no haya descartado; **Ver más** abre
+`/announcements#id` y **Descartar** se guarda en `announcement_reads`. Los
+invitados pueden descartar en su navegador. `/announcements` muestra el historial
+completo para las cuentas y solo los activos para invitados. `/whats-new` lee
+`app_versions` estables, renderiza el Markdown bilingüe de `changelog_md` y
+`changelog_md_en`, y guarda en `user_version_seen` la versión abierta o, si no
+hay una concreta, la más reciente. Al
+publicar una versión estable, un trigger actualiza `current_version` y crea una
+notificación de categoría **updates** para las cuentas que no hayan apagado los
+avisos. `useVersionCheck()` compara la versión instalada con
+`min_supported_version`; si es menor, muestra un modal bloqueante **Actualiza
+Nortia** que no se puede cerrar.
+
 **Guardado sin internet.** Si no hay conexión, el lugar y las fotos comprimidas
 se guardan en **IndexedDB**. Aparecen en `/places` como **Pendiente de subir** y
 se sincronizan al volver la conexión o al reabrir la app mientras esté
@@ -942,7 +968,7 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 63 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 77 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
@@ -964,8 +990,14 @@ ajustes de mapas sin conexión de escritorio, ajustes de mapas sin conexión
 móvil, dibujar zona de escritorio, dibujar zona móvil, mapa en modo offline de
 escritorio, mapa en modo offline móvil, pendientes de sincronizar de escritorio,
 pendientes de sincronizar móvil, detalle con fotos pendientes de escritorio,
-detalle con fotos pendientes móvil, recorridos de escritorio y recorridos
-móviles.
+detalle con fotos pendientes móvil, recorridos de escritorio, recorridos
+móviles, centro de notificaciones de escritorio, centro de notificaciones móvil,
+ajustes de notificaciones de escritorio, ajustes de notificaciones móvil,
+permiso push denegado de escritorio, permiso push denegado móvil, banner de
+aviso en el mapa de escritorio, banner de aviso en el mapa móvil, historial de
+avisos de escritorio, historial de avisos móvil, novedades de escritorio,
+novedades móvil, actualización obligatoria de escritorio y actualización
+obligatoria móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -1241,6 +1273,12 @@ La URL firmada debe apuntar a `http://localhost:8010`, no a la dirección intern
    `https://httpbin.org/status/201`). Si tu red no permite ese endpoint, define
    otro que responda 2xx.
 
+**La app se queda en "Actualiza Nortia"**
+
+Revisa `global_settings.min_supported_version` y la versión de
+`apps/web/package.json`. En desarrollo, si elevaste la mínima para probar el
+modal, vuelve a bajarla o sube la versión de la app antes de recargar.
+
 **Stitch dice "API key not valid"**
 
 La clave del servidor MCP de tu editor no es válida. La app no se ve afectada.
@@ -1284,9 +1322,11 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   cielo/luz, los edificios y el halo de ruta. Para notificaciones prueba la
   agrupación por fecha, el contador sin leer, el filtrado por categorías
   desactivadas, la caducidad, el horario de silencio diurno y nocturno y la
-  conversión de la clave VAPID base64url. Son **130 pruebas**. Las **5 pruebas
-  en vivo** de Valhalla se saltan si no está encendido; se ejecutan con
-  `pnpm routing:test`.
+  conversión de la clave VAPID base64url. Para avisos prueba la severidad, el
+  descarte y las ventanas de fechas; para versiones prueba la comparación
+  numérica, las betas y el umbral de actualización. Son **138 pruebas**. Las
+  **5 pruebas en vivo** de Valhalla se saltan si no está encendido; se ejecutan
+  con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -1342,9 +1382,14 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   `last_used_at`, que el silencio y la categoría apagada no lo actualizan, y que
   el payload directo devuelve `sent: 1`. Por último, prueba el service worker
   con un evento `push` sintético y un `notificationclick` que debe abrir
-  `action_url`. Para vehículos guarda el perfil del
+  `action_url`. Para avisos simula la respuesta de `notices`, comprueba el
+  banner de mayor severidad, “Ver más”, “Descartar” y las filas de
+  `announcement_reads`; para novedades simula una versión y comprueba el
+  Markdown y `user_version_seen`; y para la versión mínima simula
+  `global_settings` y verifica que el modal bloqueante no se cierra. Para
+  vehículos guarda el perfil del
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
-  ebici avisa sin bloquear. Son **54 pruebas E2E**. Para ejecutarlas deben estar
+  ebici avisa sin bloquear. Son **57 pruebas E2E**. Para ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera
   las páginas y recorriera el flujo real.
@@ -1354,7 +1399,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   tres paradas, traza túneles/puentes sobre una ruta y comprueba que la isocrona
   sea GeoJSON. Son **5 pruebas en vivo**. Necesita `pnpm valhalla:up` y los
   datos de elevación.
-- **`pnpm db:check`** revisa las 20 tablas, RLS, funciones, triggers, semillas,
+- **`pnpm db:check`** revisa las 22 tablas, RLS, funciones, triggers, semillas,
   buckets y políticas de Storage. En simple: es el control de calidad de la
   base de datos.
 - **`pnpm db:rls-test`** crea usuarios temporales y comprueba que A no lee a B,
@@ -1378,7 +1423,12 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   que B no lee sus preferencias, que A solo puede actualizar `read_at`, que los
   avisos caducados se ocultan, que la función de push respeta categoría,
   silencio e interruptor general, y que una cuenta normal no puede llamarla.
-  Son **80 comprobaciones**. Limpia todo al terminar.
+  Para avisos comprueba el historial para cuentas, que los invitados no ven los
+  archivados, que A no puede crear descartes para B y que las versiones vistas
+  son privadas. También publica una versión estable y confirma el aviso
+  automático de categoría `updates`; después limpia las notificaciones y
+  restaura `current_version`. Son **91 comprobaciones**. Limpia todo al
+  terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

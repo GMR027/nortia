@@ -1,0 +1,48 @@
+{
+  "banner": {
+    "label": "Aviso de Nortia",
+    "viewMore": "Ver más",
+    "dismiss": "Descartar",
+    "severity": {
+      "info": "Información",
+      "warning": "Aviso",
+      "critical": "Crítico"
+    }
+  },
+  "history": {
+    "title": "Avisos",
+    "subtitle": "Todo lo que Nortia ha ido contando, en orden.",
+    "empty": "Todavía no hay avisos publicados.",
+    "active": "Activo",
+    "ended": "Finalizado",
+    "read": "Leído",
+    "dismissed": "Descartado",
+    "published": "Publicado el {{date}}",
+    "until": "Hasta el {{date}}",
+    "openLink": "Abrir enlace",
+    "guestNote": "Como invitado ves los avisos activos. Entra para guardar lo que ya viste y consultar el historial completo.",
+    "signIn": "Entrar",
+    "viewWhatsNew": "Ver novedades",
+    "loadError": "No pudimos cargar los avisos. Revisa tu conexión."
+  },
+  "whatsNew": {
+    "title": "Novedades",
+    "subtitle": "Los cambios de cada versión de Nortia, contados con calma.",
+    "empty": "Todavía no hay versiones publicadas.",
+    "seen": "Visto",
+    "noDetails": "Esta versión no trae notas de cambios.",
+    "viewAnnouncements": "Ver avisos",
+    "guestNote": "Puedes leer las novedades sin cuenta. Entra si quieres que Nortia recuerde lo que ya viste.",
+    "signIn": "Entrar",
+    "loadError": "No pudimos cargar las novedades. Revisa tu conexión."
+  },
+  "update": {
+    "title": "Actualiza Nortia",
+    "body": "Esta versión ya no es compatible. Actualiza para seguir usando el mapa, tus lugares y tus rutas.",
+    "appVersion": "Tu versión",
+    "minimum": "Mínima compatible",
+    "latest": "Última publicada",
+    "updateNow": "Actualizar ahora",
+    "updating": "Actualizando…"
+  }
+}

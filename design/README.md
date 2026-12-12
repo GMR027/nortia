@@ -35,8 +35,12 @@ cuenta**, **Mapa principal**, **Créditos e información**, **Ajustes · Mapa**,
 (escritorio), **Detalle con fotos pendientes móvil**, **Recorridos**
 (escritorio), **Recorridos móvil**, **Centro de notificaciones** (escritorio),
 **Centro de notificaciones móvil**, **Ajustes · Notificaciones** (escritorio),
-**Ajustes · Notificaciones móvil**, **Permiso push denegado** (escritorio) y
-**Permiso push denegado móvil**.
+**Ajustes · Notificaciones móvil**, **Permiso push denegado** (escritorio),
+**Permiso push denegado móvil**, **Banner de aviso en el mapa** (escritorio),
+**Banner de aviso en el mapa móvil**, **Historial de avisos** (escritorio),
+**Historial de avisos móvil**, **Novedades** (escritorio), **Novedades móvil**,
+**Actualización obligatoria** (escritorio) y **Actualización obligatoria
+móvil**.
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.

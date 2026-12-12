@@ -40,7 +40,9 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1):/.test(BASE)) {
 }
 
 const createdUsers = []
+const createdVersions = []
 const uploadedObjects = []
+let currentVersionBeforeTest = null
 let passed = 0
 
 function assert(condition, message) {
@@ -221,6 +223,31 @@ async function promoteAdmin(user) {
 async function cleanup() {
   console.log('')
   console.log('▶ Limpiando datos de prueba…')
+
+  for (const versionId of createdVersions) {
+    await api(`/rest/v1/notifications?data->>version_id=eq.${versionId}`, {
+      method: 'DELETE',
+      token: SERVICE,
+      key: SERVICE,
+      headers: { Prefer: 'return=minimal' },
+    })
+    await api(`/rest/v1/app_versions?id=eq.${versionId}`, {
+      method: 'DELETE',
+      token: SERVICE,
+      key: SERVICE,
+      headers: { Prefer: 'return=minimal' },
+    })
+  }
+
+  if (currentVersionBeforeTest) {
+    await api(`/rest/v1/global_settings?key=eq.current_version`, {
+      method: 'PATCH',
+      token: SERVICE,
+      key: SERVICE,
+      body: { value: currentVersionBeforeTest },
+      headers: { Prefer: 'return=minimal' },
+    })
+  }
 
   for (const { bucket, path } of uploadedObjects) {
     await removeObject(bucket, path)
@@ -830,6 +857,165 @@ async function run() {
     !clientPushAttempt.ok,
     'Una cuenta normal no puede llamar a la función interna de push',
   )
+
+  const archivedNoticeId = await insertAsService('notices', {
+    title_es: 'Aviso archivado',
+    title_en: 'Archived notice',
+    body_es: 'Este aviso ya terminó.',
+    body_en: 'This notice has ended.',
+    severity: 'info',
+    starts_at: new Date(Date.now() - 3_600_000).toISOString(),
+    is_active: false,
+  })
+  const archivedAsA = await api(
+    `/rest/v1/notices?id=eq.${archivedNoticeId}&select=id`,
+    { token: a.token, key: ANON },
+  )
+  assert(
+    archivedAsA.ok && archivedAsA.data?.length === 1,
+    'A puede leer el historial de avisos',
+  )
+
+  const archivedAsAnon = await api(
+    `/rest/v1/notices?id=eq.${archivedNoticeId}&select=id`,
+    { token: ANON, key: ANON },
+  )
+  assert(
+    archivedAsAnon.ok && archivedAsAnon.data?.length === 0,
+    'Un invitado no ve avisos archivados',
+  )
+
+  const readInsert = await api('/rest/v1/announcement_reads', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
+      user_id: a.id,
+      announcement_id: archivedNoticeId,
+      read_at: new Date().toISOString(),
+      dismissed_at: new Date().toISOString(),
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(readInsert.ok, 'A puede guardar un aviso como leído o descartado')
+
+  const crossRead = await api(
+    `/rest/v1/announcement_reads?announcement_id=eq.${archivedNoticeId}&select=announcement_id`,
+    { token: b.token, key: ANON },
+  )
+  assert(
+    crossRead.ok && crossRead.data?.length === 0,
+    'B no puede leer los descartes de A',
+  )
+
+  const readForB = await api('/rest/v1/announcement_reads', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
+      user_id: b.id,
+      announcement_id: archivedNoticeId,
+    },
+    headers: { Prefer: 'return=minimal' },
+  })
+  assert(!readForB.ok, 'A no puede crear descartes para B')
+
+  const noticeDelete = await api(
+    `/rest/v1/notices?id=eq.${archivedNoticeId}`,
+    {
+      method: 'DELETE',
+      token: SERVICE,
+      key: SERVICE,
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(noticeDelete.ok, 'La limpieza del aviso de prueba funciona')
+
+  const seedVersion = await api(
+    '/rest/v1/app_versions?version=eq.0.1.0&select=id',
+    { token: SERVICE, key: SERVICE },
+  )
+  const seedVersionId = seedVersion.data?.[0]?.id
+  const seenInsert = await api('/rest/v1/user_version_seen', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
+      user_id: a.id,
+      version_id: seedVersionId,
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(seenInsert.ok, 'A puede marcar una versión como vista')
+
+  const crossSeen = await api(
+    `/rest/v1/user_version_seen?version_id=eq.${seedVersionId}&select=version_id`,
+    { token: b.token, key: ANON },
+  )
+  assert(
+    crossSeen.ok && crossSeen.data?.length === 0,
+    'B no puede leer las versiones vistas de A',
+  )
+
+  const testVersion = `9.9.9-rls-${Date.now()}`
+  const versionBefore = await api(
+    '/rest/v1/global_settings?key=eq.current_version&select=value',
+    { token: SERVICE, key: SERVICE },
+  )
+  currentVersionBeforeTest = versionBefore.data?.[0]?.value ?? '0.1.0'
+  const versionId = await insertAsService('app_versions', {
+    version: testVersion,
+    notes_es: 'Versión de prueba',
+    notes_en: 'Test version',
+    changelog_md: '## Prueba\n\n- Aviso automático.',
+    changelog_md_en: '## Test\n\n- Automatic notice.',
+    is_stable: true,
+    released_at: new Date().toISOString(),
+  })
+  assert(Boolean(versionId), 'Se publica una versión estable de prueba')
+  if (versionId) createdVersions.push(versionId)
+
+  const versionNotifications = await api(
+    `/rest/v1/notifications?select=type,category,data,link_url&user_id=eq.${a.id}&order=created_at.desc&limit=50`,
+    { token: a.token, key: ANON },
+  )
+  const versionNotice = versionNotifications.data?.find(
+    (notice) => notice.data?.version_id === versionId,
+  )
+  assert(
+    versionNotice?.category === 'updates' &&
+      versionNotice?.link_url?.includes('/whats-new?version='),
+    'Publicar una versión crea un aviso de actualización',
+  )
+
+  const currentVersion = await api(
+    '/rest/v1/global_settings?key=eq.current_version&select=value',
+    { token: SERVICE, key: SERVICE },
+  )
+  assert(
+    currentVersion.ok && currentVersion.data?.[0]?.value === testVersion,
+    'La versión publicada actualiza current_version',
+  )
+
+  await api(`/rest/v1/notifications?data->>version_id=eq.${versionId}`, {
+    method: 'DELETE',
+    token: SERVICE,
+    key: SERVICE,
+    headers: { Prefer: 'return=minimal' },
+  })
+  await api(`/rest/v1/app_versions?id=eq.${versionId}`, {
+    method: 'DELETE',
+    token: SERVICE,
+    key: SERVICE,
+    headers: { Prefer: 'return=minimal' },
+  })
+  await api(`/rest/v1/global_settings?key=eq.current_version`, {
+    method: 'PATCH',
+    token: SERVICE,
+    key: SERVICE,
+    body: { value: '0.1.0' },
+    headers: { Prefer: 'return=minimal' },
+  })
 
   const ticketId = await insertRow(
     'support_tickets',

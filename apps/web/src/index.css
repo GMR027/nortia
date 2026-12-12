@@ -1,3 +1,100 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
 @config "../tailwind.config.ts";
+
+/* Markdown del changelog de versiones. */
+.changelog > :first-child {
+  margin-top: 0;
+}
+
+.changelog h1,
+.changelog h2,
+.changelog h3 {
+  color: var(--nortia-color-map-text);
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.changelog h1 {
+  font-size: var(--nortia-text-title);
+}
+
+.changelog h2 {
+  font-size: var(--nortia-text-body-lg);
+}
+
+.changelog h3 {
+  font-size: var(--nortia-text-body);
+}
+
+.changelog p,
+.changelog li {
+  color: var(--nortia-color-map-muted);
+  font-size: var(--nortia-text-body);
+  line-height: 1.65;
+}
+
+.changelog p {
+  margin: 0.5rem 0;
+}
+
+.changelog ul,
+.changelog ol {
+  margin: 0.5rem 0;
+  padding-left: 1.35rem;
+}
+
+.changelog ul {
+  list-style: disc;
+}
+
+.changelog ol {
+  list-style: decimal;
+}
+
+.changelog li {
+  margin: 0.25rem 0;
+}
+
+.changelog a {
+  color: var(--nortia-color-mercedes-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.changelog strong {
+  color: var(--nortia-color-map-text);
+}
+
+.changelog code {
+  border: 1px solid var(--nortia-color-map-border);
+  border-radius: 0.35rem;
+  background: var(--nortia-color-map-primary);
+  color: var(--nortia-color-map-text);
+  font-size: 0.9em;
+  padding: 0.1rem 0.3rem;
+}
+
+.changelog pre {
+  overflow-x: auto;
+  border: 1px solid var(--nortia-color-map-border);
+  border-radius: 0.75rem;
+  background: var(--nortia-color-map-primary);
+  margin: 0.75rem 0;
+  padding: 0.9rem;
+}
+
+.changelog pre code {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.changelog blockquote {
+  border-left: 3px solid var(--nortia-color-mercedes-accent);
+  color: var(--nortia-color-map-muted);
+  margin: 0.75rem 0;
+  padding-left: 0.9rem;
+}

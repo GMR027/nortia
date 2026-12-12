@@ -13,6 +13,7 @@ export const NAMESPACES = [
   'navigation',
   'settings',
   'notifications',
+  'announcements',
   'legal',
   'errors',
   'tracks',
