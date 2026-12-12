@@ -169,9 +169,9 @@ test('recorridos: se guardan sin internet y se sincronizan al volver', async ({
     await context.grantPermissions(['geolocation'])
     await context.setGeolocation({ latitude: 24.1426, longitude: -110.3128 })
     await login(page, email)
-    await page.goto('/tracks')
+    await page.goto('/tracks/record')
     await expect(
-      page.getByRole('heading', { name: 'Recorridos', exact: true }),
+      page.getByRole('heading', { name: 'Grabar recorrido' }),
     ).toBeVisible()
 
     await page.getByLabel('Nombre').fill('Recorrido de prueba')
@@ -184,6 +184,9 @@ test('recorridos: se guardan sin internet y se sincronizan al volver', async ({
 
     await context.setOffline(true)
     await page.getByRole('button', { name: 'Detener y guardar' }).click()
+    await expect(
+      page.getByRole('heading', { name: 'Recorridos', exact: true }),
+    ).toBeVisible({ timeout: 20_000 })
     await expect(page.getByText('Recorrido de prueba')).toBeVisible({
       timeout: 20_000,
     })

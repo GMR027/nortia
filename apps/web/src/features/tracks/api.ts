@@ -2,21 +2,20 @@ import { useQuery } from '@tanstack/react-query'
 import { offlineStaleTime } from '../../lib/queryClient'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
+import { trackEwkt } from './trackGeometry'
 import type { LocalTrack, ServerTrack, TrackMode } from './types'
 
 export const TRACKS_QUERY_KEY = 'tracks'
 
 function trackPath(points: Array<[number, number]>): string {
-  return `SRID=4326;LINESTRING(${points
-    .map(([lng, lat]) => `${lng.toFixed(6)} ${lat.toFixed(6)}`)
-    .join(',')})`
+  return trackEwkt(points)
 }
 
 export async function fetchTracks(): Promise<ServerTrack[]> {
   const { data, error } = await supabase
     .from('tracks')
     .select(
-      'id,name,mode,started_at,ended_at,distance_m,duration_s,created_at',
+      'id,name,mode,started_at,ended_at,distance_m,ascent_m,duration_s,elevation_profile,created_at',
     )
     .order('started_at', { ascending: false })
 
@@ -37,7 +36,9 @@ export async function insertTrack(
       started_at: track.startedAt,
       ended_at: track.endedAt,
       distance_m: track.distanceM,
+      ascent_m: track.ascentM,
       duration_s: track.durationS,
+      elevation_profile: track.elevationProfile,
       path: trackPath(track.points),
     },
     { onConflict: 'id' },

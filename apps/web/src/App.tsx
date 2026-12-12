@@ -54,6 +54,8 @@ import { LegalReacceptanceModal } from './features/legal/LegalReacceptanceModal'
 import { WhatsNewPage } from './features/versions/WhatsNewPage'
 import { UpdateRequiredModal } from './features/versions/UpdateRequiredModal'
 import { TracksPage } from './features/tracks/TracksPage'
+import { TrackRecordPage } from './features/tracks/TrackRecordPage'
+import { TrackDetailPage } from './features/tracks/TrackDetailPage'
 import { JunctionViewPreferencesProvider } from './features/navigation/JunctionViewPreferencesContext'
 import { UserPreferencesProvider } from './features/settings/UserPreferencesContext'
 
@@ -125,6 +127,26 @@ export default function App() {
                         <RequireAuth>
                           <OnboardingGuard>
                             <TracksPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/tracks/record"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <TrackRecordPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/tracks/:id"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <TrackDetailPage />
                           </OnboardingGuard>
                         </RequireAuth>
                       }

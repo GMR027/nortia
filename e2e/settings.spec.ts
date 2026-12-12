@@ -309,7 +309,7 @@ test('ajustes: rendimiento, accesibilidad y privacidad persisten', async ({
     ).toMatchObject({ location_consent: false })
     expect(await getProfileVisibility(userId)).toBe('public')
 
-    await page.goto('/tracks')
+    await page.goto('/tracks/record')
     await page.getByRole('button', { name: 'Empezar a grabar' }).click()
     await expect(
       page.getByText(

@@ -666,6 +666,25 @@ begin
     raise exception 'Falta el estado flagged. Aplica la migración 0017.';
   end if;
 
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'tracks'
+      and column_name in ('ascent_m', 'elevation_profile')
+  ) < 2 then
+    raise exception 'Faltan ascent_m y elevation_profile en tracks. Aplica la migración 0031.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'tracks_elevation_profile_check'
+      and conrelid = 'public.tracks'::regclass
+  ) then
+    raise exception 'Falta la validación del perfil de elevación. Aplica la migración 0031.';
+  end if;
+
   if to_regclass('storage.buckets') is null then
     raise exception 'Falta el esquema storage. Levanta Supabase con pnpm supabase:up.';
   end if;

@@ -318,6 +318,56 @@ async function run() {
   )
   await expectNoRows('tracks', trackId, b, 'Tracks')
 
+  const ownTrackElevation = await api(
+    `/rest/v1/tracks?id=eq.${trackId}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: {
+        ascent_m: 42.5,
+        elevation_profile: [
+          { lng: -110.3128, lat: 24.1426, ele: 100, d: 0 },
+          { lng: -110.31, lat: 24.1456, ele: 142.5, d: 380 },
+        ],
+      },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    ownTrackElevation.ok &&
+      ownTrackElevation.data?.[0]?.ascent_m === 42.5 &&
+      ownTrackElevation.data?.[0]?.elevation_profile?.length === 2,
+    'A puede guardar ascenso y perfil de elevación',
+  )
+
+  const invalidAscent = await api(
+    `/rest/v1/tracks?id=eq.${trackId}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { ascent_m: -1 },
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(!invalidAscent.ok, 'ascent_m no puede ser negativo')
+
+  const invalidProfile = await api(
+    `/rest/v1/tracks?id=eq.${trackId}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { elevation_profile: {} },
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(
+    !invalidProfile.ok,
+    'elevation_profile debe ser un array JSON',
+  )
+
   const ownVehicle = await api(
     `/rest/v1/user_settings?user_id=eq.${a.id}`,
     {

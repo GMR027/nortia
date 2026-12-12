@@ -1,7 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useUserPreferences } from '../settings/UserPreferencesContext'
-import { distanceMeters, type LatLng } from '../navigation/geo'
-import type { RecordedTrack } from './types'
+import {
+  bearingDegrees,
+  distanceMeters,
+  type LatLng,
+} from '../navigation/geo'
+import { nextGpsMode, type GpsMode } from '../navigation/navigation'
+import {
+  ascentMeters,
+  buildElevationProfile,
+  trackDistanceM,
+  type ElevationSample,
+} from './trackGeometry'
+import type { RecordedTrack, TrackElevationPoint } from './types'
+
+export type RecorderStatus = 'idle' | 'recording' | 'paused'
 
 type RecorderError =
   | 'denied'
@@ -10,41 +23,207 @@ type RecorderError =
   | 'unsupported'
   | 'consent'
 
+const HIGH_OPTIONS: PositionOptions = {
+  enableHighAccuracy: true,
+  maximumAge: 0,
+  timeout: 12_000,
+}
+
+const LOW_OPTIONS: PositionOptions = {
+  enableHighAccuracy: false,
+  maximumAge: 3_000,
+  timeout: 15_000,
+}
+
+const MIN_STEP_M = 1
+
 function errorCode(error: GeolocationPositionError): RecorderError {
   if (error.code === error.PERMISSION_DENIED) return 'denied'
   if (error.code === error.POSITION_UNAVAILABLE) return 'unavailable'
   return 'timeout'
 }
 
+function elapsedSeconds(accumulatedMs: number, activeSince: number | null): number {
+  const active = activeSince === null ? 0 : Date.now() - activeSince
+  return Math.max(0, Math.floor((accumulatedMs + active) / 1000))
+}
+
 export function useTrackRecorder() {
   const { preferences, loading: preferencesLoading } = useUserPreferences()
   const locationConsent = preferences.locationConsent
-  const [recording, setRecording] = useState(false)
+  const [status, setStatus] = useState<RecorderStatus>('idle')
   const [points, setPoints] = useState<Array<[number, number]>>([])
   const [distanceM, setDistanceM] = useState(0)
   const [elapsedS, setElapsedS] = useState(0)
+  const [ascentM, setAscentM] = useState(0)
+  const [currentElevation, setCurrentElevation] = useState<number | null>(null)
+  const [gpsMode, setGpsMode] = useState<GpsMode>('high')
   const [error, setError] = useState<RecorderError | null>(null)
 
+  const statusRef = useRef<RecorderStatus>('idle')
   const watchRef = useRef<number | null>(null)
   const timerRef = useRef<number | null>(null)
   const startedAtRef = useRef<string | null>(null)
-  const startedMsRef = useRef<number | null>(null)
+  const activeStartedMsRef = useRef<number | null>(null)
+  const accumulatedMsRef = useRef(0)
   const pointsRef = useRef<Array<[number, number]>>([])
-  const lastRef = useRef<LatLng | null>(null)
+  const samplesRef = useRef<ElevationSample[]>([])
   const distanceRef = useRef(0)
+  const lastRef = useRef<LatLng | null>(null)
+  const lastHeadingRef = useRef<number | null>(null)
+  const straightSamplesRef = useRef(0)
+  const gpsModeRef = useRef<GpsMode>('high')
+  const skipFirstPointRef = useRef(false)
 
-  const clear = useCallback(() => {
+  const clearWatch = useCallback(() => {
     if (watchRef.current !== null) {
       navigator.geolocation.clearWatch(watchRef.current)
       watchRef.current = null
     }
+  }, [])
+
+  const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current)
       timerRef.current = null
     }
   }, [])
 
-  useEffect(() => clear, [clear])
+  const onPositionError = useCallback((problem: GeolocationPositionError) => {
+    setError(errorCode(problem))
+  }, [])
+
+  const handlePosition = useCallback((position: GeolocationPosition) => {
+    if (statusRef.current !== 'recording') return
+
+    const coords = position.coords
+    const current: LatLng = {
+      lat: coords.latitude,
+      lng: coords.longitude,
+    }
+    const previous = lastRef.current
+    const step = previous ? distanceMeters(previous, current) : 0
+
+    // Al reanudar, tomamos la nueva posición como referencia sin sumar el
+    // desplazamiento que ocurrió durante la pausa.
+    if (
+      previous === null &&
+      skipFirstPointRef.current &&
+      pointsRef.current.length > 0
+    ) {
+      lastRef.current = current
+      skipFirstPointRef.current = false
+      return
+    }
+
+    // Ignoramos el temblor del GPS cuando la persona está quieta.
+    if (previous && step < MIN_STEP_M) return
+
+    const rawHeading =
+      coords.heading !== null && Number.isFinite(coords.heading)
+        ? coords.heading
+        : null
+    const heading =
+      rawHeading ??
+      (previous && step > 0.5 ? bearingDegrees(previous, current) : null)
+    const nextMode = nextGpsMode(
+      gpsModeRef.current,
+      lastHeadingRef.current,
+      heading,
+      straightSamplesRef.current,
+    )
+
+    straightSamplesRef.current = nextMode.straightSamples
+    if (nextMode.mode !== gpsModeRef.current) {
+      gpsModeRef.current = nextMode.mode
+      setGpsMode(nextMode.mode)
+    }
+    if (heading !== null) lastHeadingRef.current = heading
+
+    if (previous) distanceRef.current += step
+    const altitude =
+      coords.altitude !== null &&
+      Number.isFinite(coords.altitude) &&
+      (coords.altitudeAccuracy === null || coords.altitudeAccuracy <= 50)
+        ? coords.altitude
+        : null
+
+    lastRef.current = current
+    pointsRef.current = [
+      ...pointsRef.current,
+      [current.lng, current.lat],
+    ]
+    samplesRef.current = [
+      ...samplesRef.current,
+      {
+        lng: current.lng,
+        lat: current.lat,
+        ele: altitude,
+        distanceM: distanceRef.current,
+      },
+    ]
+
+    setPoints(pointsRef.current)
+    setDistanceM(distanceRef.current)
+    setCurrentElevation(altitude)
+    setAscentM(ascentMeters(buildElevationProfile(samplesRef.current)))
+    setError(null)
+  }, [])
+
+  useEffect(() => {
+    if (status !== 'recording') {
+      clearWatch()
+      return
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setError('unsupported')
+      return
+    }
+
+    watchRef.current = navigator.geolocation.watchPosition(
+      handlePosition,
+      onPositionError,
+      gpsMode === 'high' ? HIGH_OPTIONS : LOW_OPTIONS,
+    )
+
+    return () => {
+      if (watchRef.current !== null) {
+        navigator.geolocation.clearWatch(watchRef.current)
+        watchRef.current = null
+      }
+    }
+  }, [clearWatch, gpsMode, handlePosition, onPositionError, status])
+
+  useEffect(() => {
+    if (status !== 'recording') {
+      clearTimer()
+      return
+    }
+
+    const tick = () => {
+      setElapsedS(
+        elapsedSeconds(
+          accumulatedMsRef.current,
+          activeStartedMsRef.current,
+        ),
+      )
+    }
+
+    tick()
+    timerRef.current = window.setInterval(tick, 1_000)
+    return () => {
+      clearTimer()
+    }
+  }, [clearTimer, status])
+
+  useEffect(
+    () => () => {
+      clearWatch()
+      clearTimer()
+    },
+    [clearTimer, clearWatch],
+  )
 
   const start = useCallback(() => {
     if (preferencesLoading || !locationConsent) {
@@ -57,98 +236,155 @@ export function useTrackRecorder() {
       return
     }
 
-    clear()
-    const now = new Date()
-    startedAtRef.current = now.toISOString()
-    startedMsRef.current = now.getTime()
+    clearWatch()
+    clearTimer()
+    const now = Date.now()
+    startedAtRef.current = new Date(now).toISOString()
+    activeStartedMsRef.current = now
+    accumulatedMsRef.current = 0
     pointsRef.current = []
-    lastRef.current = null
+    samplesRef.current = []
     distanceRef.current = 0
+    lastRef.current = null
+    lastHeadingRef.current = null
+    straightSamplesRef.current = 0
+    gpsModeRef.current = 'high'
+    skipFirstPointRef.current = false
+
+    statusRef.current = 'recording'
+    setStatus('recording')
+    setGpsMode('high')
     setPoints([])
     setDistanceM(0)
     setElapsedS(0)
+    setAscentM(0)
+    setCurrentElevation(null)
     setError(null)
-    setRecording(true)
+  }, [
+    clearTimer,
+    clearWatch,
+    locationConsent,
+    preferencesLoading,
+  ])
 
-    watchRef.current = navigator.geolocation.watchPosition(
-      (position) => {
-        const current: LatLng = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        }
-        const previous = lastRef.current
+  const pause = useCallback(() => {
+    if (statusRef.current !== 'recording') return
 
-        if (previous) {
-          const step = distanceMeters(previous, current)
-          if (step < 2) return
-          distanceRef.current += step
-          setDistanceM(distanceRef.current)
-        }
+    if (activeStartedMsRef.current !== null) {
+      accumulatedMsRef.current +=
+        Date.now() - activeStartedMsRef.current
+      activeStartedMsRef.current = null
+    }
 
-        lastRef.current = current
-        pointsRef.current = [
-          ...pointsRef.current,
-          [current.lng, current.lat],
-        ]
-        setPoints(pointsRef.current)
-        setError(null)
-      },
-      (problem) => setError(errorCode(problem)),
-      {
-        enableHighAccuracy: true,
-        maximumAge: 0,
-        timeout: 12_000,
-      },
+    statusRef.current = 'paused'
+    setStatus('paused')
+    setElapsedS(
+      elapsedSeconds(accumulatedMsRef.current, null),
     )
+  }, [])
 
-    timerRef.current = window.setInterval(() => {
-      if (startedMsRef.current === null) return
-      setElapsedS(
-        Math.max(0, Math.round((Date.now() - startedMsRef.current) / 1000)),
-      )
-    }, 1_000)
-  }, [clear, locationConsent, preferencesLoading])
+  const resume = useCallback(() => {
+    if (statusRef.current !== 'paused') return
+
+    lastRef.current = null
+    lastHeadingRef.current = null
+    straightSamplesRef.current = 0
+    gpsModeRef.current = 'high'
+    skipFirstPointRef.current = true
+    activeStartedMsRef.current = Date.now()
+
+    statusRef.current = 'recording'
+    setStatus('recording')
+    setGpsMode('high')
+    setError(null)
+  }, [])
 
   const stop = useCallback((): RecordedTrack | null => {
-    clear()
-    setRecording(false)
+    if (statusRef.current === 'idle') return null
 
-    if (pointsRef.current.length < 2 || startedAtRef.current === null) {
+    if (
+      statusRef.current === 'recording' &&
+      activeStartedMsRef.current !== null
+    ) {
+      accumulatedMsRef.current +=
+        Date.now() - activeStartedMsRef.current
+      activeStartedMsRef.current = null
+    }
+
+    statusRef.current = 'idle'
+    setStatus('idle')
+    clearWatch()
+    clearTimer()
+
+    const trackPoints = [...pointsRef.current]
+    const profile: TrackElevationPoint[] = buildElevationProfile(
+      samplesRef.current,
+    )
+    const durationS = Math.max(
+      1,
+      Math.floor(accumulatedMsRef.current / 1000),
+    )
+    setElapsedS(durationS)
+
+    if (trackPoints.length < 2 || startedAtRef.current === null) {
       setError('unavailable')
       return null
     }
 
-    const endedAt = new Date()
-    const startedMs = startedMsRef.current ?? endedAt.getTime()
-    const durationS = Math.max(1, Math.round((endedAt.getTime() - startedMs) / 1000))
+    const turfDistance = trackDistanceM(trackPoints)
+    const endedAt = new Date().toISOString()
+    lastRef.current = null
 
     return {
       startedAt: startedAtRef.current,
-      endedAt: endedAt.toISOString(),
-      distanceM: distanceRef.current,
+      endedAt,
+      distanceM:
+        turfDistance > 0 ? turfDistance : distanceRef.current,
+      ascentM: ascentMeters(profile),
       durationS,
-      points: pointsRef.current,
+      points: trackPoints,
+      elevationProfile: profile,
     }
-  }, [clear])
+  }, [clearTimer, clearWatch])
 
   const cancel = useCallback(() => {
-    clear()
-    setRecording(false)
+    clearWatch()
+    clearTimer()
+    statusRef.current = 'idle'
+    activeStartedMsRef.current = null
+    accumulatedMsRef.current = 0
+    pointsRef.current = []
+    samplesRef.current = []
+    distanceRef.current = 0
+    lastRef.current = null
+    lastHeadingRef.current = null
+    straightSamplesRef.current = 0
+    gpsModeRef.current = 'high'
+    skipFirstPointRef.current = false
+    setStatus('idle')
     setPoints([])
     setDistanceM(0)
     setElapsedS(0)
-    pointsRef.current = []
-    lastRef.current = null
-    distanceRef.current = 0
-  }, [clear])
+    setAscentM(0)
+    setCurrentElevation(null)
+    setGpsMode('high')
+    setError(null)
+  }, [clearTimer, clearWatch])
 
   return {
-    recording,
+    status,
+    recording: status === 'recording',
+    paused: status === 'paused',
     points,
     distanceM,
     elapsedS,
+    ascentM,
+    currentElevation,
+    gpsMode,
     error,
     start,
+    pause,
+    resume,
     stop,
     cancel,
   }

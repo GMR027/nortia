@@ -314,7 +314,14 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Si hay fotos pendientes, el panel avisa: **“Si borras la app o los datos del navegador, las fotos pendientes se perderán. Sincronízalas antes.”** También se avisa en el detalle y en Zona de peligro.
 - TanStack Query se persiste en IndexedDB; sin red, `staleTime` es infinito. Al volver la conexión, las consultas importantes se refrescan para no mostrar datos viejos.
 - Las fotos vistas se cachean como blobs para que el detalle siga completo sin red.
-- **Recorridos** permite grabar con GPS, ver distancia/duración/puntos y guardar. Si no hay red, queda **Pendiente** y se sincroniza al reconectar; luego aparece **Sincronizado**.
+- **Recorridos** separa la lista (`/tracks`) de la grabación (`/tracks/record`). La lista muestra tarjetas con distancia, duración, ascenso, fecha y estado **Pendiente / Sincronizado**.
+- La grabación permite pausar, reanudar y detener. La duración activa excluye las pausas. Los indicadores muestran distancia, duración, elevación actual, ascenso y puntos.
+- GPS adaptativo: precisión alta al girar y `enableHighAccuracy: false` con `maximumAge: 3000` en rectas para ahorrar batería.
+- Al detener se construye el LineString con Turf, se mide la distancia con Turf y se calcula el ascenso con histéresis para no sumar ruido.
+- La elevación sale de `coords.altitude`; si el dispositivo no la ofrece, se muestra **Sin datos** y no se inventa un perfil.
+- Pantalla encendida: la persona puede activar **Mantener pantalla encendida** (Wake Lock). Si lo desactiva, cambia de app o el sistema duerme la página, la grabación se pausa y se reanuda al volver. Una PWA no puede garantizar GPS con la pantalla apagada.
+- `/tracks/:id` muestra el trazado en un mini-mapa Mercedes. Cada segmento se colorea por pendiente: verde llano, ámbar moderado y rojo pronunciado, con leyenda textual. El gráfico de elevación usa Recharts y carga de forma diferida.
+- Si no hay red, el track queda **Pendiente** en IndexedDB y se sincroniza al reconectar; luego aparece **Sincronizado**.
 - Estados con texto además del color, botones de 44 px, foco visible y mensajes amables.
 
 ## 7. Accesibilidad

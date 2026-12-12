@@ -49,10 +49,15 @@ function track(overrides: Partial<LocalTrack> = {}): LocalTrack {
     startedAt: new Date().toISOString(),
     endedAt: new Date().toISOString(),
     distanceM: 120,
+    ascentM: 3,
     durationS: 60,
     points: [
       [-110.3, 24.1],
       [-110.31, 24.11],
+    ],
+    elevationProfile: [
+      { lng: -110.3, lat: 24.1, ele: 10, d: 0 },
+      { lng: -110.31, lat: 24.11, ele: 13, d: 120 },
     ],
     status: 'pending',
     error: null,

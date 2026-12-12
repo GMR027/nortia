@@ -188,10 +188,14 @@ recuperación de contraseña. No se envía nada a Internet.
    TanStack Query guarda en IndexedDB los lugares, categorías y ajustes para que
    la lista y el detalle sigan visibles sin red.
 
-   **Recorridos.** En **Recorridos** puedes grabar una caminata, paseo o ruta.
-   Si no hay internet, el recorrido se guarda en el dispositivo y se sincroniza
-   al reconectar. La lista muestra distancia, duración, fecha y estado
-   **Pendiente / Sincronizado**.
+   **Recorridos.** En **Recorridos** ves tus caminatas, paseos y rutas. El
+   botón **Grabar recorrido** abre `/tracks/record`, donde puedes pausar,
+   reanudar y detener. La grabación usa GPS adaptativo: precisión alta al girar
+   y `enableHighAccuracy: false` con `maximumAge: 3000` en rectas para ahorrar
+   batería. Si no hay internet, el recorrido se guarda en el dispositivo y se
+   sincroniza al reconectar. La lista muestra distancia, duración, ascenso,
+   fecha y estado **Pendiente / Sincronizado**. El detalle `/tracks/:id`
+   incluye el trazado coloreado por pendiente y un gráfico de elevación.
 
    **Notificaciones.** La campana del mapa muestra los avisos sin leer y se
    actualiza sola cuando llega uno nuevo. El panel agrupa por fecha y filtra
@@ -283,7 +287,7 @@ recuperación de contraseña. No se envía nada a Internet.
    ```
 
    `db:check` debe mostrar **22 tablas**, **12 categorías**, **4 ajustes**,
-   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **105
+   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **108
    comprobaciones** de seguridad y Storage. En Studio → Table Editor deben
    aparecer todas las tablas.
 
@@ -461,6 +465,7 @@ pnpm db:check
 | `0028_legal_acceptances.sql` | Reaceptación, hash de IP, textos legales bilingües y bloqueo de escritura directa de aceptaciones. |
 | `0029_settings_shell.sql` | Accesibilidad (`a11y_*`), consentimiento de ubicación y visibilidad privada/pública del perfil. |
 | `0030_marker_limits_storage.sql` | Escala del marcador 0.5–2.0 y bucket `markers` de 2 MB. |
+| `0031_track_elevation.sql` | `tracks.ascent_m`, perfil de elevación y exportación actualizada. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -527,7 +532,7 @@ la escala del marcador está entre 0.5 y 2.0, que las zonas privadas de mapas
 solo las ve su dueño, que las descargas sin conexión están aisladas por
 usuario, que los avisos y preferencias son privados y que la función de push
 respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
-**105 comprobaciones**.
+**108 comprobaciones**.
 
 ---
 
@@ -546,7 +551,9 @@ respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
 | `/places/new` | Cuenta verificada | Crear un lugar con mini-mapa y fotos. |
 | `/places/:id` | Dueño del lugar | Detalle, galería, edición y borrado. |
 | `/places/:id/edit` | Dueño del lugar | Editar los datos del lugar. |
-| `/tracks` | Cuenta verificada | Grabar y sincronizar recorridos. |
+| `/tracks` | Cuenta verificada | Lista de recorridos locales y sincronizados. |
+| `/tracks/record` | Cuenta verificada | Grabar con pausa, reanudación, elevación y ahorro de batería. |
+| `/tracks/:id` | Cuenta verificada | Detalle con polyline por pendiente y perfil de elevación. |
 | `/register` | Sin cuenta | Crear cuenta con correo y contraseña. |
 | `/verify` | Sin verificar | Explica el correo, reenvía el enlace y recibe la confirmación. |
 | `/login` | Sin cuenta | Entrar. |
@@ -796,7 +803,9 @@ al mapa.
 - Las fotos ya vistas se cachean como blobs en IndexedDB para que el detalle no
   muestre imágenes rotas sin red.
 - Los tracks se guardan en `idb-keyval` si no hay red o falla la subida. La
-  tabla `public.tracks` y sus políticas RLS ya existían; no hace falta migración.
+  tabla `public.tracks` guarda el LineString, distancia, ascenso, duración y
+  perfil de elevación; la sincronización los sube en orden después de lugares y
+  fotos.
 - Al llegar se muestra **“Has llegado”**.
 - Funciona para invitados y no guarda nada en la base de datos.
 
@@ -1035,7 +1044,9 @@ rendimiento de escritorio, rendimiento móvil, accesibilidad de escritorio,
 accesibilidad móvil, almacenamiento de escritorio, almacenamiento móvil,
 privacidad de escritorio, privacidad móvil, acerca de escritorio, acerca de
 móvil, vista de maniobra con preview de escritorio, vista de maniobra con
-preview móvil, ajustes del marcador de escritorio y ajustes del marcador móvil.
+preview móvil, ajustes del marcador de escritorio, ajustes del marcador móvil,
+grabar recorrido de escritorio, grabar recorrido móvil, detalle de recorrido de
+escritorio y detalle de recorrido móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -1356,6 +1367,8 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   `nortia://`. Para los datos sin conexión prueba la cola de fotos con
   `idb-keyval`, los borradores migrados, las fotos solo locales, la cola de
   tracks, la agregación del indicador y el filtro de persistencia de consultas.
+  Para tracks prueba la geometría Turf, el ascenso con histéresis, los niveles
+  de pendiente, el perfil de elevación y la normalización del trazado.
   Para los estilos prueba la jerarquía amarilla, las capas de etiquetas, el
   cielo/luz, los edificios y el halo de ruta. Para notificaciones prueba la
   agrupación por fecha, el contador sin leer, el filtrado por categorías
@@ -1364,7 +1377,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   descarte y las ventanas de fechas; para versiones prueba la comparación
   numérica, las betas y el umbral de actualización; para legal prueba la
   selección de la versión vigente y los documentos pendientes de aceptar. Son
-  **156 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  **162 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
   encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
@@ -1432,7 +1445,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
   ebici avisa sin bloquear. También recorre el shell de Ajustes en escritorio y
   móvil, guarda rendimiento, accesibilidad y privacidad, y comprueba que el
-  almacenamiento suma fotos y descargas reales. Son **63 pruebas E2E**. Para
+  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico. Son **64 pruebas E2E**. Para
   ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera
@@ -1477,7 +1490,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   restaura `current_version`. Para legal comprueba que los invitados pueden leer
   el historial, que el navegador no puede escribir aceptaciones, que
   `accept-legal` guarda un hash de IP, que una versión nueva conserva la
-  aceptación anterior y que B no lee las aceptaciones de A. Son **105
+  aceptación anterior y que B no lee las aceptaciones de A. Son **108
   comprobaciones**. Limpia todo al terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
