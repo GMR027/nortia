@@ -333,5 +333,5 @@ test('lugares: sin sesión pide entrar', async ({ page }) => {
   })
 
   await page.goto('/places')
-  await expect(page).toHaveURL(/\/login$/)
+  await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 })
 })

@@ -57,7 +57,9 @@
     "uploadingPhotos": "Subiendo fotos… {{done}} de {{total}}",
     "cancel": "Cancelar",
     "deletePhoto": "Quitar foto",
-    "existingPhotos": "Las fotos existentes se gestionan desde el detalle del lugar."
+    "existingPhotos": "Las fotos existentes se gestionan desde el detalle del lugar.",
+    "localOnly": "Solo local",
+    "localOnlyActive": "Solo local ✓"
   },
   "validation": {
     "nameRequired": "Escribe un título para el lugar.",
@@ -126,12 +128,23 @@
     "deleting": "Eliminando…",
     "edit": "Editar",
     "delete": "Eliminar",
-    "pendingPhotos": "Este lugar se subió, pero faltan fotos por subir."
+    "pendingPhotos": "Este lugar se subió, pero faltan fotos por subir.",
+    "photoLocalOnly": "Solo local",
+    "photoSync": "Sincronizar",
+    "photoUploadFailed": "Error",
+    "photoUploading": "Subiendo…",
+    "photoQueued": "Pendiente",
+    "photosQueued": "Fotos en cola. Se subirán en cuanto haya conexión.",
+    "photosQueuedOffline": "Fotos guardadas en este dispositivo. Se subirán al volver internet.",
+    "photosLocalOnly": "Fotos guardadas solo en este dispositivo.",
+    "localOnlyUpload": "Solo local",
+    "photosPendingWarning": "Si borras la app o los datos del navegador antes de sincronizar, estas fotos se perderán."
   },
   "map": {
     "myPlaces": "Mis lugares",
     "savedPlace": "Lugar guardado",
     "viewPlace": "Ver lugar",
     "pending": "Pendiente de subir"
-  }
+  },
+  "photosLocalOnly": "Solo en este dispositivo"
 }

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { offlineStaleTime } from '../../lib/queryClient'
 import { useAuth } from '../auth/AuthContext'
 import { fetchSavedPlace, fetchSavedPlaces } from './api'
 import { createSignedPhotoUrls } from './photos'
@@ -10,7 +11,9 @@ export function useSavedPlaces() {
     queryKey: ['saved-places', user?.id],
     queryFn: fetchSavedPlaces,
     enabled: Boolean(user) && isVerified,
-    staleTime: 30_000,
+    // Con persistencia, una lista vieja en IndexedDB no debe ocultar un lugar
+    // recién creado. Online se refresca al montar; offline se usa la caché.
+    staleTime: offlineStaleTime(0),
     refetchOnWindowFocus: true,
   })
 }
@@ -20,7 +23,7 @@ export function useSavedPlace(id: string | undefined) {
     queryKey: ['saved-place', id],
     queryFn: () => fetchSavedPlace(id as string),
     enabled: Boolean(id),
-    staleTime: 30_000,
+    staleTime: offlineStaleTime(0),
   })
 }
 
@@ -31,7 +34,7 @@ export function usePlacePhotoUrls(paths: string[]) {
     queryKey: ['place-photo-urls', uniquePaths],
     queryFn: () => createSignedPhotoUrls(uniquePaths),
     enabled: uniquePaths.length > 0,
-    staleTime: 50 * 60_000,
+    staleTime: offlineStaleTime(50 * 60_000),
     gcTime: 60 * 60_000,
     refetchOnWindowFocus: false,
   })

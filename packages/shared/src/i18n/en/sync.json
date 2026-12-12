@@ -1,0 +1,19 @@
+{
+  "pending_one": "{{count}} pending",
+  "pending_other": "{{count}} pending",
+  "syncing": "Syncing…",
+  "offline": "Offline",
+  "offlinePending_one": "Offline · {{count}} pending",
+  "offlinePending_other": "Offline · {{count}} pending",
+  "title": "Waiting to sync",
+  "subtitle": "This data is saved on this device.",
+  "places": "Places",
+  "photos": "Photos",
+  "tracks": "Tracks",
+  "localPhotos": "On this device only",
+  "syncNow": "Sync now",
+  "allDone": "Everything is synced",
+  "warningPhotos": "If you delete the app or the browser data, pending photos will be lost. Sync them first.",
+  "close": "Close",
+  "error": "We couldn't sync everything. Check your connection and try again."
+}

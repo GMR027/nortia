@@ -1,10 +1,10 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { PlaceDraft } from '../types'
+import type { StoredPlaceDraft } from '../types'
 
 type PlacesDB = DBSchema & {
   'place-drafts': {
     key: string
-    value: PlaceDraft
+    value: StoredPlaceDraft
     indexes: { 'by-user': string }
   }
 }
@@ -26,17 +26,23 @@ function getDatabase() {
   return databasePromise
 }
 
-export async function getPlaceDrafts(userId: string): Promise<PlaceDraft[]> {
+export async function getPlaceDrafts(
+  userId: string,
+): Promise<StoredPlaceDraft[]> {
   const database = await getDatabase()
   return database.getAllFromIndex('place-drafts', 'by-user', userId)
 }
 
-export async function getPlaceDraft(id: string): Promise<PlaceDraft | null> {
+export async function getPlaceDraft(
+  id: string,
+): Promise<StoredPlaceDraft | null> {
   const database = await getDatabase()
   return (await database.get('place-drafts', id)) ?? null
 }
 
-export async function putPlaceDraft(draft: PlaceDraft): Promise<void> {
+export async function putPlaceDraft(
+  draft: StoredPlaceDraft,
+): Promise<void> {
   const database = await getDatabase()
   await database.put('place-drafts', draft)
 }

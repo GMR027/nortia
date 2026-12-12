@@ -259,8 +259,20 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Los datos van a **Cache API**; el estilo offline usa `nortia://` para vector, satélite, DEM y glifos. La descarga incluye z6–14 vector, z6–13 satélite, z6–14 relieve y glifos.
 - Sin conexión, el mapa cambia solo al estilo offline y muestra el banner **Modo offline activo** con enlace **Gestionar**. Si no hay zonas, el banner invita a descargar.
 - Un service worker mínimo guarda el shell para recargar sin internet; no cachea Supabase, Valhalla, Overpass ni `/piper/`.
-- Las rutas, los lugares, las fotos y la cuenta siguen necesitando conexión; el aviso **Solo mapa** lo explica.
+- Las rutas y la cuenta siguen necesitando conexión; los lugares, las fotos y los recorridos se guardan y sincronizan.
 - Botones de 44 px, foco visible, alto contraste y estados con texto además del color.
+
+**Datos sin conexión:**
+
+- Los borradores de lugar guardan solo ids; los blobs de fotos viven en una cola **idb-keyval**. Los borradores antiguos se migran solos.
+- Cada foto puede ser **Solo local**: se marca con chip ámbar, no se sube y se puede pasar a **Sincronizar** después.
+- El detalle del lugar mezcla fotos del servidor, fotos pendientes y fotos solo locales. Las pendientes muestran **Pendiente** o **Error**; las locales, **Solo local**.
+- La barra superior muestra un chip **“N pendientes”** (o **“Sincronizando…”**) y abre un panel con lugares, fotos, tracks, fotos solo locales y **Sincronizar ahora**.
+- Si hay fotos pendientes, el panel avisa: **“Si borras la app o los datos del navegador, las fotos pendientes se perderán. Sincronízalas antes.”** También se avisa en el detalle y en Zona de peligro.
+- TanStack Query se persiste en IndexedDB; sin red, `staleTime` es infinito. Al volver la conexión, las consultas importantes se refrescan para no mostrar datos viejos.
+- Las fotos vistas se cachean como blobs para que el detalle siga completo sin red.
+- **Recorridos** permite grabar con GPS, ver distancia/duración/puntos y guardar. Si no hay red, queda **Pendiente** y se sincroniza al reconectar; luego aparece **Sincronizado**.
+- Estados con texto además del color, botones de 44 px, foco visible y mensajes amables.
 
 ## 7. Accesibilidad
 

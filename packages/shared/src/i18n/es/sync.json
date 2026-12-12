@@ -1,0 +1,19 @@
+{
+  "pending_one": "{{count}} pendiente",
+  "pending_other": "{{count}} pendientes",
+  "syncing": "Sincronizando…",
+  "offline": "Sin conexión",
+  "offlinePending_one": "Sin conexión · {{count}} pendiente",
+  "offlinePending_other": "Sin conexión · {{count}} pendientes",
+  "title": "Pendientes de sincronizar",
+  "subtitle": "Estos datos están guardados en este dispositivo.",
+  "places": "Lugares",
+  "photos": "Fotos",
+  "tracks": "Recorridos",
+  "localPhotos": "Solo en este dispositivo",
+  "syncNow": "Sincronizar ahora",
+  "allDone": "Todo sincronizado",
+  "warningPhotos": "Si borras la app o los datos del navegador, las fotos pendientes se perderán. Sincronízalas antes.",
+  "close": "Cerrar",
+  "error": "No pudimos sincronizar todo. Revisa tu conexión e inténtalo de nuevo."
+}

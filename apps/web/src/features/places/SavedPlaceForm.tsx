@@ -70,7 +70,7 @@ export function SavedPlaceForm({
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { user } = useAuth()
-  const { saveDraft } = useOfflinePlaces()
+  const { saveDraft, queuePhotos } = useOfflinePlaces()
   const placeIdRef = useRef(place?.id ?? crypto.randomUUID())
 
   const coords = initialCoordinates ?? defaultCoordinates()
@@ -180,6 +180,16 @@ export function SavedPlaceForm({
     setPhotos((current) => current.filter((photo) => photo.id !== id))
   }
 
+  const toggleLocalOnly = (id: string) => {
+    setPhotos((current) =>
+      current.map((photo) =>
+        photo.id === id
+          ? { ...photo, localOnly: !photo.localOnly }
+          : photo,
+      ),
+    )
+  }
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError(null)
@@ -225,22 +235,29 @@ export function SavedPlaceForm({
     }
 
     setBusy(true)
-    setProgress(photos.length ? { done: 0, total: photos.length } : null)
+    const localOnlyPhotos = photos.filter((photo) => photo.localOnly)
+    const uploadablePhotos = photos.filter((photo) => !photo.localOnly)
+    setProgress(
+      uploadablePhotos.length
+        ? { done: 0, total: uploadablePhotos.length }
+        : null,
+    )
 
     try {
       await saveMutation.mutateAsync(parsed.data)
 
-      if (photos.length) {
+      if (uploadablePhotos.length) {
         const uploaded = await uploadPlacePhotos(
           user.id,
           placeIdRef.current,
-          photos,
+          uploadablePhotos,
           (done, total) => setProgress({ done, total }),
         )
 
         if (uploaded.failed.length > 0) {
+          const pending = [...uploaded.failed, ...localOnlyPhotos]
           if (mode === 'create') {
-            await saveDraft(placeIdRef.current, parsed.data, uploaded.failed)
+            await saveDraft(placeIdRef.current, parsed.data, pending)
             await queryClient.invalidateQueries({
               queryKey: ['saved-places', user.id],
             })
@@ -249,11 +266,16 @@ export function SavedPlaceForm({
               state: { photosPending: true },
             })
           } else {
-            setPhotos(uploaded.failed)
+            await queuePhotos(placeIdRef.current, pending)
+            setPhotos([])
             setError('validation.photoUploadError')
           }
           return
         }
+      }
+
+      if (localOnlyPhotos.length) {
+        await queuePhotos(placeIdRef.current, localOnlyPhotos)
       }
 
       await queryClient.invalidateQueries({
@@ -261,6 +283,9 @@ export function SavedPlaceForm({
       })
       await queryClient.invalidateQueries({
         queryKey: ['saved-place', placeIdRef.current],
+      })
+      await queryClient.invalidateQueries({
+        queryKey: ['place-photo-urls'],
       })
 
       navigate(`/places/${placeIdRef.current}`, { replace: true })
@@ -460,6 +485,20 @@ export function SavedPlaceForm({
                 className="absolute right-1 top-1 grid size-8 place-items-center rounded-full bg-map-primary-strong/90 text-map-text shadow-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 <X aria-hidden="true" size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleLocalOnly(photo.id)}
+                aria-pressed={Boolean(photo.localOnly)}
+                className={`absolute inset-x-1 bottom-1 rounded-md px-1.5 py-1 text-xs font-semibold shadow-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                  photo.localOnly
+                    ? 'bg-mercedes-accent text-accent-contrast'
+                    : 'bg-map-primary-strong/90 text-map-text'
+                }`}
+              >
+                {photo.localOnly
+                  ? t('places:form.localOnlyActive')
+                  : t('places:form.localOnly')}
               </button>
             </div>
           ))}

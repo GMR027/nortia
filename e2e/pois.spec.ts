@@ -221,27 +221,31 @@ test('lugares: los grupos se abren al acercarse y el mapa se actualiza', async (
     )
     .toBeGreaterThan(0)
 
-  const cluster = await page.evaluate(() => {
-    const map = (window as unknown as {
-      __nortiaMap?: {
-        querySourceFeatures: (id: string) => Array<{
-          type: string
-          properties?: Record<string, unknown>
-          geometry: { type: string; coordinates: [number, number] }
-        }>
-        project: (coordinates: [number, number]) => { x: number; y: number }
-      }
-    }).__nortiaMap
-    if (!map) return null
+  let cluster: { x: number; y: number } | null = null
+  for (let attempt = 0; attempt < 20 && !cluster; attempt += 1) {
+    cluster = await page.evaluate(() => {
+      const map = (window as unknown as {
+        __nortiaMap?: {
+          querySourceFeatures: (id: string) => Array<{
+            type: string
+            properties?: Record<string, unknown>
+            geometry: { type: string; coordinates: [number, number] }
+          }>
+          project: (coordinates: [number, number]) => { x: number; y: number }
+        }
+      }).__nortiaMap
+      if (!map) return null
 
-    const feature = map
-      .querySourceFeatures('nortia-pois')
-      .find((item) => item.properties?.cluster)
-    if (!feature || feature.geometry.type !== 'Point') return null
+      const feature = map
+        .querySourceFeatures('nortia-pois')
+        .find((item) => item.properties?.cluster)
+      if (!feature || feature.geometry.type !== 'Point') return null
 
-    const point = map.project(feature.geometry.coordinates)
-    return { x: point.x, y: point.y }
-  })
+      const point = map.project(feature.geometry.coordinates)
+      return { x: point.x, y: point.y }
+    })
+    if (!cluster) await page.waitForTimeout(250)
+  }
 
   expect(cluster).not.toBeNull()
   const zoomBefore = await page.evaluate(

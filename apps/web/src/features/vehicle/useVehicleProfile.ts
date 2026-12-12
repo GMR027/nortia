@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { offlineStaleTime } from '../../lib/queryClient'
 import { useAuth } from '../auth/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { parseVehicleProfile } from './schema'
@@ -27,6 +28,7 @@ export function useVehicleProfile() {
       if (error) throw error
       return parseVehicleProfile(data?.vehicle_profile)
     },
+    staleTime: offlineStaleTime(0),
   })
 
   return {

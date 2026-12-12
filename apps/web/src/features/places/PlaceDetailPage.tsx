@@ -1,10 +1,15 @@
 import {
+  useEffect,
   useRef,
   useState,
   type ChangeEvent,
 } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  useIsRestoring,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import {
   Edit3,
   Plus,
@@ -21,7 +26,6 @@ import {
   categoryName,
   usePOICategories,
 } from '../pois/categories'
-import { BlobPhoto } from './BlobPhoto'
 import { ConfirmDialog } from './ConfirmDialog'
 import {
   deleteSavedPlace,
@@ -29,13 +33,16 @@ import {
   setPlaceFavorite,
   softDeletePhoto,
 } from './api'
-import { isNetworkError, placeErrorKey } from './errors'
+import { placeErrorKey } from './errors'
 import { PhotoGallery, type GalleryPhoto } from './PhotoGallery'
 import { PhotoLightbox } from './PhotoLightbox'
 import { useOfflinePlaces } from './OfflinePlacesContext'
 import { usePlacePhotoUrls, useSavedPlace } from './hooks'
-import { compressPlacePhoto, removePhotoObjects, uploadPlacePhotos } from './photos'
+import { deletePlacePhotoBlob } from './photoCache'
+import { compressPlacePhoto, removePhotoObjects } from './photos'
+import { QueuedPhotoGrid } from './QueuedPhotoGrid'
 import { ReportPhotoDialog } from './ReportPhotoDialog'
+import { SyncIndicator } from '../sync/SyncIndicator'
 import type { PendingPhoto, PlaceDraft } from './types'
 import { MAX_PLACE_PHOTOS } from './types'
 
@@ -46,7 +53,18 @@ type DetailState = {
 function PendingDraftDetail({ draft }: { draft: PlaceDraft }) {
   const { t } = useTranslation('places')
   const { locale } = useLocale()
-  const { syncing, syncNow, removeDraft } = useOfflinePlaces()
+  const {
+    queuedPhotos,
+    syncing,
+    syncNow,
+    removeDraft,
+    removeQueuedPhoto,
+    setPhotoLocalOnly,
+    retryPhoto,
+  } = useOfflinePlaces()
+  const draftPhotos = queuedPhotos.filter(
+    (photo) => photo.placeId === draft.id,
+  )
   const categoriesQuery = usePOICategories()
   const categories = categoriesQuery.data ?? FALLBACK_POI_CATEGORIES
   const category = categories.find(
@@ -111,21 +129,23 @@ function PendingDraftDetail({ draft }: { draft: PlaceDraft }) {
 
         <section className="mt-6">
           <h2 className="text-title font-semibold">{t('detail.photosTitle')}</h2>
-          {draft.photos.length ? (
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {draft.photos.map((photo) => (
-                <div
-                  key={photo.id}
-                  className="aspect-square overflow-hidden rounded-lg border border-map-border bg-map-primary"
-                >
-                  <BlobPhoto
-                    photo={photo}
-                    alt={t('detail.photoAlt', { name: draft.payload.name })}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-              ))}
-            </div>
+          {draftPhotos.length ? (
+            <>
+              <QueuedPhotoGrid
+                photos={draftPhotos}
+                placeName={draft.payload.name}
+                onToggleLocal={(photoId, localOnly) =>
+                  void setPhotoLocalOnly(photoId, localOnly)
+                }
+                onRemove={(photoId) => void removeQueuedPhoto(photoId)}
+                onRetry={(photoId) => void retryPhoto(photoId)}
+              />
+              {draftPhotos.some((photo) => !photo.localOnly) ? (
+                <p className="mt-2 text-sm leading-snug text-warning">
+                  {t('detail.photosPendingWarning')}
+                </p>
+              ) : null}
+            </>
           ) : (
             <p className="mt-2 text-base text-map-muted">{t('detail.noPhotos')}</p>
           )}
@@ -174,9 +194,21 @@ export function PlaceDetailPage() {
   const location = useLocation()
   const state = location.state as DetailState
   const queryClient = useQueryClient()
+  const isRestoring = useIsRestoring()
   const { user } = useAuth()
   const placeQuery = useSavedPlace(id)
-  const { drafts, syncing, syncNow, removeDraft } = useOfflinePlaces()
+  const {
+    drafts,
+    queuedPhotos,
+    syncing,
+    syncNow,
+    removeDraft,
+    queuePhotos,
+    removeQueuedPhoto,
+    removePhotosForPlace,
+    setPhotoLocalOnly,
+    retryPhoto,
+  } = useOfflinePlaces()
   const draft = drafts.find((item) => item.id === id)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
@@ -184,8 +216,7 @@ export function PlaceDetailPage() {
   const [reportPhotoId, setReportPhotoId] = useState<string | null>(null)
   const [confirmDeletePlace, setConfirmDeletePlace] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null)
+  const [localOnlyUpload, setLocalOnlyUpload] = useState(false)
   const [notice, setNotice] = useState<string | null>(
     state?.photosPending ? 'detail.pendingPhotos' : null,
   )
@@ -199,6 +230,19 @@ export function PlaceDetailPage() {
 
   const place = placeQuery.data
   const photos = place?.photos ?? []
+  const queuedForPlace = queuedPhotos.filter(
+    (photo) => photo.placeId === id,
+  )
+
+  useEffect(() => {
+    if (
+      (notice === 'detail.photosQueued' ||
+        notice === 'detail.photosQueuedOffline') &&
+      !queuedForPlace.some((photo) => !photo.localOnly)
+    ) {
+      setNotice(null)
+    }
+  }, [notice, queuedForPlace])
   const photoPaths = photos.map((photo) => photo.object_path)
   const { data: photoUrls = {} } = usePlacePhotoUrls(photoPaths)
   const gallery: GalleryPhoto[] = photos.map((photo) => ({
@@ -219,7 +263,11 @@ export function PlaceDetailPage() {
   })
 
   const photoDeleteMutation = useMutation({
-    mutationFn: (photoId: string) => softDeletePhoto(photoId),
+    mutationFn: async (photoId: string) => {
+      const path = photos.find((photo) => photo.id === photoId)?.object_path
+      await softDeletePhoto(photoId)
+      if (path) await deletePlacePhotoBlob(path)
+    },
     onSuccess: async () => {
       setLightboxIndex(null)
       setNotice('detail.photoRemoved')
@@ -235,60 +283,47 @@ export function PlaceDetailPage() {
     event.target.value = ''
     if (!files.length || !user || !place) return
 
-    if (!navigator.onLine) {
-      setError('validation.networkError')
+    const remaining =
+      MAX_PLACE_PHOTOS - photos.length - queuedForPlace.length
+    if (remaining <= 0) {
+      setError('validation.photoLimit')
       return
     }
-
-    const remaining = MAX_PLACE_PHOTOS - photos.length
     if (files.length > remaining) setError('validation.photoLimit')
 
-    setUploading(true)
     setError(null)
     const next: PendingPhoto[] = []
 
+    for (const file of files.slice(0, remaining)) {
+      try {
+        const compressed = await compressPlacePhoto(file)
+        next.push({
+          id: crypto.randomUUID(),
+          blob: compressed,
+          fileName: compressed.name,
+          mimeType: compressed.type || 'image/jpeg',
+          sizeBytes: compressed.size,
+          localOnly: localOnlyUpload,
+        })
+      } catch (photoError) {
+        setError(placeErrorKey(photoError, 'photoError'))
+      }
+    }
+
+    if (!next.length) return
+
     try {
-      for (const file of files.slice(0, remaining)) {
-        try {
-          const compressed = await compressPlacePhoto(file)
-          next.push({
-            id: crypto.randomUUID(),
-            blob: compressed,
-            fileName: compressed.name,
-            mimeType: compressed.type || 'image/jpeg',
-            sizeBytes: compressed.size,
-          })
-        } catch (photoError) {
-          setError(placeErrorKey(photoError, 'photoError'))
-        }
-      }
-
-      if (!next.length) return
-
-      setUploadProgress({ done: 0, total: next.length })
-      const result = await uploadPlacePhotos(
-        user.id,
-        place.id,
-        next,
-        (done, total) => setUploadProgress({ done, total }),
+      await queuePhotos(place.id, next)
+      setNotice(
+        localOnlyUpload
+          ? 'detail.photosLocalOnly'
+          : navigator.onLine
+            ? 'detail.photosQueued'
+            : 'detail.photosQueuedOffline',
       )
-
-      if (result.failed.length) {
-        setError('validation.photoUploadError')
-      } else {
-        setNotice(null)
-      }
-
       await invalidate()
-    } catch (uploadError) {
-      setError(
-        isNetworkError(uploadError)
-          ? 'validation.networkError'
-          : placeErrorKey(uploadError, 'photoUploadError'),
-      )
-    } finally {
-      setUploading(false)
-      setUploadProgress(null)
+    } catch {
+      setError('validation.saveError')
     }
   }
 
@@ -300,7 +335,9 @@ export function PlaceDetailPage() {
     try {
       const paths = await fetchPlacePhotoPaths(place.id)
       await removePhotoObjects(paths)
+      await Promise.all(paths.map(deletePlacePhotoBlob))
       await deleteSavedPlace(place.id)
+      await removePhotosForPlace(place.id)
       if (draft) await removeDraft(draft.id)
       await queryClient.invalidateQueries({
         queryKey: ['saved-places', user.id],
@@ -313,7 +350,9 @@ export function PlaceDetailPage() {
     }
   }
 
-  if (placeQuery.isLoading) return <FullPageLoading />
+  if (placeQuery.isLoading || (isRestoring && !placeQuery.data)) {
+    return <FullPageLoading />
+  }
 
   if (!place) {
     if (draft) return <PendingDraftDetail draft={draft} />
@@ -376,6 +415,7 @@ export function PlaceDetailPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <SyncIndicator />
               <button
                 type="button"
                 onClick={() => favoriteMutation.mutate(!place.is_favorite)}
@@ -422,14 +462,21 @@ export function PlaceDetailPage() {
           </p>
         ) : null}
 
-        {state?.photosPending && draft && place ? (
+        {place &&
+        queuedForPlace.some(
+          (photo) => !photo.localOnly && photo.status !== 'uploading',
+        ) ? (
           <button
             type="button"
             onClick={() => void syncNow()}
-            disabled={syncing}
+            disabled={syncing || !navigator.onLine}
             className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border px-4 text-base font-semibold text-map-text hover:border-mercedes-blue-gray focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
           >
-            <RefreshCw aria-hidden="true" size={17} />
+            <RefreshCw
+              aria-hidden="true"
+              size={17}
+              className={syncing ? 'animate-spin' : ''}
+            />
             {syncing ? t('retrying') : t('retry')}
           </button>
         ) : null}
@@ -446,24 +493,29 @@ export function PlaceDetailPage() {
         <section className="mt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-title font-semibold">{t('detail.photosTitle')}</h2>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-base text-map-muted">
-                {photos.length} / {MAX_PLACE_PHOTOS}
+                {photos.length + queuedForPlace.length} / {MAX_PLACE_PHOTOS}
               </span>
+              <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border bg-map-primary px-3 text-sm font-semibold text-map-text">
+                <input
+                  type="checkbox"
+                  checked={localOnlyUpload}
+                  onChange={(event) => setLocalOnlyUpload(event.target.checked)}
+                  className="size-5 accent-mercedes-accent"
+                />
+                {t('detail.localOnlyUpload')}
+              </label>
               <button
                 type="button"
                 onClick={() => photoInputRef.current?.click()}
-                disabled={uploading || photos.length >= MAX_PLACE_PHOTOS}
+                disabled={
+                  photos.length + queuedForPlace.length >= MAX_PLACE_PHOTOS
+                }
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-mercedes-accent px-4 text-base font-semibold text-accent-contrast hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {uploading ? (
-                  <RefreshCw aria-hidden="true" size={18} className="animate-spin" />
-                ) : (
-                  <Plus aria-hidden="true" size={18} />
-                )}
-                {uploading && uploadProgress
-                  ? t('form.uploadingPhotos', uploadProgress)
-                  : t('detail.addPhotos')}
+                <Plus aria-hidden="true" size={18} />
+                {t('detail.addPhotos')}
               </button>
             </div>
           </div>
@@ -475,6 +527,22 @@ export function PlaceDetailPage() {
               onOpen={setLightboxIndex}
             />
           </div>
+
+          <QueuedPhotoGrid
+            photos={queuedForPlace}
+            placeName={place.name}
+            onToggleLocal={(photoId, localOnly) =>
+              void setPhotoLocalOnly(photoId, localOnly)
+            }
+            onRemove={(photoId) => void removeQueuedPhoto(photoId)}
+            onRetry={(photoId) => void retryPhoto(photoId)}
+          />
+
+          {queuedForPlace.some((photo) => !photo.localOnly) ? (
+            <p className="mt-2 text-sm leading-snug text-warning">
+              {t('detail.photosPendingWarning')}
+            </p>
+          ) : null}
 
           <input
             ref={photoInputRef}

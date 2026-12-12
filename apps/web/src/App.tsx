@@ -1,6 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { LocaleGate } from '@nortia/shared/i18n'
+import {
+  QUERY_CACHE_BUSTER,
+  queryClient,
+  queryPersister,
+  shouldPersistQuery,
+} from './lib/queryClient'
+import { QueryCacheReset } from './lib/QueryCacheReset'
 import { AuthProvider } from './features/auth/AuthContext'
 import { RequireAuth } from './features/auth/RequireAuth'
 import { RegisterPage } from './features/auth/pages/RegisterPage'
@@ -32,23 +39,26 @@ import { MapSettingsPage } from './features/settings/MapSettingsPage'
 import { VehicleSettingsPage } from './features/settings/VehicleSettingsPage'
 import { VoiceSettingsPage } from './features/settings/VoiceSettingsPage'
 import { OfflineSettingsPage } from './features/settings/OfflineSettingsPage'
+import { TracksPage } from './features/tracks/TracksPage'
 import { JunctionViewPreferencesProvider } from './features/navigation/JunctionViewPreferencesContext'
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      refetchOnWindowFocus: false,
-    },
-  },
-})
 
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={{
+        persister: queryPersister,
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        buster: QUERY_CACHE_BUSTER,
+        dehydrateOptions: {
+          shouldDehydrateQuery: shouldPersistQuery,
+        },
+      }}
+    >
       <BrowserRouter>
         <LocaleGate>
           <AuthProvider>
+            <QueryCacheReset />
             <OfflineMapProvider>
               <OfflinePlacesProvider>
                 <MapPreferencesProvider>
@@ -85,6 +95,16 @@ export default function App() {
                         <RequireAuth>
                           <OnboardingGuard>
                             <PlacesListPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/tracks"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <TracksPage />
                           </OnboardingGuard>
                         </RequireAuth>
                       }
@@ -235,6 +255,6 @@ export default function App() {
           </AuthProvider>
         </LocaleGate>
       </BrowserRouter>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   )
 }

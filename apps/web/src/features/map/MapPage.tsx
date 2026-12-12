@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Attribution } from '../../components/Attribution'
 import { useAuth } from '../auth/AuthContext'
 import { OfflineBanner } from '../offline/OfflineBanner'
+import { SyncIndicator } from '../sync/SyncIndicator'
 import { SavedPlacesLayer } from '../places/SavedPlacesLayer'
 import { POICard } from '../pois/POICard'
 import { POIFiltersPanel } from '../pois/POIFiltersPanel'
@@ -56,7 +57,7 @@ function SelectionCard() {
 }
 
 export function MapPage() {
-  const { t } = useTranslation(['map', 'places', 'routing'])
+  const { t } = useTranslation(['map', 'places', 'routing', 'tracks'])
   const navigate = useNavigate()
   const { isGuest, isVerified } = useAuth()
   const { selectedPoint } = useMap()
@@ -129,6 +130,12 @@ export function MapPage() {
               >
                 {t('places:map.myPlaces')}
               </Link>
+              <Link
+                to="/tracks"
+                className="inline-flex min-h-11 items-center px-1.5 text-base font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 transition-colors hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                {t('tracks:link')}
+              </Link>
               <LocaleSwitcher />
             </div>
           </div>
@@ -189,7 +196,8 @@ export function MapPage() {
               <span>{t('routing:openPlanner')}</span>
             </button>
 
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-2">
+              <SyncIndicator />
               <AuthMenu />
             </div>
           </div>

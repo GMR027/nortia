@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { offlineStaleTime } from '../../lib/queryClient'
 import { useAuth } from '../auth/AuthContext'
 import { supabase } from '../../lib/supabase'
 import {
@@ -102,7 +103,7 @@ export function useMarkerSettings() {
     queryKey: [MARKER_SETTINGS_QUERY_KEY, user?.id],
     enabled: Boolean(user) && online && !authLoading,
     queryFn: () => fetchMarkerSettings(user!.id),
-    staleTime: SETTINGS_STALE_MS,
+    staleTime: offlineStaleTime(0),
     gcTime: 60 * 60 * 1000,
     // La URL firmada vence a la hora; la renovamos un poco antes.
     refetchInterval: SETTINGS_STALE_MS,

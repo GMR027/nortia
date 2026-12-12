@@ -369,5 +369,6 @@
   "offlineDeleteCustomTitle": "Delete this area?",
   "offlineDeleteCustomBody": "The area and its download will be removed from this device.",
   "offlineDeleteCustomConfirm": "Delete area",
-  "offlineDeleteDone": "Done. The download was removed."
+  "offlineDeleteDone": "Done. The download was removed.",
+  "deletePendingWarning": "Data still pending on this device will also be lost ({{count}} unsynced; {{photos}} photos and {{tracks}} tracks)."
 }

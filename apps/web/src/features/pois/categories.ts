@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
+import { offlineStaleTime } from '../../lib/queryClient'
 import { supabase } from '../../lib/supabase'
 import type { POICategory } from './types'
 
@@ -137,7 +138,7 @@ export function usePOICategories() {
   return useQuery({
     queryKey: ['poi-categories'],
     queryFn: fetchPOICategories,
-    staleTime: 30 * 60_000,
+    staleTime: offlineStaleTime(30 * 60_000),
     gcTime: 60 * 60_000,
     refetchOnWindowFocus: false,
   })

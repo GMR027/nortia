@@ -9,6 +9,8 @@ import enNotifications from './en/notifications.json'
 import enPlaces from './en/places.json'
 import enRouting from './en/routing.json'
 import enSettings from './en/settings.json'
+import enSync from './en/sync.json'
+import enTracks from './en/tracks.json'
 import esAuth from './es/auth.json'
 import esCommon from './es/common.json'
 import esErrors from './es/errors.json'
@@ -19,6 +21,8 @@ import esNotifications from './es/notifications.json'
 import esPlaces from './es/places.json'
 import esRouting from './es/routing.json'
 import esSettings from './es/settings.json'
+import esSync from './es/sync.json'
+import esTracks from './es/tracks.json'
 
 /**
  * Todos los textos de la app viven aquí, separados por idioma y por tema.
@@ -36,6 +40,8 @@ export const resources: Resource = {
     notifications: esNotifications,
     legal: esLegal,
     errors: esErrors,
+    tracks: esTracks,
+    sync: esSync,
   },
   en: {
     common: enCommon,
@@ -48,5 +54,7 @@ export const resources: Resource = {
     notifications: enNotifications,
     legal: enLegal,
     errors: enErrors,
+    tracks: enTracks,
+    sync: enSync,
   },
 }

@@ -63,6 +63,8 @@ export type PendingPhoto = {
   fileName: string
   mimeType: string
   sizeBytes: number
+  /** Si es true, la foto se queda solo en este dispositivo. */
+  localOnly?: boolean
 }
 
 export type PlaceDraftStatus = 'pending' | 'syncing' | 'error'
@@ -76,6 +78,16 @@ export type PlaceDraft = {
   error: string | null
   createdAt: string
   updatedAt: string
+}
+
+/**
+ * Lo que se guarda en IndexedDB. Los blobs viven en la cola de fotos de
+ * idb-keyval para no duplicar espacio.
+ */
+export type StoredPlaceDraft = Omit<PlaceDraft, 'photos'> & {
+  photoIds: string[]
+  /** Compatibilidad con borradores creados antes de la cola de fotos. */
+  photos?: PendingPhoto[]
 }
 
 export type ReportReason = 'nudity' | 'violence' | 'spam' | 'other'

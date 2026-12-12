@@ -369,5 +369,6 @@
   "offlineDeleteCustomTitle": "¿Borrar esta zona?",
   "offlineDeleteCustomBody": "Se quitará la zona y su descarga de este dispositivo.",
   "offlineDeleteCustomConfirm": "Borrar zona",
-  "offlineDeleteDone": "Listo. La descarga se eliminó."
+  "offlineDeleteDone": "Listo. La descarga se eliminó.",
+  "deletePendingWarning": "También se perderán los datos pendientes de este dispositivo ({{count}} sin sincronizar; {{photos}} fotos y {{tracks}} recorridos)."
 }

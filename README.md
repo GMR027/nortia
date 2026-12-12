@@ -9,8 +9,8 @@ la protección en dos pasos, el perfil con avatar y usuario único, la exportaci
 de datos y la eliminación de cuenta. También incluye el planificador de rutas
 con **Valhalla** y **Nominatim** y la **navegación guiada** con voz, cámara 3D,
 recalculo automático de desvíos, vista de maniobra configurable, marcador de
-posición personalizable, voz natural offline, mapas sin conexión y ahorro de
-batería. El planificador
+posición personalizable, voz natural offline, mapas sin conexión, datos sin
+conexión, recorridos y ahorro de batería. El planificador
 admite **caminar, bici, auto, camión y ebici**; el camión usa altura, peso, ancho
 y largo, y el ebici avisa si la ruta supera su autonomía sin bloquearla. No hay
 búsqueda general.
@@ -176,8 +176,22 @@ recuperación de contraseña. No se envía nada a Internet.
    equilibrado y **1 GB** en detallado; una región no puede superar **500 MB**.
    Sin internet, el mapa cambia solo al modo offline y muestra el banner
    **“Modo offline activo”**. Al recargar, un service worker mínimo abre la app
-   y el mapa desde la caché. Las rutas, los lugares, las fotos y la cuenta
-   siguen necesitando conexión.
+   y el mapa desde la caché.
+
+   **Datos sin conexión.** Los lugares creados sin internet se guardan en el
+   dispositivo y se suben al reconectar. Las fotos añadidas a un lugar existente
+   también se encolan; si una subida falla, se reintenta al volver la red. Cada
+   foto puede marcarse como **Solo local**, de modo que se queda en el
+   dispositivo y nunca se sube. La barra superior muestra **“N pendientes”** y
+   abre un panel con **Sincronizar ahora** y el aviso de que, si borras la app o
+   los datos del navegador antes de sincronizar, esas fotos se pierden.
+   TanStack Query guarda en IndexedDB los lugares, categorías y ajustes para que
+   la lista y el detalle sigan visibles sin red.
+
+   **Recorridos.** En **Recorridos** puedes grabar una caminata, paseo o ruta.
+   Si no hay internet, el recorrido se guarda en el dispositivo y se sincroniza
+   al reconectar. La lista muestra distancia, duración, fecha y estado
+   **Pendiente / Sincronizado**.
 
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
@@ -505,6 +519,7 @@ usuario. Al terminar borra todo. Son **70 comprobaciones**.
 | `/places/new` | Cuenta verificada | Crear un lugar con mini-mapa y fotos. |
 | `/places/:id` | Dueño del lugar | Detalle, galería, edición y borrado. |
 | `/places/:id/edit` | Dueño del lugar | Editar los datos del lugar. |
+| `/tracks` | Cuenta verificada | Grabar y sincronizar recorridos. |
 | `/register` | Sin cuenta | Crear cuenta con correo y contraseña. |
 | `/verify` | Sin verificar | Explica el correo, reenvía el enlace y recibe la confirmación. |
 | `/login` | Sin cuenta | Entrar. |
@@ -724,6 +739,21 @@ al mapa.
   los datos locales aunque las consultas de perfil tarden o fallen.
 - Sin conexión, el mapa cambia al estilo offline y muestra el banner
   **“Modo offline activo”**; al volver la red, recupera el estilo normal.
+- Los borradores de lugar guardan solo ids de fotos; los blobs viven en una cola
+  **`idb-keyval`** (`nortia-offline-photos`). Los borradores antiguos se migran
+  automáticamente. Una foto con **Solo local** nunca se sube.
+- La sincronización procesa lugares, fotos y tracks en ese orden. El indicador
+  de la barra superior suma los pendientes y abre un panel con **Sincronizar
+  ahora**. Si se borra la app con fotos pendientes, se pierden y el panel lo
+  avisa antes.
+- TanStack Query se persiste en IndexedDB con un `Persister` de `idb-keyval`.
+  Solo se guardan consultas seguras (lugares, categorías, vehículo, voz,
+  marcador y tracks). Sin red, `staleTime` es infinito; al volver la conexión,
+  las consultas importantes se refrescan.
+- Las fotos ya vistas se cachean como blobs en IndexedDB para que el detalle no
+  muestre imágenes rotas sin red.
+- Los tracks se guardan en `idb-keyval` si no hay red o falla la subida. La
+  tabla `public.tracks` y sus políticas RLS ya existían; no hace falta migración.
 - Al llegar se muestra **“Has llegado”**.
 - Funciona para invitados y no guarda nada en la base de datos.
 
@@ -878,7 +908,7 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 57 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 63 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
@@ -898,7 +928,10 @@ personalizado móvil, ajustes de voz de escritorio, ajustes de voz móvil,
 navegación con voz natural de escritorio, navegación con voz natural móvil,
 ajustes de mapas sin conexión de escritorio, ajustes de mapas sin conexión
 móvil, dibujar zona de escritorio, dibujar zona móvil, mapa en modo offline de
-escritorio y mapa en modo offline móvil.
+escritorio, mapa en modo offline móvil, pendientes de sincronizar de escritorio,
+pendientes de sincronizar móvil, detalle con fotos pendientes de escritorio,
+detalle con fotos pendientes móvil, recorridos de escritorio y recorridos
+móviles.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -1192,8 +1225,11 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   idioma, los prefijos de 1 km/300 m/ahora y las etapas de anuncio. Para los
   mapas sin conexión prueba la conversión bbox→teselas, la estimación de tamaño,
   las cuotas 200/500/1000 MB, la cobertura, las claves de caché y los estilos
-  `nortia://`. Son **110 pruebas**. Las **5 pruebas en vivo** de Valhalla se
-  saltan si no está encendido; se ejecutan con `pnpm routing:test`.
+  `nortia://`. Para los datos sin conexión prueba la cola de fotos con
+  `idb-keyval`, los borradores migrados, las fotos solo locales, la cola de
+  tracks, la agregación del indicador y el filtro de persistencia de consultas.
+  Son **115 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no
+  está encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -1235,12 +1271,16 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   red, verifica el banner y las teselas desde Cache API, cambia a satélite,
   recarga sin internet y confirma que el mapa sigue visible. También comprueba
   que el perfil rápido bloquea Baja California Sur, que eliminar libera la caché
-  y que una zona dibujada se guarda como privada. Para vehículos guarda el
-  perfil del camión, comprueba las medidas enviadas, que la altura cambia la
-  ruta y que el ebici avisa sin bloquear. Son **45 pruebas E2E**. Para
-  ejecutarlas deben estar encendidos Supabase, Mailhog, `mail-templates` y
-  `functions`, y el equipo necesita internet para los tiles. En simple: es como
-  si una persona abriera las páginas y recorriera el flujo real.
+  y que una zona dibujada se guarda como privada. Para datos sin conexión
+  comprueba que una foto añadida sin red se encola, que el indicador muestra el
+  pendiente, que se sube al reconectar, que una foto **Solo local** no se sube,
+  que recargar sin internet mantiene los lugares persistidos y que un recorrido
+  grabado sin red se sincroniza después. Para vehículos guarda el perfil del
+  camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
+  ebici avisa sin bloquear. Son **48 pruebas E2E**. Para ejecutarlas deben estar
+  encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
+  necesita internet para los tiles. En simple: es como si una persona abriera
+  las páginas y recorriera el flujo real.
 - **`pnpm routing:test`** habla con Valhalla de verdad: calcula rutas en walk,
   bike, car, truck y ebike, comprueba que el desnivel sea positivo en
   caminar/bici, valida que el TSP mantenga el origen y el destino y reordene

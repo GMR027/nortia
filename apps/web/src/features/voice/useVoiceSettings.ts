@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { offlineStaleTime } from '../../lib/queryClient'
 import { useAuth } from '../auth/AuthContext'
 import { supabase } from '../../lib/supabase'
 import {
@@ -63,7 +64,7 @@ export function useVoiceSettings() {
     queryKey: [VOICE_SETTINGS_QUERY_KEY, user?.id],
     enabled: Boolean(user) && !authLoading,
     queryFn: () => fetchVoiceSettings(user!.id),
-    staleTime: 5 * 60 * 1000,
+    staleTime: offlineStaleTime(0),
   })
 
   const fallback = useMemo(

@@ -57,7 +57,9 @@
     "uploadingPhotos": "Uploading photos… {{done}} of {{total}}",
     "cancel": "Cancel",
     "deletePhoto": "Remove photo",
-    "existingPhotos": "Existing photos are managed from the place detail."
+    "existingPhotos": "Existing photos are managed from the place detail.",
+    "localOnly": "Local only",
+    "localOnlyActive": "Local only ✓"
   },
   "validation": {
     "nameRequired": "Enter a title for the place.",
@@ -126,12 +128,23 @@
     "deleting": "Deleting…",
     "edit": "Edit",
     "delete": "Delete",
-    "pendingPhotos": "This place was uploaded, but some photos are still pending."
+    "pendingPhotos": "This place was uploaded, but some photos are still pending.",
+    "photoLocalOnly": "Local only",
+    "photoSync": "Sync",
+    "photoUploadFailed": "Error",
+    "photoUploading": "Uploading…",
+    "photoQueued": "Pending",
+    "photosQueued": "Photos queued. They will upload when there is a connection.",
+    "photosQueuedOffline": "Photos saved on this device. They will upload when the internet returns.",
+    "photosLocalOnly": "Photos saved only on this device.",
+    "localOnlyUpload": "Local only",
+    "photosPendingWarning": "If you delete the app or the browser data before syncing, these photos will be lost."
   },
   "map": {
     "myPlaces": "My places",
     "savedPlace": "Saved place",
     "viewPlace": "View place",
     "pending": "Pending upload"
-  }
+  },
+  "photosLocalOnly": "On this device only"
 }

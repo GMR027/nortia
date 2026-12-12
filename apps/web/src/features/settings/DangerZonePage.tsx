@@ -117,7 +117,12 @@ function DeleteDialog({
 export function DangerZonePage() {
   const { t, i18n } = useTranslation(['settings', 'auth', 'common', 'errors'])
   const { user, clearSession } = useAuth()
-  const { clearDrafts } = useOfflinePlaces()
+  const {
+    clearLocalData,
+    pendingCount,
+    pendingPhotoCount,
+    pendingTrackCount,
+  } = useOfflinePlaces()
   const navigate = useNavigate()
 
   const [exporting, setExporting] = useState(false)
@@ -168,7 +173,7 @@ export function DangerZonePage() {
         return
       }
 
-      await clearDrafts().catch(() => undefined)
+      await clearLocalData().catch(() => undefined)
       window.sessionStorage.setItem('nortia.authNotice', 'accountDeleted')
       clearSession()
       navigate('/login', { replace: true })
@@ -274,6 +279,19 @@ export function DangerZonePage() {
             <p className="mt-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-base leading-snug text-warning">
               {t('settings:deleteRecommendation')}
             </p>
+
+            {pendingCount > 0 ? (
+              <p
+                role="alert"
+                className="mt-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-base leading-snug text-danger"
+              >
+                {t('settings:deletePendingWarning', {
+                  count: pendingCount,
+                  photos: pendingPhotoCount,
+                  tracks: pendingTrackCount,
+                })}
+              </p>
+            ) : null}
 
             <label htmlFor="delete-confirmation" className="mt-5 block text-body font-medium">
               {t('settings:deleteTypeLabel')}

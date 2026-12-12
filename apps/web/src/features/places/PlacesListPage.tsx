@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
+import { useIsRestoring } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
+import { FullPageLoading } from '../../components/FullPageLoading'
 import {
   Camera,
   ChevronRight,
@@ -12,7 +14,9 @@ import { useTranslation } from 'react-i18next'
 import { useLocale } from '@nortia/shared/i18n'
 import { categoryName } from '../pois/categories'
 import { BlobPhoto } from './BlobPhoto'
+import { CachedPhotoImage } from './CachedPhotoImage'
 import { ConfirmDialog } from './ConfirmDialog'
+import { SyncIndicator } from '../sync/SyncIndicator'
 import { usePlacePhotoUrls, useSavedPlaces } from './hooks'
 import { useOfflinePlaces } from './OfflinePlacesContext'
 import type { PlaceDraft, SavedPlace } from './types'
@@ -24,12 +28,16 @@ type ListState = {
 
 function PlaceCard({
   place,
+  thumbnailPath,
   thumbnailUrl,
   pendingPhotos,
+  localPhotos,
 }: {
   place: SavedPlace
+  thumbnailPath?: string
   thumbnailUrl?: string
   pendingPhotos: boolean
+  localPhotos: boolean
 }) {
   const { t } = useTranslation('places')
   const { locale } = useLocale()
@@ -40,11 +48,11 @@ function PlaceCard({
       className="group flex gap-4 rounded-xl border border-map-border bg-map-elevated p-4 text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       <div className="size-24 shrink-0 overflow-hidden rounded-lg border border-map-border bg-map-primary">
-        {thumbnailUrl ? (
-          <img
-            src={thumbnailUrl}
+        {thumbnailPath ? (
+          <CachedPhotoImage
+            path={thumbnailPath}
+            url={thumbnailUrl}
             alt={t('detail.photoAlt', { name: place.name })}
-            loading="lazy"
             className="h-full w-full object-cover"
           />
         ) : (
@@ -90,6 +98,11 @@ function PlaceCard({
           {pendingPhotos ? (
             <span className="rounded-md border border-warning/50 bg-warning/10 px-2 py-0.5 text-sm text-warning">
               {t('photosPending')}
+            </span>
+          ) : null}
+          {localPhotos ? (
+            <span className="rounded-md border border-mercedes-accent/50 bg-mercedes-accent/10 px-2 py-0.5 text-sm text-mercedes-accent">
+              {t('photosLocalOnly')}
             </span>
           ) : null}
         </div>
@@ -198,8 +211,10 @@ export function PlacesListPage() {
   const location = useLocation()
   const state = location.state as ListState
   const placesQuery = useSavedPlaces()
+  const isRestoring = useIsRestoring()
   const {
     drafts,
+    queuedPhotos,
     syncing,
     syncError,
     syncNow,
@@ -212,7 +227,14 @@ export function PlacesListPage() {
   const serverIds = useMemo(() => new Set(places.map((place) => place.id)), [places])
   const pendingNew = drafts.filter((draft) => !serverIds.has(draft.id))
   const pendingPhotoIds = new Set(
-    drafts.filter((draft) => serverIds.has(draft.id)).map((draft) => draft.id),
+    queuedPhotos
+      .filter((photo) => !photo.localOnly)
+      .map((photo) => photo.placeId),
+  )
+  const localPhotoIds = new Set(
+    queuedPhotos
+      .filter((photo) => photo.localOnly)
+      .map((photo) => photo.placeId),
   )
 
   const thumbnailPaths = places
@@ -236,10 +258,11 @@ export function PlacesListPage() {
     : null
   const notice = state?.offline && pendingNew.length > 0
     ? t('offlineNotice')
-    : state?.photosPending &&
-        drafts.some((draft) => serverIds.has(draft.id))
+    : state?.photosPending && queuedPhotos.length > 0
       ? t('offlinePhotosNotice')
       : syncNotice
+
+  if (isRestoring && placesQuery.isLoading) return <FullPageLoading />
 
   return (
     <main className="min-h-dvh bg-map-primary px-4 py-6 text-map-text sm:px-6">
@@ -263,13 +286,16 @@ export function PlacesListPage() {
               {t('subtitle')}
             </p>
           </div>
-          <Link
-            to="/places/new"
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-mercedes-accent px-5 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:w-auto"
-          >
-            <Plus aria-hidden="true" size={20} />
-            {t('newPlace')}
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <SyncIndicator />
+            <Link
+              to="/places/new"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-mercedes-accent px-5 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:w-auto"
+            >
+              <Plus aria-hidden="true" size={20} />
+              {t('newPlace')}
+            </Link>
+          </div>
         </header>
 
         {notice ? (
@@ -326,12 +352,14 @@ export function PlacesListPage() {
             <PlaceCard
               key={place.id}
               place={place}
+              thumbnailPath={place.photos[0]?.object_path}
               thumbnailUrl={
                 place.photos[0]
                   ? thumbnailUrls[place.photos[0].object_path]
                   : undefined
               }
               pendingPhotos={pendingPhotoIds.has(place.id)}
+              localPhotos={localPhotoIds.has(place.id)}
             />
           ))}
 

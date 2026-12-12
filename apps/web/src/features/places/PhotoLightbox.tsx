@@ -7,6 +7,7 @@ import {
   X,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { CachedPhotoImage } from './CachedPhotoImage'
 import { PHOTO_STATUS_CLASS, PHOTO_STATUS_LABEL_KEY } from './photoStatus'
 import type { GalleryPhoto } from './PhotoGallery'
 
@@ -87,17 +88,13 @@ export function PhotoLightbox({
           </button>
         ) : null}
 
-        {current.url ? (
-          <img
-            src={current.url}
-            alt={t('detail.photoAlt', { name: placeName })}
-            className="max-h-full max-w-full rounded-lg object-contain"
-          />
-        ) : (
-          <div className="grid h-64 w-full place-items-center rounded-lg border border-map-border bg-map-elevated text-map-muted">
-            {t('detail.noPhotos')}
-          </div>
-        )}
+        <CachedPhotoImage
+          path={current.photo.object_path}
+          url={current.url}
+          alt={t('detail.photoAlt', { name: placeName })}
+          className="max-h-full max-w-full rounded-lg object-contain"
+          loading="eager"
+        />
 
         {photos.length > 1 ? (
           <button

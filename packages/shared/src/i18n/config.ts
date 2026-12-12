@@ -15,6 +15,8 @@ export const NAMESPACES = [
   'notifications',
   'legal',
   'errors',
+  'tracks',
+  'sync',
 ] as const
 export type Namespace = (typeof NAMESPACES)[number]
 
