@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Flecha roja">
+  <path d="M48 7 77 62 48 53 19 62Z" fill="#ff5a5f" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M48 20 63 49 48 44 33 49Z" fill="#c81e2b" opacity=".55"/>
+  <circle cx="48" cy="49" r="7" fill="#ffffff" opacity=".92"/>
+</svg>

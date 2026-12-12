@@ -222,6 +222,49 @@ begin
     raise exception 'Falta la validación de distancia de la vista de maniobra. Aplica la migración 0020.';
   end if;
 
+  if not exists (
+    select 1
+    from pg_enum
+    where enumtypid = 'public.marker_preset'::regtype
+      and enumlabel = 'custom_png'
+  ) then
+    raise exception 'Falta el enum marker_preset. Aplica la migración 0021.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_enum
+    where enumtypid = 'public.marker_anchor'::regtype
+      and enumlabel = 'center'
+  ) then
+    raise exception 'Falta el enum marker_anchor. Aplica la migración 0021.';
+  end if;
+
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'user_settings'
+      and column_name in (
+        'marker_preset',
+        'marker_custom_path',
+        'marker_anchor',
+        'marker_scale',
+        'marker_rotation'
+      )
+  ) < 5 then
+    raise exception 'Faltan columnas del marcador. Aplica la migración 0021.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'user_settings_marker_scale_check'
+      and conrelid = 'public.user_settings'::regclass
+  ) then
+    raise exception 'Falta la validación de escala del marcador. Aplica la migración 0021.';
+  end if;
+
   if exists (
     select 1
     from public.poi_categories

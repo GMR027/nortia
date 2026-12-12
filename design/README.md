@@ -21,8 +21,11 @@ cuenta**, **Mapa principal**, **Créditos e información**, **Ajustes · Mapa**,
 **Ajustes · Vehículo móvil**, **Ajustes · Navegación** (escritorio),
 **Ajustes · Navegación móvil**, **Navegación · Vista de cruce dividida**
 (escritorio), **Navegación · Vista de cruce dividida móvil**,
-**Navegación · Vista de cruce a pantalla completa** (escritorio) y
-**Navegación · Vista de cruce a pantalla completa móvil**.
+**Navegación · Vista de cruce a pantalla completa** (escritorio),
+**Navegación · Vista de cruce a pantalla completa móvil**,
+**Ajustes · Marcador** (escritorio), **Ajustes · Marcador móvil**,
+**Navegación · Marcador personalizado** (escritorio) y
+**Navegación · Marcador personalizado móvil**.
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.

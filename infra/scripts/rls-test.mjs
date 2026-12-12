@@ -368,6 +368,52 @@ async function run() {
     'junction_view_distance_m debe estar entre 100 y 1000',
   )
 
+  const ownMarkerSettings = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: {
+        marker_preset: 'car_top',
+        marker_anchor: 'bottom',
+        marker_scale: 1.2,
+        marker_rotation: false,
+      },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    ownMarkerSettings.ok &&
+      ownMarkerSettings.data?.[0]?.marker_preset === 'car_top' &&
+      ownMarkerSettings.data?.[0]?.marker_scale === 1.2,
+    'A puede guardar su marcador',
+  )
+
+  const crossMarkerSettings = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}&select=marker_preset,marker_scale`,
+    { token: b.token, key: ANON },
+  )
+  assert(
+    crossMarkerSettings.ok && crossMarkerSettings.data?.length === 0,
+    'B no puede leer el marcador de A',
+  )
+
+  const invalidMarkerScale = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { marker_scale: 2.5 },
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(
+    !invalidMarkerScale.ok,
+    'marker_scale debe estar entre 0.6 y 1.6',
+  )
+
   const notificationId = await insertAsService('notifications', {
     user_id: a.id,
     type: 'system',
@@ -640,6 +686,15 @@ async function run() {
   uploadedObjects.push({ bucket: 'markers', path: markerPath })
   const markerUpload = await upload('markers', markerPath, a, 'image/png', TINY_PNG)
   assert(markerUpload.ok, 'A puede subir un marcador PNG')
+
+  const ownMarkerDownload = await download('markers', markerPath, a)
+  assert(ownMarkerDownload.ok, 'A puede descargar su marcador')
+
+  const crossMarkerDownload = await download('markers', markerPath, b)
+  assert(
+    !crossMarkerDownload.ok,
+    'B no puede descargar el marcador de A',
+  )
 
   const markerTextPath = `${a.id}/marker.txt`
   uploadedObjects.push({ bucket: 'markers', path: markerTextPath })

@@ -8,10 +8,11 @@ cuentas con verificación por correo, la recuperación de contraseña, el onboar
 la protección en dos pasos, el perfil con avatar y usuario único, la exportación
 de datos y la eliminación de cuenta. También incluye el planificador de rutas
 con **Valhalla** y **Nominatim** y la **navegación guiada** con voz, cámara 3D,
-recalculo automático de desvíos, vista de maniobra configurable y ahorro de
-batería. El planificador admite **caminar, bici, auto, camión y ebici**; el
-camión usa altura, peso, ancho y largo, y el ebici avisa si la ruta supera su
-autonomía sin bloquearla. No hay búsqueda general.
+recalculo automático de desvíos, vista de maniobra configurable, marcador de
+posición personalizable y ahorro de batería. El planificador admite **caminar,
+bici, auto, camión y ebici**; el camión usa altura, peso, ancho y largo, y el
+ebici avisa si la ruta supera su autonomía sin bloquearla. No hay búsqueda
+general.
 
 ---
 
@@ -152,6 +153,13 @@ recuperación de contraseña. No se envía nada a Internet.
    vuelve sola a la vista. Los carriles usan ámbar para el recomendado, gris
    claro para los posibles y gris oscuro con **×** para los no válidos.
 
+   **Marcador.** En **Ajustes → Marcador** elige flecha, auto, camioneta, moto,
+   bici, camión, peatón o un PNG/WebP propio de hasta 512 KB con transparencia.
+   Ajusta el ancla, la escala y si gira con la dirección durante la navegación.
+   El marcador muestra un halo de precisión y, en modo noche, una sombra blanca.
+   El PNG personalizado se cachea en el dispositivo para seguir viéndose si se
+   corta la red con la app ya abierta.
+
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
    contraseña de al menos 10 caracteres, con una mayúscula y un número. Verás
@@ -169,9 +177,9 @@ recuperación de contraseña. No se envía nada a Internet.
    usuario único, foto e idioma. La foto se recorta a 400 × 400. En
    **Ajustes → Vehículo** guarda las medidas del camión (altura, peso, ancho y
    largo) o la autonomía del ebici. En **Ajustes → Navegación** configura la
-   vista de maniobra. En **Ajustes → Zona de peligro** puedes descargar un ZIP
-   con tus datos (válido 24 horas) o eliminar tu cuenta escribiendo `ELIMINAR`
-   y confirmando.
+   vista de maniobra y en **Ajustes → Marcador** tu icono de posición. En
+   **Ajustes → Zona de peligro** puedes descargar un ZIP con tus datos (válido
+   24 horas) o eliminar tu cuenta escribiendo `ELIMINAR` y confirmando.
 
 6. **El crédito lleva al sitio correcto:** haz clic en el crédito y debe abrir
    `openstreetmap.org/copyright` en otra pestaña.
@@ -293,7 +301,7 @@ Nortia/
 ├─ infra/
 │  ├─ valhalla/       # motor de rutas, configuración y datos locales
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0020
+│  │  ├─ migrations/  # 0001–0021
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -393,6 +401,7 @@ pnpm db:check
 | `0018_moderation_triggers.sql` | Trigger de 3 reportes y aviso al dueño cuando se rechaza una foto. |
 | `0019_vehicle_profiles.sql` | `user_settings.vehicle_profile` (jsonb) para camión y ebici. |
 | `0020_junction_view.sql` | `user_settings` para la vista de maniobra: modo, posición, activación, antelación y duración. |
+| `0021_marker_settings.sql` | Enums y columnas del marcador: preset, PNG privado, ancla, escala y rotación. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -452,9 +461,11 @@ datos de B, que una cuenta normal no escribe en los documentos legales, que las
 fotos privadas no se filtran, que las fotos públicas aprobadas sí se comparten,
 que tres reportes sin resolver marcan la foto como `flagged`, que una foto
 `flagged` deja de ser pública, que el rechazo crea un aviso, que `place-photos`
-rechaza más de 2 MB, que `markers` rechaza texto, que `user-exports` bloquea a
-las 24 horas, que el perfil de vehículo es privado y que los ajustes de vista de
-maniobra también lo son. Al terminar borra todo. Son **46 comprobaciones**.
+rechaza más de 2 MB, que `markers` rechaza texto, que A puede descargar su
+marcador y B no, que `user-exports` bloquea a las 24 horas, que el perfil de
+vehículo es privado, que los ajustes de vista de maniobra también lo son y que
+la escala del marcador está entre 0.6 y 1.6. Al terminar borra todo. Son **51
+comprobaciones**.
 
 ---
 
@@ -480,6 +491,7 @@ maniobra también lo son. Al terminar borra todo. Son **46 comprobaciones**.
 | `/settings/profile` | Cuenta verificada | Nombre, usuario único, avatar de 400 × 400 e idioma. |
 | `/settings/map` | Cuenta verificada | Estilo del mapa y relieve. |
 | `/settings/navigation` | Cuenta verificada | Vista de maniobra: modo, posición, activación, antelación y duración. |
+| `/settings/marker` | Cuenta verificada | Icono, PNG personalizado, ancla, escala y rotación del marcador. |
 | `/settings/security` | Cuenta verificada | Activar 2FA, ver códigos de respaldo y cerrar sesiones. |
 | `/settings/danger-zone` | Cuenta verificada | Exportar los datos o eliminar la cuenta. |
 
@@ -650,6 +662,15 @@ al mapa.
   `junction_view_layout`, `junction_view_trigger`, `junction_view_distance_m`
   y `junction_view_duration` en `user_settings`; los invitados usan
   `localStorage`.
+- El marcador de posición usa los presets SVG de `apps/web/src/assets/markers/`.
+  En **Ajustes → Marcador** se guardan `marker_preset`, `marker_custom_path`,
+  `marker_anchor`, `marker_scale` y `marker_rotation` en `user_settings`.
+- Si hay un PNG/WebP personalizado, se pide una URL firmada de **1 hora**,
+  cacheada con TanStack Query durante **50 minutos**. El archivo se guarda en el
+  bucket privado `markers` (512 KB, PNG/WebP) y se copia a IndexedDB para
+  mostrarlo sin red dentro de la app ya abierta.
+- El marcador rota con el rumbo si el ajuste está activo, con transición CSS de
+  **200 ms**; incluye halo de precisión y sombra blanca en modo noche.
 - Al llegar se muestra **“Has llegado”**.
 - Funciona para invitados y no guarda nada en la base de datos.
 
@@ -804,7 +825,7 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 43 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 47 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
@@ -817,8 +838,10 @@ planificador de ruta móvil, navegación turn-by-turn de escritorio,
 navegación turn-by-turn móvil, ajustes de vehículo de escritorio, ajustes de
 vehículo móvil, ajustes de navegación de escritorio, ajustes de navegación móvil,
 vista de cruce dividida de escritorio, vista de cruce dividida móvil, vista de
-cruce a pantalla completa de escritorio y vista de cruce a pantalla completa
-móvil.
+cruce a pantalla completa de escritorio, vista de cruce a pantalla completa
+móvil, ajustes de marcador de escritorio, ajustes de marcador móvil,
+navegación con marcador personalizado de escritorio y navegación con marcador
+personalizado móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -1104,8 +1127,10 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   de La Paz y la comprobación de desvío cada 10 s. Para la vista de maniobra
   prueba la activación por tipo, la prioridad de túneles y puentes, la distancia
   de 200/1000 m, el diseño automático, los carriles, la duración y los túneles
-  activos. Son **84 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan
-  si no está encendido; se ejecutan con `pnpm routing:test`.
+  activos. Para el marcador prueba la limpieza de ajustes, los límites de
+  escala, los tipos PNG/WebP, la caché de localStorage y el Blob en IndexedDB.
+  Son **89 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -1137,13 +1162,15 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   el cambio de frecuencia del GPS y la vuelta al mapa. Para la vista de maniobra
   comprueba el split automático en móvil, la pantalla completa con la franja de
   instrucción, el peek de 3 s, el modo desactivado, la antelación de 200 m y el
-  botón manual. También guarda y recupera los ajustes de navegación. Para
-  vehículos guarda el perfil del camión, comprueba las medidas enviadas, que la
-  altura cambia la ruta y que el ebici avisa sin bloquear. Son **36 pruebas
-  E2E**. Para ejecutarlas deben estar encendidos Supabase, Mailhog,
-  `mail-templates` y `functions`, y el equipo necesita internet para los tiles.
-  En simple: es como si una persona abriera las páginas y recorriera el flujo
-  real.
+  botón manual. También guarda y recupera los ajustes de navegación. Para el
+  marcador comprueba la rotación con el rumbo, el cambio de preset al instante,
+  que un PNG transparente conserva el alfa y que el Blob cacheado se usa al
+  cortar la red. Para vehículos guarda el perfil del camión, comprueba las
+  medidas enviadas, que la altura cambia la ruta y que el ebici avisa sin
+  bloquear. Son **39 pruebas E2E**. Para ejecutarlas deben estar encendidos
+  Supabase, Mailhog, `mail-templates` y `functions`, y el equipo necesita
+  internet para los tiles. En simple: es como si una persona abriera las
+  páginas y recorriera el flujo real.
 - **`pnpm routing:test`** habla con Valhalla de verdad: calcula rutas en walk,
   bike, car, truck y ebike, comprueba que el desnivel sea positivo en
   caminar/bici, valida que el TSP mantenga el origen y el destino y reordene
@@ -1161,9 +1188,11 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   que el rechazo crea un aviso para el dueño, que el borrado suave oculta la
   foto pública, que el límite de 2 MB se respeta y que el TTL de 24 horas
   bloquea la descarga. También comprueba que el perfil de vehículo es privado,
-  que debe ser un objeto JSON, que los ajustes de vista de maniobra son privados
-  y que la distancia debe estar entre 100 y 1000 m. Son **46 comprobaciones**.
-  Limpia todo al terminar.
+  que debe ser un objeto JSON, que los ajustes de vista de maniobra son privados,
+  que la distancia debe estar entre 100 y 1000 m, que A puede guardar y
+  descargar su marcador, que B no puede leerlo ni descargarlo y que la escala
+  debe estar entre 0.6 y 1.6. Son **51 comprobaciones**. Limpia todo al
+  terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

@@ -26,6 +26,7 @@ import { SecurityPage } from './features/security/SecurityPage'
 import { ProfilePage } from './features/profile/ProfilePage'
 import { DangerZonePage } from './features/settings/DangerZonePage'
 import { JunctionViewSettingsPage } from './features/settings/JunctionViewSettingsPage'
+import { MarkerSettingsPage } from './features/settings/MarkerSettingsPage'
 import { MapSettingsPage } from './features/settings/MapSettingsPage'
 import { VehicleSettingsPage } from './features/settings/VehicleSettingsPage'
 import { JunctionViewPreferencesProvider } from './features/navigation/JunctionViewPreferencesContext'
@@ -167,6 +168,16 @@ export default function App() {
                             <JunctionViewPreferencesProvider>
                               <JunctionViewSettingsPage />
                             </JunctionViewPreferencesProvider>
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/settings/marker"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <MarkerSettingsPage />
                           </OnboardingGuard>
                         </RequireAuth>
                       }

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Map as MapLibreMap,
-  Marker,
   setWorkerUrl,
   type AddLayerObject,
   type GeoJSONSource,
@@ -15,6 +14,7 @@ import {
   type ValhallaTrip,
 } from '@nortia/shared'
 import { INITIAL_VIEW } from '../../map/config'
+import { UserMarker } from '../marker/UserMarker'
 import { useMapPreferences } from '../map/MapPreferencesContext'
 import { ROUTE_COLORS } from '../routing/constants'
 import type { LatLng } from './geo'
@@ -32,10 +32,14 @@ const styles: Record<'mercedes' | 'dark' | 'satellite', StyleSpecification> = {
   satellite: satelliteStyle as StyleSpecification,
 }
 
+type NavigationPosition = LatLng & {
+  accuracy?: number
+}
+
 type NavigationMapProps = {
   trip: ValhallaTrip
   mode: ActiveTravelMode
-  position: LatLng | null
+  position: NavigationPosition | null
   heading: number | null
   is3D: boolean
   following: boolean
@@ -97,23 +101,6 @@ function ensureRouteLayers(map: MapLibreMap, color: string) {
   map.setPaintProperty('route', 'line-width', 7)
 }
 
-function createPuck() {
-  const element = document.createElement('div')
-  element.setAttribute('aria-hidden', 'true')
-  element.style.width = '46px'
-  element.style.height = '46px'
-  element.style.pointerEvents = 'none'
-  element.innerHTML = `
-    <svg width="46" height="46" viewBox="0 0 46 46" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="23" cy="23" r="21" fill="#0b1a2b" stroke="#ffffff" stroke-width="2.5" />
-      <g class="navigation-puck-arrow" transform="rotate(0 23 23)">
-        <path d="M23 9 L32 31 L23 27 L14 31 Z" fill="#9cc4ff" stroke="#07111c" stroke-width="1.2" stroke-linejoin="round" />
-      </g>
-    </svg>
-  `
-  return element
-}
-
 export function NavigationMap({
   trip,
   mode,
@@ -125,8 +112,6 @@ export function NavigationMap({
 }: NavigationMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
-  const markerRef = useRef<Marker | null>(null)
-  const markerArrowRef = useRef<SVGGElement | null>(null)
   const onUserMoveRef = useRef(onUserMove)
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const { mapStyle } = useMapPreferences()
@@ -182,9 +167,6 @@ export function NavigationMap({
 
     return () => {
       resizeObserver?.disconnect()
-      markerRef.current?.remove()
-      markerRef.current = null
-      markerArrowRef.current = null
       instance.off('dragstart', onUserMoveEvent)
       instance.off('zoomstart', onUserMoveEvent)
       instance.off('rotatestart', onUserMoveEvent)
@@ -237,35 +219,6 @@ export function NavigationMap({
   }, [map, mode, trip])
 
   useEffect(() => {
-    if (!map) return
-
-    if (!position) {
-      markerRef.current?.remove()
-      markerRef.current = null
-      markerArrowRef.current = null
-      return
-    }
-
-    if (!markerRef.current) {
-      const element = createPuck()
-      markerArrowRef.current = element.querySelector(
-        '.navigation-puck-arrow',
-      ) as SVGGElement | null
-
-      markerRef.current = new Marker({ element, anchor: 'center' })
-        .setLngLat([position.lng, position.lat])
-        .addTo(map)
-    } else {
-      markerRef.current.setLngLat([position.lng, position.lat])
-    }
-
-    markerArrowRef.current?.setAttribute(
-      'transform',
-      `rotate(${heading ?? 0} 23 23)`,
-    )
-  }, [heading, map, position])
-
-  useEffect(() => {
     if (!map || !position) return
 
     if (following) {
@@ -299,10 +252,18 @@ export function NavigationMap({
   }, [following, heading, is3D, map, position])
 
   return (
-    <div
-      ref={containerRef}
-      data-testid="navigation-map"
-      className="absolute inset-0 h-full w-full"
-    />
+    <>
+      <div
+        ref={containerRef}
+        data-testid="navigation-map"
+        className="absolute inset-0 h-full w-full"
+      />
+      <UserMarker
+        map={map}
+        position={position}
+        bearing={heading}
+        night={mapStyle === 'dark'}
+      />
+    </>
   )
 }

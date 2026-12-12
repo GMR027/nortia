@@ -187,7 +187,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Desvío: cada 10 s se comprueba la distancia; la tarjeta **“Estás fuera de la ruta”** muestra **“Estamos calculando una ruta nueva…”** mientras recalcula sola. Si falla, **Recalcular** queda disponible y se espera 30 s antes de otro intento automático.
 - Llegada: tarjeta **“Has llegado”** con bandera.
 - La voz anuncia cada maniobra 400 m antes; es del navegador y se puede silenciar.
-- Marcador del usuario: flecha azul claro con anillo blanco que gira con el rumbo.
+- Marcador del usuario: icono personalizable con halo de precisión. Por defecto, flecha roja con borde blanco.
 - Todo con objetivos de 44 px, alto contraste y respeto a `prefers-reduced-motion`.
 
 **Vista de maniobra:**
@@ -208,7 +208,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 
 **Ajustes de navegación:**
 
-- Misma cabecera y navegación de ajustes. Nueva pestaña **Navegación**.
+- Misma cabecera y navegación de ajustes. Nuevas pestañas **Navegación** y **Marcador**.
 - Tarjeta **Vista de maniobra** con tres opciones: Dividida, Pantalla completa y Desactivada.
 - Tarjeta **Posición** con Automática, Arriba/abajo y Lado a lado.
 - Tarjeta **Cuándo mostrarla** con Todas las maniobras, Solo complejas y Solo manual; nota sobre el botón manual.
@@ -216,6 +216,22 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Tarjeta **Duración** con Hasta pasar, 3 segundos y 5 segundos.
 - Nota de privacidad, botón ámbar **Guardar ajustes** y **Restaurar valores**.
 - En móvil, tarjetas apiladas y navegación de ajustes desplazable.
+
+**Marcador de posición:**
+
+- Presets SVG en `apps/web/src/assets/markers/`: **flecha**, **auto**, **camioneta**, **moto**, **bici**, **camión** y **peatón**. Además, PNG/WebP personalizado.
+- Valores iniciales: `arrow_red`, ancla **centro**, escala **1.0** y rotación **activa**.
+- El marcador base mide 58 px y crece de 0.6× a 1.6×.
+- Gira con el rumbo mediante `transform: rotate()` y transición CSS de **200 ms**; el ángulo se ajusta al camino más corto. Si la rotación está desactivada, queda fijo.
+- Halo de precisión azul alrededor del punto, calculado a partir de la `accuracy` del GPS.
+- Modo noche: `drop-shadow` blanco para separar el icono del mapa oscuro.
+- El PNG personalizado conserva alfa y se muestra con `<img>` sin fondo.
+- **Ajustes · Marcador:** vista previa sobre una escena de mapa, chips **Día/Noche**, cuadrícula de 8 iconos, botón **Subir PNG/WebP**, ancla, escala y rotación.
+- El archivo se valida a **512 KB** y solo admite PNG/WebP. Se guarda en el bucket privado `markers`.
+- URL firmada de **1 hora** y TanStack Query con `staleTime` de **50 minutos**; el Blob se cachea en IndexedDB y se usa cuando `navigator.onLine === false`.
+- El marcador se integra en `/navigate`; el mapa base todavía no pide ubicación.
+- Sin service worker completo: el PNG funciona sin red dentro de la app ya cargada, no tras recargar la PWA desde cero.
+- Botones de 44 px, vista previa con texto alternativo y sin depender solo del color.
 
 ## 7. Accesibilidad
 
