@@ -29,6 +29,7 @@ import { JunctionViewSettingsPage } from './features/settings/JunctionViewSettin
 import { MarkerSettingsPage } from './features/settings/MarkerSettingsPage'
 import { MapSettingsPage } from './features/settings/MapSettingsPage'
 import { VehicleSettingsPage } from './features/settings/VehicleSettingsPage'
+import { VoiceSettingsPage } from './features/settings/VoiceSettingsPage'
 import { JunctionViewPreferencesProvider } from './features/navigation/JunctionViewPreferencesContext'
 
 const queryClient = new QueryClient({
@@ -178,6 +179,16 @@ export default function App() {
                         <RequireAuth>
                           <OnboardingGuard>
                             <MarkerSettingsPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/settings/voice"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <VoiceSettingsPage />
                           </OnboardingGuard>
                         </RequireAuth>
                       }

@@ -414,6 +414,51 @@ async function run() {
     'marker_scale debe estar entre 0.6 y 1.6',
   )
 
+  const ownVoiceSettings = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: {
+        voice_locale: 'en_US',
+        voice_volume: 0.8,
+        voice_rate: 1.1,
+      },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    ownVoiceSettings.ok &&
+      ownVoiceSettings.data?.[0]?.voice_locale === 'en_US' &&
+      ownVoiceSettings.data?.[0]?.voice_volume === 0.8,
+    'A puede guardar sus ajustes de voz',
+  )
+
+  const crossVoiceSettings = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}&select=voice_locale,voice_volume`,
+    { token: b.token, key: ANON },
+  )
+  assert(
+    crossVoiceSettings.ok && crossVoiceSettings.data?.length === 0,
+    'B no puede leer los ajustes de voz de A',
+  )
+
+  const invalidVoiceRate = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { voice_rate: 2 },
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(
+    !invalidVoiceRate.ok,
+    'voice_rate debe estar entre 0.7 y 1.3',
+  )
+
   const notificationId = await insertAsService('notifications', {
     user_id: a.id,
     type: 'system',

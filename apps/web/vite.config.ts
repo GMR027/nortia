@@ -14,6 +14,14 @@ const valhallaProxy = {
 export default defineConfig({
   envDir: '../../',
   plugins: [react(), tailwindcss()],
+  worker: {
+    format: 'es',
+  },
+  optimizeDeps: {
+    // Se importan dentro del worker de voz; preoptimizarlos evita que Vite
+    // recargue la app entera la primera vez que se habla.
+    include: ['@mintplex-labs/piper-tts-web', 'onnxruntime-web'],
+  },
   server: {
     host: true,
     port: 5173,

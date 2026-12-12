@@ -9,10 +9,10 @@ la protección en dos pasos, el perfil con avatar y usuario único, la exportaci
 de datos y la eliminación de cuenta. También incluye el planificador de rutas
 con **Valhalla** y **Nominatim** y la **navegación guiada** con voz, cámara 3D,
 recalculo automático de desvíos, vista de maniobra configurable, marcador de
-posición personalizable y ahorro de batería. El planificador admite **caminar,
-bici, auto, camión y ebici**; el camión usa altura, peso, ancho y largo, y el
-ebici avisa si la ruta supera su autonomía sin bloquearla. No hay búsqueda
-general.
+posición personalizable, voz natural offline y ahorro de batería. El planificador
+admite **caminar, bici, auto, camión y ebici**; el camión usa altura, peso, ancho
+y largo, y el ebici avisa si la ruta supera su autonomía sin bloquearla. No hay
+búsqueda general.
 
 ---
 
@@ -137,7 +137,8 @@ recuperación de contraseña. No se envía nada a Internet.
    al usuario en 3D; si mueves el mapa, se desfija y aparece **Seguir**. La
    tarjeta superior muestra la próxima maniobra, la distancia y la vía actual;
    la barra inferior muestra la llegada, la distancia restante, la voz y
-   **Terminar**. La voz anuncia cada maniobra 400 m antes y se puede silenciar.
+   **Terminar**. La voz anuncia cada maniobra a 1 km, 300 m y ahora, y se puede
+   silenciar.
    Cada 10 s se comprueba el desvío; si te alejas más de 50 m, recalcula solo
    desde tu posición. El botón **Recalcular** sigue disponible. El GPS baja a
    una lectura cada 3 s en rectas para ahorrar batería.
@@ -160,6 +161,13 @@ recuperación de contraseña. No se envía nada a Internet.
    El PNG personalizado se cachea en el dispositivo para seguir viéndose si se
    corta la red con la app ya abierta.
 
+   **Voz.** En **Ajustes → Voz** elige entre **es-MX**, **es-ES** y **en-US**,
+   ajusta volumen y velocidad, y prueba la voz antes de guardar. La primera vez
+   hay que descargar el modelo de la voz elegida (unos **60 MB**); después se
+   guarda en el dispositivo y funciona sin internet con la app abierta. Durante
+   la navegación se anuncian las maniobras a **1 km**, **300 m** y **ahora**,
+   con frases como “En 300 metros, gira a la derecha…”.
+
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
    contraseña de al menos 10 caracteres, con una mayúscula y un número. Verás
@@ -177,9 +185,10 @@ recuperación de contraseña. No se envía nada a Internet.
    usuario único, foto e idioma. La foto se recorta a 400 × 400. En
    **Ajustes → Vehículo** guarda las medidas del camión (altura, peso, ancho y
    largo) o la autonomía del ebici. En **Ajustes → Navegación** configura la
-   vista de maniobra y en **Ajustes → Marcador** tu icono de posición. En
-   **Ajustes → Zona de peligro** puedes descargar un ZIP con tus datos (válido
-   24 horas) o eliminar tu cuenta escribiendo `ELIMINAR` y confirmando.
+   vista de maniobra, en **Ajustes → Marcador** tu icono de posición y en
+   **Ajustes → Voz** la voz de las indicaciones. En **Ajustes → Zona de peligro**
+   puedes descargar un ZIP con tus datos (válido 24 horas) o eliminar tu cuenta
+   escribiendo `ELIMINAR` y confirmando.
 
 6. **El crédito lleva al sitio correcto:** haz clic en el crédito y debe abrir
    `openstreetmap.org/copyright` en otra pestaña.
@@ -301,7 +310,7 @@ Nortia/
 ├─ infra/
 │  ├─ valhalla/       # motor de rutas, configuración y datos locales
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0021
+│  │  ├─ migrations/  # 0001–0022
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -402,6 +411,7 @@ pnpm db:check
 | `0019_vehicle_profiles.sql` | `user_settings.vehicle_profile` (jsonb) para camión y ebici. |
 | `0020_junction_view.sql` | `user_settings` para la vista de maniobra: modo, posición, activación, antelación y duración. |
 | `0021_marker_settings.sql` | Enums y columnas del marcador: preset, PNG privado, ancla, escala y rotación. |
+| `0022_voice_settings.sql` | Voz, volumen y velocidad de las indicaciones en `user_settings`. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -491,6 +501,7 @@ comprobaciones**.
 | `/settings/profile` | Cuenta verificada | Nombre, usuario único, avatar de 400 × 400 e idioma. |
 | `/settings/map` | Cuenta verificada | Estilo del mapa y relieve. |
 | `/settings/navigation` | Cuenta verificada | Vista de maniobra: modo, posición, activación, antelación y duración. |
+| `/settings/voice` | Cuenta verificada | Voz, descarga de modelos, volumen y velocidad. |
 | `/settings/marker` | Cuenta verificada | Icono, PNG personalizado, ancla, escala y rotación del marcador. |
 | `/settings/security` | Cuenta verificada | Activar 2FA, ver códigos de respaldo y cerrar sesiones. |
 | `/settings/danger-zone` | Cuenta verificada | Exportar los datos o eliminar la cuenta. |
@@ -635,8 +646,9 @@ al mapa.
 - Arriba: barra de progreso, próxima maniobra con icono grande, distancia y vía
   actual.
 - Abajo: ETA, distancia restante, silenciar voz y **Terminar**.
-- Voz del navegador **400 m antes** de cada maniobra, en el idioma de la ruta.
-  Se puede silenciar y no envía audio a ningún servidor.
+- Voz natural local con **Piper** o la voz del navegador, en el idioma de la
+  ruta. Avisa a **1 km**, **300 m** y **ahora**. Se puede silenciar y no envía
+  audio a ningún servidor.
 - GPS de alta precisión. Si el rumbo varía menos de **10°** durante **3
   muestras**, baja a una lectura cada **3 s**; vuelve a 1 Hz al detectar una
   curva. Se muestra el aviso de consumo alto de batería y un indicador de
@@ -671,6 +683,18 @@ al mapa.
   mostrarlo sin red dentro de la app ya abierta.
 - El marcador rota con el rumbo si el ajuste está activo, con transición CSS de
   **200 ms**; incluye halo de precisión y sombra blanca en modo noche.
+- La voz usa `TTSProvider`; en web se implementa con **Piper** en un Web Worker,
+  modelos ONNX en OPFS y WASM servidos localmente desde `apps/web/public/piper/`.
+  El script `apps/web/scripts/copy-piper-assets.mjs` copia esos WASM desde
+  `node_modules` en `predev` y `prebuild`; no se versionan. Si el modelo no está
+  descargado, se usa la voz del navegador.
+- Las voces `es_MX`, `es_ES` y `en_US` se descargan bajo pedido desde
+  **Ajustes → Voz**. Cada modelo pesa unos **60 MB**; se muestra el tamaño y el
+  progreso. Los ajustes `voice_locale`, `voice_volume` y `voice_rate` viven en
+  `user_settings`.
+- `useNavigationVoice` compone prefijos traducidos y anuncia a **1 km**,
+  **300 m** y **ahora**. La voz elegida se usa según el idioma de la ruta; en
+  inglés se selecciona `en-US`.
 - Al llegar se muestra **“Has llegado”**.
 - Funciona para invitados y no guarda nada en la base de datos.
 
@@ -825,7 +849,7 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 47 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 51 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
@@ -840,8 +864,9 @@ vehículo móvil, ajustes de navegación de escritorio, ajustes de navegación m
 vista de cruce dividida de escritorio, vista de cruce dividida móvil, vista de
 cruce a pantalla completa de escritorio, vista de cruce a pantalla completa
 móvil, ajustes de marcador de escritorio, ajustes de marcador móvil,
-navegación con marcador personalizado de escritorio y navegación con marcador
-personalizado móvil.
+navegación con marcador personalizado de escritorio, navegación con marcador
+personalizado móvil, ajustes de voz de escritorio, ajustes de voz móvil,
+navegación con voz natural de escritorio y navegación con voz natural móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -1121,15 +1146,17 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   de Valhalla (mapeos, peticiones, errores, `use_hills`, desnivel, polilínea y
   timeouts). También prueba el cliente de Nominatim (búsqueda e inversa), los
   colores de las vías, el formato de distancia/tiempo, la geometría de
-  navegación, la próxima maniobra, el ETA, la voz a 400 m, el cambio de GPS en
-  rectas y la sesión de navegación. También prueba el perfil de vehículo, el
+  navegación, la próxima maniobra, el ETA, los avisos de voz a 1 km/300 m/ahora,
+  el cambio de GPS en rectas y la sesión de navegación. También prueba el perfil de vehículo, el
   costing del camión, el aviso de autonomía del ebici, `date_time` con la hora
   de La Paz y la comprobación de desvío cada 10 s. Para la vista de maniobra
   prueba la activación por tipo, la prioridad de túneles y puentes, la distancia
   de 200/1000 m, el diseño automático, los carriles, la duración y los túneles
   activos. Para el marcador prueba la limpieza de ajustes, los límites de
   escala, los tipos PNG/WebP, la caché de localStorage y el Blob en IndexedDB.
-  Son **89 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  Para la voz prueba los límites de volumen/velocidad, la selección de voz por
+  idioma, los prefijos de 1 km/300 m/ahora y las etapas de anuncio. Son **94
+  pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
   encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
@@ -1158,19 +1185,21 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   en el mapa, que añadir una parada recalcula, que **Evitar peajes** cambia la
   petición y que las pestañas de alternativas cambian el resumen. Para la
   navegación simula la geolocalización y comprueba la cámara, el rumbo, el
-  2D/3D, la voz a 400 m, el aviso de batería, el recálculo automático a los 10 s,
+  2D/3D, los avisos de voz, el aviso de batería, el recálculo automático a los 10 s,
   el cambio de frecuencia del GPS y la vuelta al mapa. Para la vista de maniobra
   comprueba el split automático en móvil, la pantalla completa con la franja de
   instrucción, el peek de 3 s, el modo desactivado, la antelación de 200 m y el
   botón manual. También guarda y recupera los ajustes de navegación. Para el
   marcador comprueba la rotación con el rumbo, el cambio de preset al instante,
   que un PNG transparente conserva el alfa y que el Blob cacheado se usa al
-  cortar la red. Para vehículos guarda el perfil del camión, comprueba las
-  medidas enviadas, que la altura cambia la ruta y que el ebici avisa sin
-  bloquear. Son **39 pruebas E2E**. Para ejecutarlas deben estar encendidos
-  Supabase, Mailhog, `mail-templates` y `functions`, y el equipo necesita
-  internet para los tiles. En simple: es como si una persona abriera las
-  páginas y recorriera el flujo real.
+  cortar la red. Para la voz comprueba el panel con el respaldo del navegador,
+  que el cambio es-MX/es-ES cambia el idioma, el volumen y la velocidad, y que
+  la navegación compone “En 300 metros” y “Ahora”. Para vehículos guarda el
+  perfil del camión, comprueba las medidas enviadas, que la altura cambia la
+  ruta y que el ebici avisa sin bloquear. Son **41 pruebas E2E**. Para
+  ejecutarlas deben estar encendidos Supabase, Mailhog, `mail-templates` y
+  `functions`, y el equipo necesita internet para los tiles. En simple: es como
+  si una persona abriera las páginas y recorriera el flujo real.
 - **`pnpm routing:test`** habla con Valhalla de verdad: calcula rutas en walk,
   bike, car, truck y ebike, comprueba que el desnivel sea positivo en
   caminar/bici, valida que el TSP mantenga el origen y el destino y reordene
@@ -1190,9 +1219,10 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   bloquea la descarga. También comprueba que el perfil de vehículo es privado,
   que debe ser un objeto JSON, que los ajustes de vista de maniobra son privados,
   que la distancia debe estar entre 100 y 1000 m, que A puede guardar y
-  descargar su marcador, que B no puede leerlo ni descargarlo y que la escala
-  debe estar entre 0.6 y 1.6. Son **51 comprobaciones**. Limpia todo al
-  terminar.
+  descargar su marcador, que B no puede leerlo ni descargarlo, que la escala
+  debe estar entre 0.6 y 1.6, que A puede guardar sus ajustes de voz, que B no
+  puede leerlos y que `voice_rate` debe estar entre 0.7 y 1.3. Son **54
+  comprobaciones**. Limpia todo al terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

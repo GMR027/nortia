@@ -297,27 +297,15 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     if (!arrived || arrivedAnnouncedRef.current) return
     arrivedAnnouncedRef.current = true
 
-    if (
-      muted ||
-      typeof window === 'undefined' ||
-      !('speechSynthesis' in window)
-    ) {
-      return
-    }
-
-    const utterance = new SpeechSynthesisUtterance(t('arrivedVoice'))
-    utterance.lang = session.language === 'es' ? 'es-MX' : 'en-US'
-    window.speechSynthesis.cancel()
-    window.speechSynthesis.speak(utterance)
-  }, [arrived, muted, session.language, t])
+    if (muted) return
+    void voice.speakArrival()
+  }, [arrived, muted, voice.speakArrival])
 
   const handleEnd = useCallback(() => {
     clearNavigationSession()
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel()
-    }
+    voice.stop()
     navigate('/map', { replace: true })
-  }, [navigate])
+  }, [navigate, voice])
 
   const handleRecalculate = useCallback(async () => {
     if (!location.position || recalculatingRef.current) return

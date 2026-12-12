@@ -1,5 +1,13 @@
-import { useEffect, useRef } from 'react'
-import { shouldAnnounce } from './navigation'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import {
+  shouldAnnounceStage,
+  voicePrefix,
+  type VoiceStage,
+} from '../voice/announcement'
+import { getTTSProvider } from '../voice/provider'
+import { useVoiceSettings } from '../voice/useVoiceSettings'
+import { voiceForSession } from '../voice/voiceSettings'
 
 type UseNavigationVoiceOptions = {
   language: 'es' | 'en'
@@ -11,9 +19,11 @@ type UseNavigationVoiceOptions = {
   enabled: boolean
 }
 
+const STAGES: VoiceStage[] = ['far', 'approach', 'now']
+
 /**
- * Anuncia cada maniobra una sola vez al entrar en los últimos 400 m.
- * Usa la voz del navegador; no envía audio a ningún servidor.
+ * Compone las frases de navegación y las envía al proveedor de voz.
+ * Anuncia 1 km, 300 m y “ahora”, una vez por maniobra.
  */
 export function useNavigationVoice({
   language,
@@ -24,15 +34,37 @@ export function useNavigationVoice({
   routeKey,
   enabled,
 }: UseNavigationVoiceOptions) {
-  const supported =
-    typeof window !== 'undefined' &&
-    'speechSynthesis' in window &&
-    'SpeechSynthesisUtterance' in window
-  const announcedRef = useRef<Set<string>>(new Set())
+  const { i18n } = useTranslation('navigation')
+  const t = useMemo(
+    () => i18n.getFixedT(language, 'navigation'),
+    [i18n, language],
+  )
+  const { settings } = useVoiceSettings()
+  const provider = getTTSProvider()
+  const supported = provider.supported
+  const announcedRef = useRef<Map<string, Set<VoiceStage>>>(new Map())
+
+  const speak = useCallback(
+    (text: string) => {
+      if (!supported || muted || !text.trim()) return Promise.resolve()
+
+      const voice = voiceForSession(settings, language)
+      return provider
+        .speak(text, {
+          voiceId: voice.modelId,
+          languageTag: voice.languageTag,
+          volume: settings.volume,
+          rate: settings.rate,
+        })
+        .catch(() => undefined)
+    },
+    [language, muted, provider, settings, supported],
+  )
 
   useEffect(() => {
     announcedRef.current.clear()
-  }, [routeKey])
+    provider.stop()
+  }, [provider, routeKey])
 
   useEffect(() => {
     if (
@@ -46,39 +78,51 @@ export function useNavigationVoice({
       return
     }
 
-    if (announcedRef.current.has(maneuverId)) return
-    if (!shouldAnnounce(distance, false)) return
+    const announced =
+      announcedRef.current.get(maneuverId) ?? new Set<VoiceStage>()
+    announcedRef.current.set(maneuverId, announced)
 
-    announcedRef.current.add(maneuverId)
+    for (const stage of STAGES) {
+      if (!shouldAnnounceStage(distance, stage)) continue
+      if (announced.has(stage)) continue
 
-    const utterance = new SpeechSynthesisUtterance(instruction)
-    utterance.lang = language === 'es' ? 'es-MX' : 'en-US'
-    utterance.rate = 1
-
-    window.speechSynthesis.cancel()
-    window.speechSynthesis.speak(utterance)
+      announced.add(stage)
+      const prefix = voicePrefix(distance)
+      const prefixText = prefix.options
+        ? t(prefix.key, prefix.options)
+        : t(prefix.key)
+      void speak(`${prefixText}, ${instruction}`)
+    }
   }, [
     distance,
     enabled,
     instruction,
-    language,
     maneuverId,
     muted,
+    speak,
     supported,
+    t,
   ])
 
   useEffect(() => {
-    if (muted && supported) {
-      window.speechSynthesis.cancel()
-    }
-  }, [muted, supported])
+    if (muted || !enabled) provider.stop()
+  }, [enabled, muted, provider])
 
   useEffect(
     () => () => {
-      if (supported) window.speechSynthesis.cancel()
+      provider.stop()
     },
-    [supported],
+    [provider],
   )
 
-  return { supported }
+  const stop = useCallback(() => {
+    provider.stop()
+  }, [provider])
+
+  const speakArrival = useCallback(
+    () => speak(t('arrivedVoice')),
+    [speak, t],
+  )
+
+  return { supported, speak, speakArrival, stop }
 }

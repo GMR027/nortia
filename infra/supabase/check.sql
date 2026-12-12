@@ -265,6 +265,34 @@ begin
     raise exception 'Falta la validación de escala del marcador. Aplica la migración 0021.';
   end if;
 
+  if not exists (
+    select 1
+    from pg_enum
+    where enumtypid = 'public.voice_locale'::regtype
+      and enumlabel = 'es_MX'
+  ) then
+    raise exception 'Falta el enum voice_locale. Aplica la migración 0022.';
+  end if;
+
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'user_settings'
+      and column_name in ('voice_locale', 'voice_volume', 'voice_rate')
+  ) < 3 then
+    raise exception 'Faltan columnas de voz. Aplica la migración 0022.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'user_settings_voice_rate_check'
+      and conrelid = 'public.user_settings'::regclass
+  ) then
+    raise exception 'Falta la validación de velocidad de voz. Aplica la migración 0022.';
+  end if;
+
   if exists (
     select 1
     from public.poi_categories

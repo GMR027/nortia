@@ -329,14 +329,14 @@ test('navegación: cámara, voz, 2D/3D y volver a seguir', async ({ page }) => {
 
   await expect
     .poll(async () =>
-      page.evaluate(
-        () =>
-          (
-            window as unknown as { __nortiaSpoken?: string[] }
-          ).__nortiaSpoken ?? [],
+      page.evaluate(() =>
+        (
+          (window as unknown as { __nortiaSpoken?: string[] })
+            .__nortiaSpoken ?? []
+        ).some((text) => text.includes('Gira a la derecha en Malecón.')),
       ),
     )
-    .toContain('Gira a la derecha en Malecón.')
+    .toBe(true)
 
   await page.getByRole('button', { name: 'Ver en 2D' }).click()
   await expect

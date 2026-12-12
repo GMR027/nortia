@@ -22,6 +22,9 @@ infra/volumes/snippets/*
 !infra/volumes/snippets/.gitkeep
 # Las funciones Edge sí se versionan: son código de Nortia.
 
+# WASM de Piper: se copian desde node_modules con apps/web/scripts/copy-piper-assets.mjs
+apps/web/public/piper/
+
 # Datos de Valhalla: extracto OSM, tiles y bases auxiliares.
 infra/valhalla/custom_files/*
 !infra/valhalla/custom_files/.gitkeep

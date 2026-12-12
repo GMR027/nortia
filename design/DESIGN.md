@@ -186,7 +186,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Aviso descartable: **“Navegación activa, consumo alto de batería”**, con icono de batería ámbar.
 - Desvío: cada 10 s se comprueba la distancia; la tarjeta **“Estás fuera de la ruta”** muestra **“Estamos calculando una ruta nueva…”** mientras recalcula sola. Si falla, **Recalcular** queda disponible y se espera 30 s antes de otro intento automático.
 - Llegada: tarjeta **“Has llegado”** con bandera.
-- La voz anuncia cada maniobra 400 m antes; es del navegador y se puede silenciar.
+- La voz anuncia cada maniobra a 1 km, 300 m y ahora; usa Piper local o la voz del navegador y se puede silenciar.
 - Marcador del usuario: icono personalizable con halo de precisión. Por defecto, flecha roja con borde blanco.
 - Todo con objetivos de 44 px, alto contraste y respeto a `prefers-reduced-motion`.
 
@@ -208,7 +208,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 
 **Ajustes de navegación:**
 
-- Misma cabecera y navegación de ajustes. Nuevas pestañas **Navegación** y **Marcador**.
+- Misma cabecera y navegación de ajustes. Nuevas pestañas **Navegación**, **Voz** y **Marcador**.
 - Tarjeta **Vista de maniobra** con tres opciones: Dividida, Pantalla completa y Desactivada.
 - Tarjeta **Posición** con Automática, Arriba/abajo y Lado a lado.
 - Tarjeta **Cuándo mostrarla** con Todas las maniobras, Solo complejas y Solo manual; nota sobre el botón manual.
@@ -232,6 +232,23 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - El marcador se integra en `/navigate`; el mapa base todavía no pide ubicación.
 - Sin service worker completo: el PNG funciona sin red dentro de la app ya cargada, no tras recargar la PWA desde cero.
 - Botones de 44 px, vista previa con texto alternativo y sin depender solo del color.
+
+**Voz natural:**
+
+- Nuevas pestañas **Voz** en ajustes. Tres voces: **Español (México)**, **Español (España)** y **English (US)**.
+- La descarga es **bajo pedido** desde **Ajustes · Voz**, por voz, con tamaño visible (~60 MB medium) y barra de progreso. No se descarga nada al instalar.
+- El modelo se guarda en OPFS; los WASM de ONNX y Piper se sirven localmente desde la app. Después de la primera descarga funciona sin red con la app abierta.
+- Si la voz Piper no está descargada, se usa la voz del navegador como respaldo.
+- Volumen de 0 a 100 % (inicial 90 %) y velocidad de 0.7× a 1.3× (inicial 1.00×).
+- Botón **Probar voz** con frase de ejemplo. Usa la voz, el volumen y la velocidad de la pantalla.
+- `useNavigationVoice` compone `{prefijo}, {instrucción}`:
+  - **1 km:** “En 1 kilómetro…”.
+  - **300 m:** “En 300 metros…”.
+  - **Ahora:** en los últimos 30 m.
+- En inglés se usa `en-US`; en español, la voz española elegida.
+- La voz de llegada usa el mismo proveedor y se detiene al silenciar, salir, llegar o desviarse.
+- Sin service worker completo: la app abierta funciona sin red; recargarla desde cero sin conexión sigue pendiente.
+- Botones de 44 px, foco visible, alto contraste y textos de estado; no depender solo del color.
 
 ## 7. Accesibilidad
 
