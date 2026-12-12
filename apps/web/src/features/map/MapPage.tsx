@@ -8,6 +8,7 @@ import { Attribution } from '../../components/Attribution'
 import { useAuth } from '../auth/AuthContext'
 import { OfflineBanner } from '../offline/OfflineBanner'
 import { SyncIndicator } from '../sync/SyncIndicator'
+import { NotificationBell } from '../notifications/NotificationBell'
 import { SavedPlacesLayer } from '../places/SavedPlacesLayer'
 import { POICard } from '../pois/POICard'
 import { POIFiltersPanel } from '../pois/POIFiltersPanel'
@@ -199,6 +200,7 @@ export function MapPage() {
             <div className="ml-auto flex items-center gap-2">
               <SyncIndicator />
               <AuthMenu />
+              <NotificationBell />
             </div>
           </div>
 

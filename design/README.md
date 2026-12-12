@@ -33,7 +33,10 @@ cuenta**, **Mapa principal**, **Créditos e información**, **Ajustes · Mapa**,
 **Mapa · modo offline móvil**, **Pendientes de sincronizar** (escritorio),
 **Pendientes de sincronizar móvil**, **Detalle con fotos pendientes**
 (escritorio), **Detalle con fotos pendientes móvil**, **Recorridos**
-(escritorio) y **Recorridos móvil**.
+(escritorio), **Recorridos móvil**, **Centro de notificaciones** (escritorio),
+**Centro de notificaciones móvil**, **Ajustes · Notificaciones** (escritorio),
+**Ajustes · Notificaciones móvil**, **Permiso push denegado** (escritorio) y
+**Permiso push denegado móvil**.
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.

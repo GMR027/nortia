@@ -123,6 +123,30 @@ if is_empty "$SERVICE_ROLE_KEY"; then
   GENERATED+=("llave privada service_role")
 fi
 
+# Claves para firmar las notificaciones push del navegador.
+VAPID_PUBLIC_KEY="$(get_env VAPID_PUBLIC_KEY)"
+VAPID_PRIVATE_KEY="$(get_env VAPID_PRIVATE_KEY)"
+if is_empty "$VAPID_PUBLIC_KEY" || is_empty "$VAPID_PRIVATE_KEY"; then
+  if ! command -v node >/dev/null 2>&1; then
+    warn "No encontré Node; no pude generar las claves VAPID."
+  else
+    VAPID_OUTPUT="$(node "$ROOT_DIR/infra/scripts/vapid-keys.mjs")"
+    VAPID_PUBLIC_KEY="$(printf '%s\n' "$VAPID_OUTPUT" | awk -F= '/^VAPID_PUBLIC_KEY=/{sub(/^VAPID_PUBLIC_KEY=/, ""); print; exit}')"
+    VAPID_PRIVATE_KEY="$(printf '%s\n' "$VAPID_OUTPUT" | awk -F= '/^VAPID_PRIVATE_KEY=/{sub(/^VAPID_PRIVATE_KEY=/, ""); print; exit}')"
+    set_env VAPID_PUBLIC_KEY "$VAPID_PUBLIC_KEY"
+    set_env VAPID_PRIVATE_KEY "$VAPID_PRIVATE_KEY"
+    GENERATED+=("claves VAPID para push")
+  fi
+fi
+
+if [ -n "$VAPID_PUBLIC_KEY" ]; then
+  set_env VITE_VAPID_PUBLIC_KEY "$VAPID_PUBLIC_KEY"
+fi
+
+if [ -z "$(get_env VAPID_SUBJECT)" ]; then
+  set_env VAPID_SUBJECT "mailto:no-reply@nortia.local"
+fi
+
 # Acceso a Supabase Studio.
 DASHBOARD_PASSWORD="$(get_env DASHBOARD_PASSWORD)"
 if is_empty "$DASHBOARD_PASSWORD"; then

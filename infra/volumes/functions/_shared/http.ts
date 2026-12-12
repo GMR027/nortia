@@ -48,6 +48,17 @@ export function serviceClient(): SupabaseClient {
   )
 }
 
+/**
+ * Las funciones internas (push y creación de avisos) no las llama el navegador:
+ * las llama la base de datos o el propio backend con la llave de servicio.
+ */
+export function requireServiceRole(request: Request): boolean {
+  const token = bearerToken(request)
+  const expected =
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? Deno.env.get('SERVICE_ROLE_KEY')
+  return Boolean(token && expected && token === expected)
+}
+
 export async function authenticatedUser(request: Request) {
   const token = bearerToken(request)
   if (!token) return { user: null, token: null, error: 'missing_token' }

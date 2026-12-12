@@ -24,6 +24,7 @@ import { MapProvider } from './features/map/MapContext'
 import { NavigationPage } from './features/navigation/NavigationPage'
 import { MapPreferencesProvider } from './features/map/MapPreferencesContext'
 import { OfflineMapProvider } from './features/offline/OfflineMapContext'
+import { NotificationsProvider } from './features/notifications/NotificationsContext'
 import { OfflinePlacesProvider } from './features/places/OfflinePlacesContext'
 import { PlaceDetailPage } from './features/places/PlaceDetailPage'
 import { PlaceFormPage } from './features/places/PlaceFormPage'
@@ -39,6 +40,7 @@ import { MapSettingsPage } from './features/settings/MapSettingsPage'
 import { VehicleSettingsPage } from './features/settings/VehicleSettingsPage'
 import { VoiceSettingsPage } from './features/settings/VoiceSettingsPage'
 import { OfflineSettingsPage } from './features/settings/OfflineSettingsPage'
+import { NotificationsSettingsPage } from './features/settings/NotificationsSettingsPage'
 import { TracksPage } from './features/tracks/TracksPage'
 import { JunctionViewPreferencesProvider } from './features/navigation/JunctionViewPreferencesContext'
 
@@ -59,7 +61,8 @@ export default function App() {
         <LocaleGate>
           <AuthProvider>
             <QueryCacheReset />
-            <OfflineMapProvider>
+            <NotificationsProvider>
+              <OfflineMapProvider>
               <OfflinePlacesProvider>
                 <MapPreferencesProvider>
                 <MfaGate>
@@ -237,6 +240,16 @@ export default function App() {
                       }
                     />
                     <Route
+                      path="/settings/notifications"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <NotificationsSettingsPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
                       path="/settings/danger-zone"
                       element={
                         <RequireAuth>
@@ -251,7 +264,8 @@ export default function App() {
                 </MfaGate>
                 </MapPreferencesProvider>
               </OfflinePlacesProvider>
-            </OfflineMapProvider>
+              </OfflineMapProvider>
+            </NotificationsProvider>
           </AuthProvider>
         </LocaleGate>
       </BrowserRouter>

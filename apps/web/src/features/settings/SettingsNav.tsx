@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 const links = [
   { to: '/settings/profile', key: 'navProfile' },
   { to: '/settings/security', key: 'navSecurity' },
+  { to: '/settings/notifications', key: 'navNotifications' },
   { to: '/settings/map', key: 'navMap' },
   { to: '/settings/navigation', key: 'navNavigation' },
   { to: '/settings/voice', key: 'navVoice' },

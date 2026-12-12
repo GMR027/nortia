@@ -193,6 +193,13 @@ recuperación de contraseña. No se envía nada a Internet.
    al reconectar. La lista muestra distancia, duración, fecha y estado
    **Pendiente / Sincronizado**.
 
+   **Notificaciones.** La campana del mapa muestra los avisos sin leer y se
+   actualiza sola cuando llega uno nuevo. El panel agrupa por fecha y filtra
+   por categoría; cada aviso se puede leer y hay un botón para marcar todas
+   como leídas. En **Ajustes → Notificaciones** elige las categorías, activa el
+   push de este dispositivo y configura el horario de silencio. Los avisos se
+   conservan **30 días**.
+
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
    contraseña de al menos 10 caracteres, con una mayúscula y un número. Verás
@@ -336,7 +343,7 @@ Nortia/
 ├─ infra/
 │  ├─ valhalla/       # motor de rutas, configuración y datos locales
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0023
+│  │  ├─ migrations/  # 0001–0024
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -439,6 +446,7 @@ pnpm db:check
 | `0021_marker_settings.sql` | Enums y columnas del marcador: preset, PNG privado, ancla, escala y rotación. |
 | `0022_voice_settings.sql` | Voz, volumen y velocidad de las indicaciones en `user_settings`. |
 | `0023_offline_maps.sql` | Regiones públicas y privadas, bbox, zooms, cuota de 500 MB y semilla de cuatro zonas. |
+| `0024_notifications.sql` | Centro de notificaciones: categorías, caducidad de 30 días, preferencias, Realtime, push y limpieza diaria. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -502,8 +510,10 @@ rechaza más de 2 MB, que `markers` rechaza texto, que A puede descargar su
 marcador y B no, que `user-exports` bloquea a las 24 horas, que el perfil de
 vehículo es privado, que los ajustes de vista de maniobra también lo son, que
 la escala del marcador está entre 0.6 y 1.6, que las zonas privadas de mapas
-solo las ve su dueño y que las descargas sin conexión están aisladas por
-usuario. Al terminar borra todo. Son **70 comprobaciones**.
+solo las ve su dueño, que las descargas sin conexión están aisladas por
+usuario, que los avisos y preferencias son privados y que la función de push
+respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
+**80 comprobaciones**.
 
 ---
 
@@ -534,6 +544,7 @@ usuario. Al terminar borra todo. Son **70 comprobaciones**.
 | `/settings/offline` | Cuenta verificada | Zonas descargadas, cuota, progreso y rectángulo personalizado. |
 | `/settings/marker` | Cuenta verificada | Icono, PNG personalizado, ancla, escala y rotación del marcador. |
 | `/settings/security` | Cuenta verificada | Activar 2FA, ver códigos de respaldo y cerrar sesiones. |
+| `/settings/notifications` | Cuenta verificada | Categorías, push por dispositivo y horario de silencio. |
 | `/settings/danger-zone` | Cuenta verificada | Exportar los datos o eliminar la cuenta. |
 
 **Reglas de esta parte:**
@@ -868,8 +879,21 @@ pueda ver una foto pública puede reportarla con los motivos **Desnudos**,
 personas distintas, un trigger marca la foto como `flagged` y deja de ser
 pública. La administración resolverá los reportes en la parte 15.2; mientras
 tanto, `resolved_at` queda nulo. Al rechazar una foto se crea un aviso en
-`notifications` para el dueño, respetando `notifications_enabled`. El envío de
-push y la bandeja visible llegarán con la parte de notificaciones.
+`notifications` para el dueño, respetando `notifications_enabled`.
+
+**Centro de notificaciones.** La campana del mapa muestra el número de avisos
+sin leer y se actualiza con **Realtime** en cuanto entra uno nuevo. El panel
+agrupa por **Hoy**, **Ayer**, **Esta semana** y **Anteriores**, y filtra por
+**Sistema**, **Tráfico**, **Actualizaciones**, **Social** y **Promociones**.
+Cada aviso se puede marcar como leído; también hay un botón para marcar todas
+como leídas. Los avisos se guardan **30 días** y después se borran solos con una
+tarea diaria de `pg_cron`. Las categorías desactivadas se ocultan de la bandeja
+y del contador, pero no se borran. En `/settings/notifications` se eligen las
+categorías, se activa el push del navegador y se configura un horario de
+silencio con la zona horaria del dispositivo. El envío push usa VAPID, respeta
+`notification_push_allowed` y borra las suscripciones caducadas. La base avisa
+a la función `send-push` mediante `pg_net`; la llave de servicio se guarda en
+Vault, no en la migración.
 
 **Guardado sin internet.** Si no hay conexión, el lugar y las fotos comprimidas
 se guardan en **IndexedDB**. Aparecen en `/places` como **Pendiente de subir** y
@@ -1194,6 +1218,20 @@ También revisa que `.env` tenga `DELETION_HASH_SECRET` y que
 La URL firmada debe apuntar a `http://localhost:8010`, no a la dirección interna
 `kong:8000`. Revisa `SUPABASE_PUBLIC_URL` y reinicia `functions` y `kong`.
 
+**No llegan las notificaciones push**
+
+1. Comprueba que `.env` tenga `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y
+   `VITE_VAPID_PUBLIC_KEY`. Si faltan, corre `pnpm run setup` y reinicia
+   `functions` y `pnpm dev`.
+2. Entra a `/settings/notifications` y revisa el estado de **Este dispositivo**.
+   Si el navegador bloqueó los avisos, permítelos desde los ajustes del sitio.
+3. La base necesita `pg_net`, `pg_cron`, la tabla `notifications` en Realtime y
+   el secreto de servicio en Vault. `pnpm db:migrate` los configura; si acabas
+   de actualizar, ejecuta `pnpm db:migrate` y reinicia `functions` y `realtime`.
+4. La función `send-push` se puede probar con la llave de servicio; si responde
+   `blocked`, revisa el horario de silencio, la categoría o el interruptor
+   general.
+
 **Stitch dice "API key not valid"**
 
 La clave del servidor MCP de tu editor no es válida. La app no se ve afectada.
@@ -1234,9 +1272,11 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   `idb-keyval`, los borradores migrados, las fotos solo locales, la cola de
   tracks, la agregación del indicador y el filtro de persistencia de consultas.
   Para los estilos prueba la jerarquía amarilla, las capas de etiquetas, el
-  cielo/luz, los edificios y el halo de ruta. Son **118 pruebas**. Las **5
-  pruebas en vivo** de Valhalla se saltan si no está encendido; se ejecutan con
-  `pnpm routing:test`.
+  cielo/luz, los edificios y el halo de ruta. Para notificaciones prueba la
+  agrupación por fecha, el contador sin leer, el filtrado por categorías
+  desactivadas, la caducidad y el horario de silencio diurno y nocturno. Son
+  **128 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -1282,9 +1322,14 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   comprueba que una foto añadida sin red se encola, que el indicador muestra el
   pendiente, que se sube al reconectar, que una foto **Solo local** no se sube,
   que recargar sin internet mantiene los lugares persistidos y que un recorrido
-  grabado sin red se sincroniza después. Para vehículos guarda el perfil del
+  grabado sin red se sincroniza después. Para notificaciones inserta avisos con
+  la llave de servicio y comprueba que el badge sube sin recargar, que se puede
+  filtrar por categoría, que marcar todas actualiza `read_at`, que desactivar
+  una categoría la oculta de la bandeja y del contador, y que el push se
+  bloquea con silencio, categoría desactivada o push apagado. Para vehículos
+  guarda el perfil del
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
-  ebici avisa sin bloquear. Son **48 pruebas E2E**. Para ejecutarlas deben estar
+  ebici avisa sin bloquear. Son **51 pruebas E2E**. Para ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera
   las páginas y recorriera el flujo real.
@@ -1314,7 +1359,11 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   zona privada con su bbox calculada, que B no puede leerla, editarla ni
   borrarla, que una cuenta normal no puede editar ni crear regiones públicas,
   que A guarda su progreso de descarga, que B no lo ve y que el progreso debe
-  estar entre 0 y 100. Son **70 comprobaciones**. Limpia todo al terminar.
+  estar entre 0 y 100. Para notificaciones comprueba que A solo ve sus avisos,
+  que B no lee sus preferencias, que A solo puede actualizar `read_at`, que los
+  avisos caducados se ocultan, que la función de push respeta categoría,
+  silencio e interruptor general, y que una cuenta normal no puede llamarla.
+  Son **80 comprobaciones**. Limpia todo al terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

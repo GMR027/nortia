@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { AuthError, Session, User } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
+import { releasePushOnSignOut } from '../notifications/push'
 import type {
   AuthenticationLevel,
   Profile,
@@ -316,6 +317,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
+      await releasePushOnSignOut()
       await supabase.auth.signOut({ scope: 'local' })
     } finally {
       clearStoredAuthSession()
@@ -328,6 +330,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const discardLocalSession = useCallback(async () => {
     try {
+      await releasePushOnSignOut()
       await supabase.auth.signOut({ scope: 'local' })
     } finally {
       clearStoredAuthSession()
@@ -547,6 +550,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOutEverywhere = useCallback(async (): Promise<SimpleResult> => {
+    await releasePushOnSignOut()
     const { error } = await supabase.auth.signOut({ scope: 'global' })
     if (!error) {
       clearStoredAuthSession()

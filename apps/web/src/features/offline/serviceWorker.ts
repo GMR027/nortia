@@ -34,7 +34,9 @@ export function registerOfflineServiceWorker(): void {
   window.addEventListener('load', () => {
     void (async () => {
       try {
-        const registration = await navigator.serviceWorker.register('/sw.js')
+        const registration = await navigator.serviceWorker.register(
+          import.meta.env.PROD ? '/sw.js' : '/sw.js?cache=1',
+        )
         await navigator.serviceWorker.ready
 
         const send = () => {

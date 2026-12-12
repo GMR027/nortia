@@ -84,7 +84,7 @@ tal cual en producción.
 - `docker-compose.yml`: los servicios, límites y dependencias.
 - `volumes/api/kong.template.yml`: rutas de entrada.
 - `volumes/templates/*.html`: plantillas que Auth lee por HTTP.
-- `volumes/functions/`: router y funciones Edge (`export-data`, `delete-account`).
+- `volumes/functions/`: router y funciones Edge (`export-data`, `delete-account`, `send-push` y `notify-user`).
 - `volumes/db/*.sql`: preparación inicial de la base (roles, JWT, Realtime).
 - `scripts/init.sh`: crea `.env`, genera llaves y contraseñas.
 - `scripts/db.sh`: aplica migraciones, resetea, revisa y marca admins.
@@ -94,11 +94,12 @@ tal cual en producción.
 
 ## Migraciones
 
-- `supabase/migrations/0001_extensions.sql` … `0018_moderation_triggers.sql`:
+- `supabase/migrations/0001_extensions.sql` … `0024_notifications.sql`:
   el esquema de Nortia, sus índices, triggers, RLS, buckets de Storage,
   semillas, el estado de 2FA/sesiones, el perfil/exportación, las preferencias
-  del mapa, las etiquetas de OpenStreetMap, los lugares guardados con fotos y la
-  moderación por reportes.
+  del mapa, las etiquetas de OpenStreetMap, los lugares guardados con fotos, la
+  moderación por reportes, los mapas sin conexión y el centro de notificaciones
+  con Realtime, push y caducidad de 30 días.
 - `supabase/backfill.sql`: crea perfiles y preferencias para cuentas que ya
   existían.
 - `supabase/check.sql`: comprueba tablas, RLS, funciones, semillas y Storage.
@@ -130,16 +131,27 @@ borra. `pnpm db:reset` solo reconstruye las tablas de la app.
 
 El contenedor `functions` usa `supabase/edge-runtime:v1.80.0`, monta
 `volumes/functions` y escucha dentro de Docker en el puerto 9000. Kong publica
-`/functions/v1/`. Las funciones verifican el JWT de la persona; el borrado usa
-la clave de servicio solo dentro del contenedor.
+`/functions/v1/`. `export-data` y `delete-account` verifican el JWT de la
+persona; `send-push` y `notify-user` exigen la llave de servicio y no se llaman
+desde el navegador. El borrado usa la clave de servicio solo dentro del
+contenedor.
 
 Variables propias en `.env`:
 
 - `DELETION_HASH_SECRET`: clave para hashear el correo en la auditoría.
   `pnpm run setup` la genera si falta.
 - `EXPORT_MAX_BYTES`: tamaño máximo del ZIP (50 MB por defecto).
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT`: claves con las que
+  se firman los avisos push. `pnpm run setup` genera las claves si faltan y
+  `VITE_VAPID_PUBLIC_KEY` copia la pública al navegador.
+- `pg_net` y `pg_cron`: la migración `0024` los activa. La base avisa a
+  `send-push` cuando se inserta un aviso y borra los caducados cada día. La
+  llave de servicio que usa ese aviso se guarda en Vault desde `db.sh`.
 
-Edge Runtime cachea los trabajadores. Después de cambiar una función:
+La tabla `notifications` está en la publicación `supabase_realtime` y usa
+`replica identity full` para que el panel reciba inserciones, cambios y
+borrados respetando RLS. Si cambias las funciones Edge, reinicia el contenedor;
+Edge Runtime cachea los trabajadores.
 
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml restart functions

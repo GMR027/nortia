@@ -361,6 +361,87 @@ begin
     raise exception 'La cuota gratuita debe ser de 500 MB. Aplica la migración 0023.';
   end if;
 
+  if (
+    select count(*)
+    from pg_enum
+    where enumtypid = 'public.notification_category'::regtype
+  ) < 5 then
+    raise exception 'Falta el enum notification_category. Aplica la migración 0024.';
+  end if;
+
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'notifications'
+      and column_name in ('category', 'expires_at')
+  ) < 2 then
+    raise exception 'Faltan columnas del centro de notificaciones. Aplica la migración 0024.';
+  end if;
+
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'notification_preferences'
+      and column_name in (
+        'notify_system',
+        'notify_traffic',
+        'notify_updates',
+        'notify_social',
+        'notify_promotions',
+        'quiet_hours_enabled',
+        'quiet_hours_timezone'
+      )
+  ) < 7 then
+    raise exception 'Faltan preferencias de notificaciones. Aplica la migración 0024.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'notification_preferences_quiet_hours_enabled'
+      and conrelid = 'public.notification_preferences'::regclass
+  ) then
+    raise exception 'Falta la validación del horario de silencio. Aplica la migración 0024.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = 'notification_push_allowed'
+  ) then
+    raise exception 'Falta la función notification_push_allowed. Aplica la migración 0024.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'notifications'
+  ) then
+    raise exception 'notifications no está en Realtime. Aplica la migración 0024.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_extension
+    where extname = 'pg_net'
+  ) then
+    raise exception 'Falta la extensión pg_net para enviar push. Aplica la migración 0024.';
+  end if;
+
+  if not exists (
+    select 1
+    from cron.job
+    where jobname = 'nortia-purge-notifications'
+  ) then
+    raise exception 'Falta la limpieza diaria de avisos. Aplica la migración 0024.';
+  end if;
+
   if exists (
     select 1
     from public.poi_categories

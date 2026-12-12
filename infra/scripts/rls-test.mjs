@@ -665,6 +665,172 @@ async function run() {
   })
   await expectNoRows('notifications', notificationId, b, 'Notificaciones')
 
+  const notificationRead = await api(
+    `/rest/v1/notifications?id=eq.${notificationId}&select=category,read_at`,
+    { token: a.token, key: ANON },
+  )
+  assert(
+    notificationRead.data?.[0]?.category === 'system',
+    'Los avisos nuevos tienen categoría system por defecto',
+  )
+
+  const readAttempt = await api(
+    `/rest/v1/notifications?id=eq.${notificationId}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { read_at: new Date().toISOString() },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    readAttempt.ok && readAttempt.data?.[0]?.read_at,
+    'A puede marcar su aviso como leído',
+  )
+
+  const titleAttempt = await api(
+    `/rest/v1/notifications?id=eq.${notificationId}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { title_es: 'Título cambiado' },
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(
+    !titleAttempt.ok,
+    'A solo puede actualizar read_at, no el contenido del aviso',
+  )
+
+  const expiredNotificationId = await insertAsService('notifications', {
+    user_id: a.id,
+    type: 'system',
+    category: 'system',
+    title_es: 'Aviso caducado',
+    title_en: 'Expired notice',
+    body_es: 'No debe verse',
+    body_en: 'It should not be visible',
+    expires_at: new Date(Date.now() - 60_000).toISOString(),
+  })
+  const expiredRead = await api(
+    `/rest/v1/notifications?id=eq.${expiredNotificationId}&select=id`,
+    { token: a.token, key: ANON },
+  )
+  assert(
+    expiredRead.ok && expiredRead.data?.length === 0,
+    'Los avisos caducados no se leen',
+  )
+
+  const ownPreferences = await api(
+    `/rest/v1/notification_preferences?user_id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: {
+        notify_social: false,
+        push_enabled: true,
+        quiet_hours_enabled: false,
+      },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    ownPreferences.ok && ownPreferences.data?.[0]?.notify_social === false,
+    'A puede guardar sus preferencias de notificaciones',
+  )
+
+  const crossPreferences = await api(
+    `/rest/v1/notification_preferences?user_id=eq.${a.id}&select=notify_social`,
+    { token: b.token, key: ANON },
+  )
+  assert(
+    crossPreferences.ok && crossPreferences.data?.length === 0,
+    'B no puede leer las preferencias de A',
+  )
+
+  const categoryBlocked = await api(
+    '/rest/v1/rpc/notification_push_allowed',
+    {
+      method: 'POST',
+      token: SERVICE,
+      key: SERVICE,
+      body: { target_user: a.id, target_category: 'social' },
+    },
+  )
+  assert(
+    categoryBlocked.ok && categoryBlocked.data === 'category_disabled',
+    'La función de push bloquea una categoría desactivada',
+  )
+
+  await api(`/rest/v1/notification_preferences?user_id=eq.${a.id}`, {
+    method: 'PATCH',
+    token: a.token,
+    key: ANON,
+    body: {
+      quiet_hours_enabled: true,
+      quiet_hours_start: '00:00',
+      quiet_hours_end: '23:59',
+      quiet_hours_timezone: 'UTC',
+    },
+    headers: { Prefer: 'return=minimal' },
+  })
+
+  const quietBlocked = await api(
+    '/rest/v1/rpc/notification_push_allowed',
+    {
+      method: 'POST',
+      token: SERVICE,
+      key: SERVICE,
+      body: { target_user: a.id, target_category: 'traffic' },
+    },
+  )
+  assert(
+    quietBlocked.ok && quietBlocked.data === 'quiet_hours',
+    'La función de push bloquea el horario de silencio',
+  )
+
+  await api(`/rest/v1/notification_preferences?user_id=eq.${a.id}`, {
+    method: 'PATCH',
+    token: a.token,
+    key: ANON,
+    body: {
+      quiet_hours_enabled: false,
+      push_enabled: false,
+    },
+    headers: { Prefer: 'return=minimal' },
+  })
+
+  const pushDisabled = await api(
+    '/rest/v1/rpc/notification_push_allowed',
+    {
+      method: 'POST',
+      token: SERVICE,
+      key: SERVICE,
+      body: { target_user: a.id, target_category: 'system' },
+    },
+  )
+  assert(
+    pushDisabled.ok && pushDisabled.data === 'push_disabled',
+    'La función de push respeta el interruptor general',
+  )
+
+  const clientPushAttempt = await api(
+    '/rest/v1/rpc/notification_push_allowed',
+    {
+      method: 'POST',
+      token: a.token,
+      key: ANON,
+      body: { target_user: a.id, target_category: 'system' },
+    },
+  )
+  assert(
+    !clientPushAttempt.ok,
+    'Una cuenta normal no puede llamar a la función interna de push',
+  )
+
   const ticketId = await insertRow(
     'support_tickets',
     {

@@ -53,6 +53,37 @@ revoke all on public.schema_migrations from anon, authenticated;
 SQL
 }
 
+setup_push_secret() {
+  local service_key
+  service_key="$(get_env SERVICE_ROLE_KEY)"
+
+  if [ -z "$service_key" ]; then
+    say "↷ Sin SERVICE_ROLE_KEY; se omite el secreto de push."
+    return 0
+  fi
+
+  say "▶ Configurando el secreto interno de push…"
+  psql_as postgres -v service_key="$service_key" <<'SQL'
+select vault.update_secret(
+  (select id from vault.secrets where name = 'nortia_service_role_key'),
+  :'service_key'
+)
+where exists (
+  select 1 from vault.secrets where name = 'nortia_service_role_key'
+);
+
+select vault.create_secret(
+  :'service_key',
+  'nortia_service_role_key',
+  'Llave interna para que la base pueda pedir el envío de avisos push.'
+)
+where not exists (
+  select 1 from vault.secrets where name = 'nortia_service_role_key'
+);
+SQL
+  say "✓ Secreto de push listo."
+}
+
 apply_migrations() {
   ensure_history
 
@@ -79,6 +110,7 @@ apply_migrations() {
 
   say "▶ Rellenando perfiles y preferencias de cuentas existentes…"
   psql_as postgres -1 -f - < "$ROOT_DIR/infra/supabase/backfill.sql"
+  setup_push_secret
   psql_as postgres -c "notify pgrst, 'reload schema';" >/dev/null
 
   say ""

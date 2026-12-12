@@ -381,6 +381,9 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       DELETION_HASH_SECRET: ${DELETION_HASH_SECRET}
       EXPORT_MAX_BYTES: ${EXPORT_MAX_BYTES:-52428800}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:no-reply@nortia.local}
       VERIFY_JWT: "false"
     volumes:
       - ./volumes/functions:/home/deno/functions

@@ -97,6 +97,12 @@ Sombras:
 
 **Crédito de OpenStreetMap:** siempre visible en la esquina inferior derecha del mapa, fondo navy-deep al 90 %, texto paper, enlace subrayado. En móvil, 16 px.
 
+**Campana de notificaciones:** botón cuadrado de 48 px, fondo navy, borde steel y campana paper. El contador es una píldora amber con texto navy-deep; muestra `99+` cuando hace falta. El botón lleva `aria-label` con el número de avisos sin leer y el panel se abre debajo, alineado a la derecha de la campana. En móvil, la campana va al final de la barra superior y el panel se convierte en una hoja inferior de hasta 85 dvh.
+
+**Panel de avisos:** fondo graphite, borde steel, radio 12, sombra panel, 448 px de ancho en escritorio. Cabecera con título y acción **Marcar todas como leídas**; chips de filtro con el mismo lenguaje que los filtros del mapa. Los avisos se agrupan por **Hoy**, **Ayer**, **Esta semana** y **Anteriores**. Cada fila muestra un icono circular de categoría, título en paper, cuerpo en silver, hora y un punto amber si no se ha leído. Los avisos leídos bajan el contraste. El pie enlaza a los ajustes y recuerda que se guardan 30 días.
+
+**Preferencias de notificaciones:** tarjetas con el mismo patrón que el resto de Ajustes. Cada categoría es una fila con interruptor. El push tiene un interruptor general y una fila para el dispositivo actual con estado y botón de activar o desactivar. El horario de silencio usa dos campos de hora, muestra la zona horaria del navegador y avisa cuando el silencio está activo. Los permisos denegados, los navegadores sin soporte y la falta de configuración se explican con texto, nunca solo con color.
+
 ## 6. Mapa
 
 Estilo **Mercedes 2013** (claro, por defecto):
