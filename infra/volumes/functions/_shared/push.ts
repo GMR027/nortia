@@ -84,10 +84,13 @@ export async function sendPushForNotification(
   prepareVapid()
 
   const locale = settingsResult.data?.locale === 'en' ? 'en' : 'es'
+  const actionUrl = notification.link_url || '/map'
   const payload = JSON.stringify({
     title: locale === 'en' ? notification.title_en : notification.title_es,
     body: locale === 'en' ? notification.body_en : notification.body_es,
-    url: notification.link_url || '/map',
+    action_url: actionUrl,
+    // Se mantiene `url` para los service workers ya instalados.
+    url: actionUrl,
     tag: `nortia-${notification.id}`,
     notificationId: notification.id,
     category: notification.category,

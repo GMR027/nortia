@@ -94,12 +94,13 @@ tal cual en producción.
 
 ## Migraciones
 
-- `supabase/migrations/0001_extensions.sql` … `0024_notifications.sql`:
+- `supabase/migrations/0001_extensions.sql` … `0025_push_dispatch_guard.sql`:
   el esquema de Nortia, sus índices, triggers, RLS, buckets de Storage,
   semillas, el estado de 2FA/sesiones, el perfil/exportación, las preferencias
   del mapa, las etiquetas de OpenStreetMap, los lugares guardados con fotos, la
   moderación por reportes, los mapas sin conexión y el centro de notificaciones
-  con Realtime, push y caducidad de 30 días.
+  con Realtime, push, caducidad de 30 días y pre-check de preferencias antes de
+  encolar el push.
 - `supabase/backfill.sql`: crea perfiles y preferencias para cuentas que ya
   existían.
 - `supabase/check.sql`: comprueba tablas, RLS, funciones, semillas y Storage.
@@ -150,8 +151,11 @@ Variables propias en `.env`:
 
 La tabla `notifications` está en la publicación `supabase_realtime` y usa
 `replica identity full` para que el panel reciba inserciones, cambios y
-borrados respetando RLS. Si cambias las funciones Edge, reinicia el contenedor;
-Edge Runtime cachea los trabajadores.
+borrados respetando RLS. `send-push` acepta `notification_id` (lo usa el
+trigger) o un payload directo con `user_id`, `title`, `body`, `action_url` y
+`category`. El trigger `0025` solo llama a la función si
+`notification_push_allowed` devuelve `allowed`. Si cambias las funciones Edge,
+reinicia el contenedor; Edge Runtime cachea los trabajadores.
 
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml restart functions

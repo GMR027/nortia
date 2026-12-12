@@ -418,6 +418,17 @@ begin
 
   if not exists (
     select 1
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = 'dispatch_notification_push'
+      and pg_get_functiondef(p.oid) like '%notification_push_allowed%'
+  ) then
+    raise exception 'El trigger de push no comprueba las preferencias. Aplica la migración 0025.';
+  end if;
+
+  if not exists (
+    select 1
     from pg_publication_tables
     where pubname = 'supabase_realtime'
       and schemaname = 'public'

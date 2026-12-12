@@ -170,13 +170,19 @@ self.addEventListener('push', (event) => {
   }
 
   const title = typeof payload.title === 'string' ? payload.title : 'Nortia'
+  const actionUrl =
+    typeof payload.action_url === 'string'
+      ? payload.action_url
+      : typeof payload.url === 'string'
+        ? payload.url
+        : '/map'
   const options = {
     body: typeof payload.body === 'string' ? payload.body : '',
     icon: '/favicon.svg',
     badge: '/favicon.svg',
     tag: typeof payload.tag === 'string' ? payload.tag : 'nortia',
     data: {
-      url: typeof payload.url === 'string' ? payload.url : '/map',
+      url: actionUrl,
       notificationId: payload.notificationId ?? null,
     },
   }
@@ -206,8 +212,13 @@ self.addEventListener('notificationclick', (event) => {
       })
 
       for (const client of windows) {
-        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
-          await client.focus()
+        if (client.url.startsWith(self.location.origin)) {
+          try {
+            if ('focus' in client) await client.focus()
+          } catch {
+            // Algunos navegadores no dejan enfocar sin un gesto real; la
+            // navegación a la ruta sigue siendo lo importante.
+          }
           if ('navigate' in client) {
             await client.navigate(target.href)
           }

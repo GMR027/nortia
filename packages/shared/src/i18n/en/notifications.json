@@ -40,7 +40,7 @@
   "categoriesTitle": "What you want to receive",
   "categoriesBody": "You can change these categories whenever you want. Nothing you already have is deleted.",
   "pushTitle": "Push notifications",
-  "pushBody": "These are browser notices, even when the app is closed. This device needs permission.",
+  "pushBody": "These are browser notices, even when the app is closed. They follow your active categories and quiet hours. This device needs permission.",
   "pushMaster": "Allow push notifications",
   "pushMasterBody": "If you turn this off, no notices will be sent to your phone or computer.",
   "pushThisDevice": "This device",

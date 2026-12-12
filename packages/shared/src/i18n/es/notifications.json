@@ -40,7 +40,7 @@
   "categoriesTitle": "Qué quieres recibir",
   "categoriesBody": "Puedes cambiar estas categorías cuando quieras. No se borra nada de lo que ya tienes.",
   "pushTitle": "Notificaciones push",
-  "pushBody": "Son avisos del navegador, aunque la app esté cerrada. En este dispositivo necesitas dar permiso.",
+  "pushBody": "Son avisos del navegador, aunque la app esté cerrada. Se envían según las categorías activas y el horario de silencio. En este dispositivo necesitas dar permiso.",
   "pushMaster": "Permitir notificaciones push",
   "pushMasterBody": "Si lo desactivas, no se enviarán avisos al teléfono ni al ordenador.",
   "pushThisDevice": "Este dispositivo",

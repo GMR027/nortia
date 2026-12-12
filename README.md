@@ -197,8 +197,9 @@ recuperación de contraseña. No se envía nada a Internet.
    actualiza sola cuando llega uno nuevo. El panel agrupa por fecha y filtra
    por categoría; cada aviso se puede leer y hay un botón para marcar todas
    como leídas. En **Ajustes → Notificaciones** elige las categorías, activa el
-   push de este dispositivo y configura el horario de silencio. Los avisos se
-   conservan **30 días**.
+   push de este dispositivo y configura el horario de silencio. El push respeta
+   las categorías activas, el interruptor general y el silencio; al pulsar una
+   notificación se abre su ruta. Los avisos se conservan **30 días**.
 
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
@@ -343,7 +344,7 @@ Nortia/
 ├─ infra/
 │  ├─ valhalla/       # motor de rutas, configuración y datos locales
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0024
+│  │  ├─ migrations/  # 0001–0025
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -447,6 +448,7 @@ pnpm db:check
 | `0022_voice_settings.sql` | Voz, volumen y velocidad de las indicaciones en `user_settings`. |
 | `0023_offline_maps.sql` | Regiones públicas y privadas, bbox, zooms, cuota de 500 MB y semilla de cuatro zonas. |
 | `0024_notifications.sql` | Centro de notificaciones: categorías, caducidad de 30 días, preferencias, Realtime, push y limpieza diaria. |
+| `0025_push_dispatch_guard.sql` | El trigger solo encola push si las preferencias, la categoría y el silencio lo permiten. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -890,10 +892,13 @@ como leídas. Los avisos se guardan **30 días** y después se borran solos con 
 tarea diaria de `pg_cron`. Las categorías desactivadas se ocultan de la bandeja
 y del contador, pero no se borran. En `/settings/notifications` se eligen las
 categorías, se activa el push del navegador y se configura un horario de
-silencio con la zona horaria del dispositivo. El envío push usa VAPID, respeta
-`notification_push_allowed` y borra las suscripciones caducadas. La base avisa
-a la función `send-push` mediante `pg_net`; la llave de servicio se guarda en
-Vault, no en la migración.
+silencio con la zona horaria del dispositivo. Todas las categorías pueden
+enviarse por push si la persona las tiene activas. El envío usa VAPID, respeta
+`notification_push_allowed` y borra las suscripciones caducadas. La base solo
+avisa a `send-push` mediante `pg_net` cuando el aviso puede salir; además del
+`notification_id`, la función acepta un payload directo con `title`, `body`,
+`action_url` y `category`. La llave de servicio se guarda en Vault, no en la
+migración.
 
 **Guardado sin internet.** Si no hay conexión, el lugar y las fotos comprimidas
 se guardan en **IndexedDB**. Aparecen en `/places` como **Pendiente de subir** y
@@ -1230,7 +1235,11 @@ La URL firmada debe apuntar a `http://localhost:8010`, no a la dirección intern
    de actualizar, ejecuta `pnpm db:migrate` y reinicia `functions` y `realtime`.
 4. La función `send-push` se puede probar con la llave de servicio; si responde
    `blocked`, revisa el horario de silencio, la categoría o el interruptor
-   general.
+   general. El trigger no llama a la función si `notification_push_allowed`
+   devuelve algo distinto de `allowed`.
+5. La prueba E2E de entrega usa `PUSH_SINK_URL` (por defecto
+   `https://httpbin.org/status/201`). Si tu red no permite ese endpoint, define
+   otro que responda 2xx.
 
 **Stitch dice "API key not valid"**
 
@@ -1274,9 +1283,10 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   Para los estilos prueba la jerarquía amarilla, las capas de etiquetas, el
   cielo/luz, los edificios y el halo de ruta. Para notificaciones prueba la
   agrupación por fecha, el contador sin leer, el filtrado por categorías
-  desactivadas, la caducidad y el horario de silencio diurno y nocturno. Son
-  **128 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
-  encendido; se ejecutan con `pnpm routing:test`.
+  desactivadas, la caducidad, el horario de silencio diurno y nocturno y la
+  conversión de la clave VAPID base64url. Son **130 pruebas**. Las **5 pruebas
+  en vivo** de Valhalla se saltan si no está encendido; se ejecutan con
+  `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -1326,10 +1336,15 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   la llave de servicio y comprueba que el badge sube sin recargar, que se puede
   filtrar por categoría, que marcar todas actualiza `read_at`, que desactivar
   una categoría la oculta de la bandeja y del contador, y que el push se
-  bloquea con silencio, categoría desactivada o push apagado. Para vehículos
-  guarda el perfil del
+  bloquea con silencio, categoría desactivada o push apagado. También simula la
+  suscripción del navegador y comprueba la fila en `push_subscriptions`; con una
+  suscripción de prueba y un endpoint 2xx verifica que el trigger actualiza
+  `last_used_at`, que el silencio y la categoría apagada no lo actualizan, y que
+  el payload directo devuelve `sent: 1`. Por último, prueba el service worker
+  con un evento `push` sintético y un `notificationclick` que debe abrir
+  `action_url`. Para vehículos guarda el perfil del
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
-  ebici avisa sin bloquear. Son **51 pruebas E2E**. Para ejecutarlas deben estar
+  ebici avisa sin bloquear. Son **54 pruebas E2E**. Para ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera
   las páginas y recorriera el flujo real.
