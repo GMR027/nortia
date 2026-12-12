@@ -221,6 +221,22 @@ test('lugares: los grupos se abren al acercarse y el mapa se actualiza', async (
     )
     .toBeGreaterThan(0)
 
+  // Bajo carga, el mapa puede seguir animándose cuando calculamos la posición
+  // del clúster; un clic durante el movimiento puede caer fuera del grupo.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const map = (window as unknown as {
+            __nortiaMap?: { isMoving: () => boolean }
+          }).__nortiaMap
+          return map ? !map.isMoving() : false
+        }),
+      { timeout: 20_000 },
+    )
+    .toBe(true)
+  await page.waitForTimeout(300)
+
   let cluster: { x: number; y: number } | null = null
   for (let attempt = 0; attempt < 20 && !cluster; attempt += 1) {
     cluster = await page.evaluate(() => {
@@ -261,7 +277,7 @@ test('lugares: los grupos se abren al acercarse y el mapa se actualiza', async (
           () =>
             (window as unknown as { __nortiaMap: { getZoom: () => number } }).__nortiaMap.getZoom(),
         ),
-      { timeout: 20_000 },
+      { timeout: 30_000 },
     )
     .toBeGreaterThan(zoomBefore + 2)
 

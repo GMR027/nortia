@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from './fixtures'
+import { findUserByEmail, getLegalAcceptances } from './helpers'
 
 const MAILHOG_URL = 'http://localhost:8025'
 const EMAIL_DOMAIN = 'nortia.local'
@@ -162,8 +163,30 @@ test('registro completo: verificación, onboarding y mapa', async ({ page }) => 
     await page.getByLabel('Contraseña', { exact: true }).fill(password)
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
 
+    await expect(
+      page.getByText(
+        'Marca la casilla para aceptar los términos y la privacidad.',
+      ),
+    ).toBeVisible()
+    await expect(page).toHaveURL(/\/register$/)
+
+    await page
+      .getByRole('checkbox', { name: /He leído y acepto/ })
+      .check()
+    await page.getByRole('button', { name: 'Crear cuenta' }).click()
+
     await expect(page).toHaveURL(/\/verify\?email=/)
     await expect(page.getByRole('heading', { name: 'Revisa tu correo' })).toBeVisible()
+
+    const userId = await findUserByEmail(email)
+    expect(userId).not.toBeNull()
+    const acceptances = await getLegalAcceptances(userId as string)
+    expect(acceptances.length).toBeGreaterThanOrEqual(2)
+    expect(
+      acceptances.every((acceptance) =>
+        /^[0-9a-f]{64}$/.test(acceptance.ip_hash ?? ''),
+      ),
+    ).toBe(true)
 
     const verificationLink = await waitForVerificationLink(email)
     await page.goto(verificationLink)
@@ -209,6 +232,9 @@ test('registro completo: verificación, onboarding y mapa', async ({ page }) => 
     await page.goto('/register')
     await page.getByLabel('Correo electrónico').fill(email)
     await page.getByLabel('Contraseña', { exact: true }).fill(password)
+    await page
+      .getByRole('checkbox', { name: /He leído y acepto/ })
+      .check()
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
 
     await expect(

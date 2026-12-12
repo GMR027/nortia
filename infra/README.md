@@ -84,7 +84,7 @@ tal cual en producción.
 - `docker-compose.yml`: los servicios, límites y dependencias.
 - `volumes/api/kong.template.yml`: rutas de entrada.
 - `volumes/templates/*.html`: plantillas que Auth lee por HTTP.
-- `volumes/functions/`: router y funciones Edge (`export-data`, `delete-account`, `send-push` y `notify-user`).
+- `volumes/functions/`: router y funciones Edge (`export-data`, `delete-account`, `send-push`, `notify-user`, `register` y `accept-legal`).
 - `volumes/db/*.sql`: preparación inicial de la base (roles, JWT, Realtime).
 - `scripts/init.sh`: crea `.env`, genera llaves y contraseñas.
 - `scripts/db.sh`: aplica migraciones, resetea, revisa y marca admins.
@@ -94,13 +94,13 @@ tal cual en producción.
 
 ## Migraciones
 
-- `supabase/migrations/0001_extensions.sql` … `0026_announcements_changelog.sql`:
+- `supabase/migrations/0001_extensions.sql` … `0028_legal_acceptances.sql`:
   el esquema de Nortia, sus índices, triggers, RLS, buckets de Storage,
   semillas, el estado de 2FA/sesiones, el perfil/exportación, las preferencias
   del mapa, las etiquetas de OpenStreetMap, los lugares guardados con fotos, la
   moderación por reportes, los mapas sin conexión, el centro de notificaciones
-  con Realtime/push y el changelog con avisos, lecturas y notificación
-  automática al publicar una versión estable.
+  con Realtime/push, el changelog con avisos y el flujo legal con reaceptación,
+  hash de IP y textos bilingües.
 - `supabase/backfill.sql`: crea perfiles y preferencias para cuentas que ya
   existían.
 - `supabase/check.sql`: comprueba tablas, RLS, funciones, semillas y Storage.
@@ -141,6 +141,10 @@ Variables propias en `.env`:
 
 - `DELETION_HASH_SECRET`: clave para hashear el correo en la auditoría.
   `pnpm run setup` la genera si falta.
+- `LEGAL_IP_SALT`: sal para `sha256(ip + salt)` en las aceptaciones legales.
+  `pnpm run setup` la genera si falta.
+- `SITE_URL`: URL pública de la app, usada por `register` para el enlace de
+  verificación del correo.
 - `EXPORT_MAX_BYTES`: tamaño máximo del ZIP (50 MB por defecto).
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT`: claves con las que
   se firman los avisos push. `pnpm run setup` genera las claves si faltan y
@@ -157,8 +161,10 @@ trigger) o un payload directo con `user_id`, `title`, `body`, `action_url` y
 `notification_push_allowed` devuelve `allowed`. La migración `0026` añade
 `announcement_reads` y `user_version_seen`; los triggers de `app_versions`
 actualizan `current_version` y crean un aviso de categoría `updates` al publicar
-una versión estable. Si cambias las funciones Edge, reinicia el contenedor; Edge
-Runtime cachea los trabajadores.
+una versión estable. `register` crea la cuenta y guarda las aceptaciones legales
+con `sha256(ip + LEGAL_IP_SALT)`; `accept-legal` registra la reaceptación. El
+navegador no puede escribir `legal_acceptances` directamente. Si cambias las
+funciones Edge, reinicia el contenedor; Edge Runtime cachea los trabajadores.
 
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml restart functions

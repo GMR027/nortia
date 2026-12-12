@@ -25,6 +25,7 @@ export function RegisterPage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [serverError, setServerError] = useState<string | null>(null)
   const [emailExists, setEmailExists] = useState(false)
+  const [acceptedLegal, setAcceptedLegal] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -39,6 +40,11 @@ export function RegisterPage() {
     }
 
     setErrors({})
+    if (!acceptedLegal) {
+      setErrors({ legal: 'legalAcceptRequired' })
+      return
+    }
+
     setLoading(true)
 
     try {
@@ -46,6 +52,7 @@ export function RegisterPage() {
         parsed.data.email,
         parsed.data.password,
         normalizeLocale(i18n.resolvedLanguage ?? i18n.language),
+        acceptedLegal,
       )
 
       if (result.error) {
@@ -135,6 +142,52 @@ export function RegisterPage() {
           hint={t('passwordHint')}
           disabled={loading}
         />
+
+        <div className="grid gap-2 rounded-xl border border-map-border bg-map-primary/50 p-3">
+          <label className="flex min-h-11 cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={acceptedLegal}
+              onChange={(event) => {
+                setAcceptedLegal(event.target.checked)
+                if (event.target.checked) {
+                  setErrors((current) => {
+                    const next = { ...current }
+                    delete next.legal
+                    return next
+                  })
+                }
+              }}
+              disabled={loading}
+              className="mt-1 size-5 shrink-0 accent-mercedes-accent"
+            />
+            <span className="text-sm leading-relaxed text-map-text">
+              {t('legalAcceptPrefix')}
+            </span>
+          </label>
+          <p className="flex flex-wrap gap-x-2 gap-y-1 text-sm text-map-muted">
+            <a href="/legal/terms" target="_blank" rel="noreferrer" className="font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+              {t('legalTerms')}
+            </a>
+            <span aria-hidden="true">·</span>
+            <a href="/legal/privacy" target="_blank" rel="noreferrer" className="font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+              {t('legalPrivacy')}
+            </a>
+            <span aria-hidden="true">·</span>
+            <a href="/legal/cookies" target="_blank" rel="noreferrer" className="font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+              {t('legalCookies')}
+            </a>
+            <span aria-hidden="true">·</span>
+            <a href="/legal/legal-notice" target="_blank" rel="noreferrer" className="font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+              {t('legalNotice')}
+            </a>
+          </p>
+          {errors.legal ? (
+            <p role="alert" className="text-sm leading-snug text-danger">
+              {t(errors.legal)}
+            </p>
+          ) : null}
+        </div>
 
         <AuthSubmitButton loading={loading}>
           {loading ? t('creatingAccount') : t('createAccount')}

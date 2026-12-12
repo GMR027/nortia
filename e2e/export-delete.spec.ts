@@ -108,7 +108,7 @@ test('exportación ZIP y eliminación de cuenta con cascada y auditoría', async
         title_en: 'Test terms',
         content_es: 'Texto de prueba',
         content_en: 'Test text',
-        is_active: true,
+        is_active: false,
       })
     )[0]
 
@@ -155,7 +155,15 @@ test('exportación ZIP y eliminación de cuenta con cascada y auditoría', async
     expect(exported.saved_places).toHaveLength(1)
     expect(exported.photos).toHaveLength(1)
     expect(exported.tracks).toHaveLength(1)
-    expect(exported.legal_acceptances).toHaveLength(1)
+    expect(exported.legal_acceptances.length).toBeGreaterThanOrEqual(1)
+    expect(exported.legal_acceptances).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'terms',
+          version: `test-${stamp}`,
+        }),
+      ]),
+    )
     expect(Object.keys(files).some((name) => name.startsWith('fotos/'))).toBe(true)
 
     const exportRowsResponse = await fetch(

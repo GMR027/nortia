@@ -363,6 +363,68 @@ begin
     raise exception 'La cuota gratuita debe ser de 500 MB. Aplica la migración 0023.';
   end if;
 
+  if not exists (
+    select 1
+    from pg_enum
+    where enumtypid = 'public.legal_document_type'::regtype
+      and enumlabel = 'legal_notice'
+  ) then
+    raise exception 'Falta el tipo legal_notice. Aplica la migración 0027.';
+  end if;
+
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'legal_documents'
+      and column_name = 'requires_reacceptance'
+  ) then
+    raise exception 'Falta legal_documents.requires_reacceptance. Aplica la migración 0028.';
+  end if;
+
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'legal_acceptances'
+      and column_name = 'ip_hash'
+  ) then
+    raise exception 'Falta legal_acceptances.ip_hash. Aplica la migración 0028.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'legal_acceptances_ip_hash_check'
+      and conrelid = 'public.legal_acceptances'::regclass
+  ) then
+    raise exception 'Falta la validación del hash de IP legal. Aplica la migración 0028.';
+  end if;
+
+  if (select count(*) from public.legal_documents) < 4 then
+    raise exception 'Faltan los documentos legales iniciales. Aplica la migración 0028.';
+  end if;
+
+  if not exists (
+    select 1
+    from public.legal_documents
+    where type = 'terms'
+      and is_active
+      and requires_reacceptance
+  ) then
+    raise exception 'Los términos vigentes deben pedir reaceptación. Aplica la migración 0028.';
+  end if;
+
+  if exists (
+    select 1
+    from pg_policies
+    where schemaname = 'public'
+      and tablename = 'legal_acceptances'
+      and policyname = 'legal_acceptances_insert_own'
+  ) then
+    raise exception 'El navegador no debe escribir aceptaciones legales. Aplica la migración 0028.';
+  end if;
+
   if (
     select count(*)
     from pg_enum

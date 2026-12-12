@@ -39,8 +39,10 @@ cuenta**, **Mapa principal**, **Créditos e información**, **Ajustes · Mapa**,
 **Permiso push denegado móvil**, **Banner de aviso en el mapa** (escritorio),
 **Banner de aviso en el mapa móvil**, **Historial de avisos** (escritorio),
 **Historial de avisos móvil**, **Novedades** (escritorio), **Novedades móvil**,
-**Actualización obligatoria** (escritorio) y **Actualización obligatoria
-móvil**.
+**Actualización obligatoria** (escritorio), **Actualización obligatoria
+móvil**, **Crear cuenta con aceptación legal** (escritorio), **Crear cuenta con
+aceptación legal móvil**, **Legal** (escritorio), **Legal móvil**, **Revisión
+de documentos legales** (escritorio) y **Revisión de documentos legales móvil**.
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.

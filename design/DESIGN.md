@@ -111,6 +111,12 @@ Sombras:
 
 **Actualización obligatoria:** modal global bloqueante, sin botón de cerrar. Fondo navy con velo, tarjeta centrada, icono de actualización, comparación de versión instalada/mínima/última y un único botón principal **Actualizar ahora**. Escape y Tab quedan atrapados en el botón.
 
+**Registro con aceptación legal:** el formulario mantiene el patrón de AuthLayout. Antes del botón principal hay un bloque con checkbox, el texto “He leído y acepto los documentos legales” y enlaces en amarillo a Términos, Privacidad, Cookies y Aviso legal. El error por no marcar la casilla se muestra debajo, con texto rojo y `role="alert"`. Los enlaces abren el documento en otra pestaña para no perder lo escrito.
+
+**Página legal:** `/legal/:type` usa una tarjeta de lectura centrada, navegación de cuatro documentos en chips y un selector de versión con la fecha. El contenido Markdown usa el plugin de tipografía con la paleta oscura: encabezados paper, cuerpo silver, listas con viñetas amarillas y enlaces amarillos subrayados. La versión vigente lleva la etiqueta **Vigente**.
+
+**Reaceptación legal:** modal global bloqueante con el mismo velo y tarjeta que la actualización. Lista los documentos nuevos con versión, fecha y enlace para leerlos en otra pestaña. Checkbox obligatorio y botón **Aceptar y continuar**. No tiene botón de cerrar; Escape y Tab quedan atrapados. En `/legal/*` el modal no se muestra para poder leer el documento.
+
 ## 6. Mapa
 
 Estilo **Mercedes 2013** (claro, por defecto):

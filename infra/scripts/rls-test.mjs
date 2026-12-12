@@ -41,6 +41,7 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1):/.test(BASE)) {
 
 const createdUsers = []
 const createdVersions = []
+const createdLegalDocuments = []
 const uploadedObjects = []
 let currentVersionBeforeTest = null
 let passed = 0
@@ -263,6 +264,15 @@ async function cleanup() {
     } catch {
       // La limpieza no debe tapar el resultado de la prueba.
     }
+  }
+
+  for (const id of createdLegalDocuments.reverse()) {
+    await api(`/rest/v1/legal_documents?id=eq.${id}`, {
+      method: 'DELETE',
+      token: SERVICE,
+      key: SERVICE,
+      headers: { Prefer: 'return=minimal' },
+    })
   }
 
   console.log('✅ Limpieza terminada.')
@@ -1016,6 +1026,105 @@ async function run() {
     body: { value: '0.1.0' },
     headers: { Prefer: 'return=minimal' },
   })
+
+  const seedTerms = await api(
+    '/rest/v1/legal_documents?type=eq.terms&is_active=eq.true&select=id,version&order=effective_at.desc&limit=1',
+    { token: SERVICE, key: SERVICE },
+  )
+  const seedTermsId = seedTerms.data?.[0]?.id
+  assert(Boolean(seedTermsId), 'Hay unos términos vigentes para aceptar')
+
+  const inactiveLegalId = await insertAsService('legal_documents', {
+    type: 'cookies',
+    version: `rls-inactive-${Date.now()}`,
+    title_es: 'Cookies antiguas',
+    title_en: 'Old cookies',
+    content_es: '# Historial',
+    content_en: '# History',
+    is_active: false,
+    requires_reacceptance: false,
+  })
+  createdLegalDocuments.push(inactiveLegalId)
+
+  const inactiveLegalAsAnon = await api(
+    `/rest/v1/legal_documents?id=eq.${inactiveLegalId}&select=id`,
+    { token: ANON, key: ANON },
+  )
+  assert(
+    inactiveLegalAsAnon.ok && inactiveLegalAsAnon.data?.length === 1,
+    'Un invitado puede leer el historial de versiones legales',
+  )
+
+  const directLegalInsert = await api('/rest/v1/legal_acceptances', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
+      user_id: a.id,
+      document_id: seedTermsId,
+    },
+    headers: { Prefer: 'return=minimal' },
+  })
+  assert(
+    !directLegalInsert.ok,
+    'El navegador no puede escribir aceptaciones legales directamente',
+  )
+
+  const firstAcceptance = await api('/functions/v1/accept-legal', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: { document_ids: [seedTermsId] },
+  })
+  assert(firstAcceptance.ok, 'A puede aceptar los términos vigentes')
+
+  const newTermsId = await insertAsService('legal_documents', {
+    type: 'terms',
+    version: `rls-terms-${Date.now()}`,
+    title_es: 'Términos nuevos',
+    title_en: 'New terms',
+    content_es: '# Términos nuevos',
+    content_en: '# New terms',
+    is_active: true,
+    requires_reacceptance: true,
+  })
+  createdLegalDocuments.push(newTermsId)
+
+  const secondAcceptance = await api('/functions/v1/accept-legal', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: { document_ids: [newTermsId] },
+  })
+  assert(secondAcceptance.ok, 'A puede aceptar una versión nueva')
+
+  const ownAcceptances = await api(
+    `/rest/v1/legal_acceptances?select=document_id,ip_hash&user_id=eq.${a.id}`,
+    { token: a.token, key: ANON },
+  )
+  assert(
+    ownAcceptances.ok &&
+      ownAcceptances.data?.some((row) => row.document_id === seedTermsId) &&
+      ownAcceptances.data?.some((row) => row.document_id === newTermsId),
+    'Aceptar una versión nueva conserva la aceptación anterior',
+  )
+  assert(
+    ownAcceptances.data?.every(
+      (row) =>
+        typeof row.ip_hash === 'string' &&
+        /^[0-9a-f]{64}$/.test(row.ip_hash),
+    ),
+    'Las aceptaciones guardan un hash de IP válido',
+  )
+
+  const crossAcceptances = await api(
+    `/rest/v1/legal_acceptances?select=document_id&user_id=eq.${a.id}`,
+    { token: b.token, key: ANON },
+  )
+  assert(
+    crossAcceptances.ok && crossAcceptances.data?.length === 0,
+    'B no puede leer las aceptaciones legales de A',
+  )
 
   const ticketId = await insertRow(
     'support_tickets',

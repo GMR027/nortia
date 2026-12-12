@@ -18,5 +18,25 @@
   "eox": "Sentinel-2 cloudless by EOX",
   "awsTerrain": "AWS Terrain Tiles",
   "closeCredits": "Back to the map",
-  "satelliteShort": "Sentinel-2 cloudless · EOX"
+  "satelliteShort": "Sentinel-2 cloudless · EOX",
+  "title": "Legal",
+  "subtitle": "Nortia's terms, privacy, cookies and legal notice.",
+  "backToMap": "Back to the map",
+  "notFound": "We could not find that legal document.",
+  "empty": "No versions of this document have been published yet.",
+  "loadError": "We could not load the document. Check your connection.",
+  "versionLabel": "Version",
+  "documentsLabel": "Legal documents",
+  "documents": {
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "cookies": "Cookies",
+    "legal_notice": "Legal notice"
+  },
+  "reacceptTitle": "Review the legal documents",
+  "reacceptBody": "We have updated the documents that govern Nortia. Read them and accept to keep using the app.",
+  "reacceptCheckbox": "I have read and accept the new documents.",
+  "reacceptButton": "Accept and continue",
+  "reacceptBusy": "Saving…",
+  "reacceptError": "We could not save your acceptance. Please try again."
 }

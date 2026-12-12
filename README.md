@@ -351,7 +351,7 @@ Nortia/
 ├─ infra/
 │  ├─ valhalla/       # motor de rutas, configuración y datos locales
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0026
+│  │  ├─ migrations/  # 0001–0028
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -457,6 +457,8 @@ pnpm db:check
 | `0024_notifications.sql` | Centro de notificaciones: categorías, caducidad de 30 días, preferencias, Realtime, push y limpieza diaria. |
 | `0025_push_dispatch_guard.sql` | El trigger solo encola push si las preferencias, la categoría y el silencio lo permiten. |
 | `0026_announcements_changelog.sql` | Lecturas de avisos, versiones vistas, changelog bilingüe y aviso automático al publicar una versión estable. |
+| `0027_legal_types.sql` | Añade `legal_notice` al tipo de documento legal. |
+| `0028_legal_acceptances.sql` | Reaceptación, hash de IP, textos legales bilingües y bloqueo de escritura directa de aceptaciones. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -536,6 +538,7 @@ respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
 | `/map` | Todo el mundo | Mapa principal. Sin cuenta se puede explorar. |
 | `/announcements` | Todo el mundo | Historial de avisos; las cuentas guardan lectura y descartes. |
 | `/whats-new` | Todo el mundo | Changelog de versiones; las cuentas guardan lo que ya vieron. |
+| `/legal/:type` | Todo el mundo | Términos, privacidad, cookies y aviso legal, con historial de versiones. |
 | `/navigate` | Sesión de navegación | Navegación guiada y vista de maniobra. |
 | `/places` | Cuenta verificada | Lista de lugares guardados, favoritos y pendientes de subir. |
 | `/places/new` | Cuenta verificada | Crear un lugar con mini-mapa y fotos. |
@@ -634,6 +637,9 @@ El borrado:
 
 Si actualizas desde la parte 3.2, corre `pnpm run setup` para que se genere
 `DELETION_HASH_SECRET` en tu `.env`; el valor no se comparte con el navegador.
+La aceptación legal usa `LEGAL_IP_SALT`, que también genera `pnpm run setup`.
+La Edge Function `register` crea la cuenta y guarda la aceptación con
+`sha256(ip + LEGAL_IP_SALT)`; `accept-legal` hace lo mismo al reaceptar.
 
 ---
 
@@ -926,6 +932,16 @@ avisos. `useVersionCheck()` compara la versión instalada con
 `min_supported_version`; si es menor, muestra un modal bloqueante **Actualiza
 Nortia** que no se puede cerrar.
 
+**Legal.** `/legal/:type` muestra Términos, Privacidad, Cookies y Aviso legal en
+Markdown, con selector de versiones e historial. El registro exige aceptar los
+términos y la privacidad; la Edge Function `register` crea la cuenta y guarda la
+aceptación con `sha256(ip + LEGAL_IP_SALT)`. Si se publica una versión con
+`requires_reacceptance=true`, `useLegalCheck()` muestra un modal bloqueante; la
+Edge Function `accept-legal` añade una fila nueva y conserva las anteriores. El
+ZIP de exportación ya incluye las aceptaciones. Las imágenes subidas son
+responsabilidad de quien las sube. Los textos iniciales son plantillas
+bilingües revisables antes de un lanzamiento comercial.
+
 **Guardado sin internet.** Si no hay conexión, el lugar y las fotos comprimidas
 se guardan en **IndexedDB**. Aparecen en `/places` como **Pendiente de subir** y
 se sincronizan al volver la conexión o al reabrir la app mientras esté
@@ -968,7 +984,7 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 77 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 83 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
@@ -996,8 +1012,10 @@ ajustes de notificaciones de escritorio, ajustes de notificaciones móvil,
 permiso push denegado de escritorio, permiso push denegado móvil, banner de
 aviso en el mapa de escritorio, banner de aviso en el mapa móvil, historial de
 avisos de escritorio, historial de avisos móvil, novedades de escritorio,
-novedades móvil, actualización obligatoria de escritorio y actualización
-obligatoria móvil.
+novedades móvil, actualización obligatoria de escritorio, actualización
+obligatoria móvil, crear cuenta con aceptación legal de escritorio, crear
+cuenta con aceptación legal móvil, legal de escritorio, legal móvil, revisión
+de documentos legales de escritorio y revisión de documentos legales móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -1324,9 +1342,10 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   desactivadas, la caducidad, el horario de silencio diurno y nocturno y la
   conversión de la clave VAPID base64url. Para avisos prueba la severidad, el
   descarte y las ventanas de fechas; para versiones prueba la comparación
-  numérica, las betas y el umbral de actualización. Son **138 pruebas**. Las
-  **5 pruebas en vivo** de Valhalla se saltan si no está encendido; se ejecutan
-  con `pnpm routing:test`.
+  numérica, las betas y el umbral de actualización; para legal prueba la
+  selección de la versión vigente y los documentos pendientes de aceptar. Son
+  **141 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -1386,10 +1405,12 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   banner de mayor severidad, “Ver más”, “Descartar” y las filas de
   `announcement_reads`; para novedades simula una versión y comprueba el
   Markdown y `user_version_seen`; y para la versión mínima simula
-  `global_settings` y verifica que el modal bloqueante no se cierra. Para
+  `global_settings` y verifica que el modal bloqueante no se cierra. Para legal
+  comprueba el registro con y sin checkbox, las aceptaciones con `ip_hash`, la
+  página Markdown con historial de versiones y el modal de reaceptación. Para
   vehículos guarda el perfil del
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
-  ebici avisa sin bloquear. Son **57 pruebas E2E**. Para ejecutarlas deben estar
+  ebici avisa sin bloquear. Son **59 pruebas E2E**. Para ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera
   las páginas y recorriera el flujo real.
@@ -1427,8 +1448,11 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   archivados, que A no puede crear descartes para B y que las versiones vistas
   son privadas. También publica una versión estable y confirma el aviso
   automático de categoría `updates`; después limpia las notificaciones y
-  restaura `current_version`. Son **91 comprobaciones**. Limpia todo al
-  terminar.
+  restaura `current_version`. Para legal comprueba que los invitados pueden leer
+  el historial, que el navegador no puede escribir aceptaciones, que
+  `accept-legal` guarda un hash de IP, que una versión nueva conserva la
+  aceptación anterior y que B no lee las aceptaciones de A. Son **99
+  comprobaciones**. Limpia todo al terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

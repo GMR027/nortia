@@ -142,7 +142,95 @@ export async function createConfirmedUser(
     }),
   })
 
+  // Los usuarios de prueba aceptan los documentos legales vigentes para no
+  // chocar con el modal de reaceptación.
+  const legalResponse = await fetch(
+    `${baseUrl}/rest/v1/legal_documents?select=id&is_active=eq.true&requires_reacceptance=eq.true`,
+    {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+    },
+  )
+
+  if (legalResponse.ok) {
+    const documents = (await legalResponse.json()) as Array<{ id: string }>
+    if (documents.length > 0) {
+      await fetch(
+        `${baseUrl}/rest/v1/legal_acceptances?on_conflict=user_id,document_id`,
+        {
+          method: 'POST',
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            'Content-Type': 'application/json',
+            Prefer: 'resolution=merge-duplicates,return=minimal',
+          },
+          body: JSON.stringify(
+            documents.map((document) => ({
+              user_id: data.id,
+              document_id: document.id,
+              user_agent: 'e2e',
+            })),
+          ),
+        },
+      )
+    }
+  }
+
   return data.id
+}
+
+export async function findUserByEmail(email: string): Promise<string | null> {
+  const env = readEnv()
+  const baseUrl = env.SUPABASE_URL
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SERVICE_ROLE_KEY
+  if (!baseUrl || !serviceKey) return null
+
+  const response = await fetch(
+    `${baseUrl}/auth/v1/admin/users?page=1&per_page=200`,
+    {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+    },
+  )
+  if (!response.ok) return null
+
+  const data = (await response.json()) as {
+    users?: Array<{ id: string; email?: string | null }>
+  }
+  const normalized = email.toLowerCase()
+  return (
+    data.users?.find((user) => user.email?.toLowerCase() === normalized)?.id ??
+    null
+  )
+}
+
+export async function getLegalAcceptances(userId: string): Promise<
+  Array<{ document_id: string; ip_hash: string | null }>
+> {
+  const env = readEnv()
+  const baseUrl = env.SUPABASE_URL
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SERVICE_ROLE_KEY
+  if (!baseUrl || !serviceKey) return []
+
+  const response = await fetch(
+    `${baseUrl}/rest/v1/legal_acceptances?select=document_id,ip_hash&user_id=eq.${userId}`,
+    {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+    },
+  )
+  if (!response.ok) return []
+  return (await response.json()) as Array<{
+    document_id: string
+    ip_hash: string | null
+  }>
 }
 
 export async function setPerformanceMode(

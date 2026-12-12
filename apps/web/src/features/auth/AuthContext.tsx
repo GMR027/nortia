@@ -29,9 +29,15 @@ type SignInResult = {
 }
 
 type SignUpResult = {
-  error: AuthError | null
+  error: FriendlyError | null
   user: User | null
   session: Session | null
+}
+
+type RegisterResponse = {
+  user?: User | null
+  session?: Session | null
+  error?: FriendlyError
 }
 
 type SimpleResult = {
@@ -63,7 +69,12 @@ type AuthContextValue = {
   aal: AuthenticationLevel | null
   requiresTotp: boolean
   signIn: (email: string, password: string) => Promise<SignInResult>
-  signUp: (email: string, password: string, locale: string) => Promise<SignUpResult>
+  signUp: (
+    email: string,
+    password: string,
+    locale: string,
+    acceptedLegal: boolean,
+  ) => Promise<SignUpResult>
   signOut: () => Promise<void>
   discardLocalSession: () => Promise<void>
   clearSession: () => void
@@ -296,20 +307,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const signUp = useCallback(
-    async (email: string, password: string, locale: string): Promise<SignUpResult> => {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/verify`,
-          data: { locale },
+    async (
+      email: string,
+      password: string,
+      locale: string,
+      acceptedLegal: boolean,
+    ): Promise<SignUpResult> => {
+      const { data, error } = await supabase.functions.invoke<RegisterResponse>(
+        'register',
+        {
+          body: {
+            email,
+            password,
+            locale,
+            accepted_legal: acceptedLegal,
+          },
         },
-      })
+      )
+
+      if (error) {
+        return {
+          error: {
+            message: 'No pudimos crear la cuenta. Inténtalo de nuevo.',
+            code: 'register_failed',
+          },
+          user: null,
+          session: null,
+        }
+      }
+
+      if (data?.error) {
+        return { error: data.error, user: null, session: null }
+      }
+
+      if (data?.session) {
+        try {
+          await supabase.auth.setSession({
+            access_token: data.session.access_token,
+            refresh_token: data.session.refresh_token,
+          })
+        } catch {
+          return {
+            error: {
+              message:
+                'La cuenta se creó, pero no pudimos abrir la sesión. Entra con tu correo.',
+              code: 'session_failed',
+            },
+            user: data.user ?? null,
+            session: null,
+          }
+        }
+      }
 
       return {
-        error,
-        user: data.user,
-        session: data.session,
+        error: null,
+        user: data?.user ?? null,
+        session: data?.session ?? null,
       }
     },
     [],
