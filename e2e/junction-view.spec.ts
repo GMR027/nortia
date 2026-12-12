@@ -215,10 +215,10 @@ async function login(page: Page, email: string) {
   await expect(page).toHaveURL(/\/map$/, { timeout: 30_000 })
 }
 
-test('ajustes de navegación: guarda y recupera la vista de maniobra', async ({
+test('ajustes de vista de maniobra: preview, controles dependientes y persistencia', async ({
   page,
 }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(150_000)
   const stamp = Date.now()
   const email = `junction-settings-${stamp}@nortia.local`
   let userId: string | null = null
@@ -226,19 +226,111 @@ test('ajustes de navegación: guarda y recupera la vista de maniobra', async ({
   try {
     userId = await createConfirmedUser(email, PASSWORD)
     await login(page, email)
-    await page.goto('/settings/navigation')
 
+    await page.goto('/settings/navigation')
+    await expect(page).toHaveURL(/\/settings\/navigation\/view$/)
     await expect(
-      page.getByRole('heading', { name: 'Ajustes · Navegación' }),
+      page.getByRole('heading', { level: 1, name: 'Vista de maniobra' }),
     ).toBeVisible()
+
+    const preview = page.getByTestId('junction-preview')
+    const previewView = preview.getByTestId('junction-view')
+
+    await expect(preview).toHaveAttribute('data-mode', 'split')
+    await expect(previewView).toHaveAttribute('data-layout', 'side_by_side')
     await expect(
       page.getByRole('button', { name: 'Guardar ajustes' }),
-    ).toBeEnabled()
+    ).toBeDisabled()
 
-    await page.getByRole('radio', { name: /Pantalla completa/ }).click()
-    await page
-      .getByRole('radio', { name: /Solo complejas/ })
-      .click()
+    await page.getByRole('button', { name: 'Reproducir' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Pausar' }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Pausar' }).click()
+
+    await page.getByRole('radio', { name: /^Arriba\/abajo/ }).click()
+    await expect(previewView).toHaveAttribute('data-layout', 'top_bottom')
+    await expect(page.getByText('Cambios sin guardar')).toBeVisible()
+
+    await page.reload()
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Vista de maniobra' }),
+    ).toBeVisible()
+    await expect(page.getByTestId('junction-view')).toHaveAttribute(
+      'data-layout',
+      'side_by_side',
+    )
+
+    await page.getByRole('radio', { name: /^Pantalla completa/ }).click()
+    await expect(preview).toHaveAttribute('data-mode', 'fullscreen')
+    await expect(page.getByTestId('junction-view')).toHaveAttribute(
+      'data-fullscreen',
+      'true',
+    )
+    await expect(
+      page.getByRole('radiogroup', { name: 'Posición' }),
+    ).toHaveCount(0)
+    await expect(
+      page.getByText('La pantalla completa no usa la posición dividida.'),
+    ).toBeVisible()
+
+    await page.getByRole('radio', { name: /^Solo manual/ }).click()
+    await expect(
+      page.getByRole('slider', { name: 'Antelación' }),
+    ).toHaveCount(0)
+    await expect(
+      page.getByText(
+        'En modo manual no hay antelación: el botón aparece cuando hay una maniobra cerca.',
+      ),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('radiogroup', { name: 'Duración' }),
+    ).toBeVisible()
+
+    await page.getByRole('radio', { name: /^Desactivada/ }).click()
+    await expect(preview).toHaveAttribute('data-mode', 'off')
+    await expect(
+      page.getByText('La vista está desactivada.'),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('radiogroup', { name: 'Posición' }),
+    ).toHaveCount(0)
+    await expect(
+      page.getByRole('radiogroup', { name: 'Cuándo mostrarla' }),
+    ).toHaveCount(0)
+    await expect(
+      page.getByRole('radiogroup', { name: 'Duración' }),
+    ).toHaveCount(0)
+    await expect(
+      page.getByRole('slider', { name: 'Antelación' }),
+    ).toHaveCount(0)
+
+    await page.getByRole('radio', { name: /^Dividida/ }).click()
+    await page.getByRole('radio', { name: /^Solo complejas/ }).click()
+    await page.getByRole('button', { name: 'Restaurar valores' }).click()
+    await expect(
+      page.getByText(
+        'Valores por defecto listos. Pulsa Guardar para aplicarlos.',
+      ),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('radio', { name: /^Dividida/ }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await expect(
+      page.getByRole('radio', { name: /^Automática/ }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await expect(
+      page.getByRole('radio', { name: /^Todas las maniobras/ }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await expect(
+      page.getByRole('slider', { name: 'Antelación' }),
+    ).toHaveValue('200')
+    await expect(
+      page.getByRole('radio', { name: /^Hasta pasar/ }),
+    ).toHaveAttribute('aria-checked', 'true')
+
+    await page.getByRole('radio', { name: /^Lado a lado/ }).click()
+    await page.getByRole('radio', { name: /^Solo complejas/ }).click()
     await page.locator('input[type="range"]').evaluate((element) => {
       const input = element as HTMLInputElement
       const setter = Object.getOwnPropertyDescriptor(
@@ -249,7 +341,7 @@ test('ajustes de navegación: guarda y recupera la vista de maniobra', async ({
       input.dispatchEvent(new Event('input', { bubbles: true }))
       input.dispatchEvent(new Event('change', { bubbles: true }))
     })
-    await page.getByRole('radio', { name: /5 segundos/ }).click()
+    await page.getByRole('radio', { name: /^5 segundos/ }).click()
     await page.getByRole('button', { name: 'Guardar ajustes' }).click()
     await expect(
       page.getByText('Listo. Tus ajustes de navegación quedaron guardados.'),
@@ -257,18 +349,34 @@ test('ajustes de navegación: guarda y recupera la vista de maniobra', async ({
 
     await page.reload()
     await expect(
-      page.getByRole('heading', { name: 'Ajustes · Navegación' }),
+      page.getByRole('heading', { level: 1, name: 'Vista de maniobra' }),
     ).toBeVisible()
     await expect(
-      page.getByRole('radio', { name: /Pantalla completa/ }),
+      page.getByRole('radio', { name: /^Dividida/ }),
     ).toHaveAttribute('aria-checked', 'true')
     await expect(
-      page.getByRole('radio', { name: /Solo complejas/ }),
+      page.getByRole('radio', { name: /^Lado a lado/ }),
     ).toHaveAttribute('aria-checked', 'true')
     await expect(
-      page.getByRole('radio', { name: /5 segundos/ }),
+      page.getByRole('radio', { name: /^Solo complejas/ }),
     ).toHaveAttribute('aria-checked', 'true')
-    await expect(page.locator('input[type="range"]')).toHaveValue('400')
+    await expect(
+      page.getByRole('radio', { name: /^5 segundos/ }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await expect(
+      page.getByRole('slider', { name: 'Antelación' }),
+    ).toHaveValue('400')
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.reload()
+    await expect(
+      page.getByRole('button', { name: 'Reproducir' }),
+    ).toHaveCount(0)
+    await expect(
+      page.getByText(
+        'La animación está desactivada por tus preferencias de accesibilidad.',
+      ),
+    ).toBeVisible()
   } finally {
     if (userId) await deleteUser(userId)
   }

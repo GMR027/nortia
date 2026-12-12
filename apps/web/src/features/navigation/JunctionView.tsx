@@ -19,6 +19,8 @@ type JunctionViewProps = {
   onFullscreen: () => void
   onPeekMap: () => void
   onExitFullscreen?: () => void
+  /** En Ajustes se muestra como maqueta: sin botones ni relleno de navegación. */
+  preview?: boolean
 }
 
 type LaneVisual = {
@@ -419,6 +421,7 @@ export function JunctionView({
   onFullscreen,
   onPeekMap,
   onExitFullscreen,
+  preview = false,
 }: JunctionViewProps) {
   const { t } = useTranslation('navigation')
   const distance = formatDistance(candidate.distance)
@@ -439,9 +442,10 @@ export function JunctionView({
       data-kind={candidate.kind}
       data-fullscreen={fullscreen ? 'true' : 'false'}
       data-layout={layout}
+      data-preview={preview ? 'true' : 'false'}
       aria-label={`${label}. ${distanceText}. ${candidate.instruction}`}
       className={`flex h-full min-h-0 w-full flex-col bg-map-primary-strong text-map-text ${
-        fullscreen ? 'pt-[12rem] sm:pt-[9.5rem]' : ''
+        fullscreen && !preview ? 'pt-[12rem] sm:pt-[9.5rem]' : ''
       }`}
     >
       <header className="flex items-start justify-between gap-3 border-b border-map-border/70 px-4 py-3">
@@ -455,43 +459,47 @@ export function JunctionView({
           </h2>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {fullscreen ? (
-            <>
-              {canExitFullscreen && onExitFullscreen ? (
+        {!preview ? (
+          <div className="flex shrink-0 items-center gap-2">
+            {fullscreen ? (
+              <>
+                {canExitFullscreen && onExitFullscreen ? (
+                  <button
+                    type="button"
+                    onClick={onExitFullscreen}
+                    aria-label={t('junctionExitFullscreen')}
+                    title={t('junctionExitFullscreen')}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border px-3 text-sm font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  >
+                    <Minimize2 aria-hidden="true" size={19} />
+                    <span className="hidden sm:inline">
+                      {t('junctionExitFullscreen')}
+                    </span>
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={onExitFullscreen}
-                  aria-label={t('junctionExitFullscreen')}
-                  title={t('junctionExitFullscreen')}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border px-3 text-sm font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  onClick={onPeekMap}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-mercedes-accent px-3 text-sm font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
-                  <Minimize2 aria-hidden="true" size={19} />
-                  <span className="hidden sm:inline">{t('junctionExitFullscreen')}</span>
+                  <Map aria-hidden="true" size={19} />
+                  {t('junctionMap')}
                 </button>
-              ) : null}
+              </>
+            ) : (
               <button
                 type="button"
-                onClick={onPeekMap}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-mercedes-accent px-3 text-sm font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                onClick={onFullscreen}
+                aria-label={t('junctionFullscreen')}
+                title={t('junctionFullscreen')}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border px-3 text-sm font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
-                <Map aria-hidden="true" size={19} />
-                {t('junctionMap')}
+                <Maximize2 aria-hidden="true" size={19} />
+                <span className="whitespace-nowrap">{t('junctionFullscreen')}</span>
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={onFullscreen}
-              aria-label={t('junctionFullscreen')}
-              title={t('junctionFullscreen')}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border px-3 text-sm font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            >
-              <Maximize2 aria-hidden="true" size={19} />
-              <span className="whitespace-nowrap">{t('junctionFullscreen')}</span>
-            </button>
-          )}
-        </div>
+            )}
+          </div>
+        ) : null}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 pt-2">

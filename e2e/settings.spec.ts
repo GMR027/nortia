@@ -110,7 +110,7 @@ const SECTIONS: Array<[string, string]> = [
   ['Perfil', 'Tu perfil'],
   ['Seguridad', 'Seguridad'],
   ['Notificaciones', 'Notificaciones'],
-  ['Vista de maniobra', 'Ajustes · Navegación'],
+  ['Vista de maniobra', 'Vista de maniobra'],
   ['Marcador', 'Ajustes · Marcador'],
   ['Vehículo', 'Ajustes · Vehículo'],
   ['Mapa', 'Mapa'],

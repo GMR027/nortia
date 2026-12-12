@@ -91,6 +91,44 @@ export function parseJunctionViewSettings(value: unknown): JunctionViewSettings 
   }
 }
 
+export type JunctionControlVisibility = {
+  layout: boolean
+  trigger: boolean
+  distance: boolean
+  duration: boolean
+}
+
+/**
+ * Decide qué controles tienen sentido con el modo y la activación elegidos.
+ * En simple: si algo no se usa, se oculta en vez de quedar desactivado.
+ */
+export function junctionControlVisibility(
+  settings: Pick<JunctionViewSettings, 'mode' | 'trigger'>,
+): JunctionControlVisibility {
+  const enabled = settings.mode !== 'off'
+
+  return {
+    layout: settings.mode === 'split',
+    trigger: enabled,
+    distance: enabled && settings.trigger !== 'manual',
+    duration: enabled,
+  }
+}
+
+/** Compara el borrador con lo guardado para saber si hay cambios pendientes. */
+export function junctionSettingsEqual(
+  left: JunctionViewSettings,
+  right: JunctionViewSettings,
+): boolean {
+  return (
+    left.mode === right.mode &&
+    left.layout === right.layout &&
+    left.trigger === right.trigger &&
+    left.distanceM === right.distanceM &&
+    left.duration === right.duration
+  )
+}
+
 export type JunctionKind =
   | 'roundabout'
   | 'lanes'

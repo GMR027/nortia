@@ -556,7 +556,8 @@ respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
 | `/settings` | Cuenta verificada | Shell con barra lateral, menú móvil y todas las secciones. |
 | `/settings/profile` | Cuenta verificada | Nombre, usuario único, avatar de 400 × 400 e idioma. |
 | `/settings/map` | Cuenta verificada | Estilo del mapa y relieve. |
-| `/settings/navigation` | Cuenta verificada | Vista de maniobra: modo, posición, activación, antelación y duración. |
+| `/settings/navigation` | Cuenta verificada | Redirige a la vista de maniobra. |
+| `/settings/navigation/view` | Cuenta verificada | Vista de maniobra con preview, modo, posición, activación, antelación y duración. |
 | `/settings/voice` | Cuenta verificada | Voz, descarga de modelos, volumen y velocidad. |
 | `/settings/offline` | Cuenta verificada | Zonas descargadas, cuota, progreso y rectángulo personalizado. |
 | `/settings/storage` | Cuenta verificada | Uso real de fotos y mapas descargados, cuota y accesos para gestionar. |
@@ -1027,8 +1028,9 @@ de documentos legales de escritorio y revisión de documentos legales móvil,
 shell de Ajustes de escritorio, shell de Ajustes móvil con menú abierto,
 rendimiento de escritorio, rendimiento móvil, accesibilidad de escritorio,
 accesibilidad móvil, almacenamiento de escritorio, almacenamiento móvil,
-privacidad de escritorio, privacidad móvil, acerca de escritorio y acerca de
-móvil.
+privacidad de escritorio, privacidad móvil, acerca de escritorio, acerca de
+móvil, vista de maniobra con preview de escritorio y vista de maniobra con
+preview móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -1357,7 +1359,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   descarte y las ventanas de fechas; para versiones prueba la comparación
   numérica, las betas y el umbral de actualización; para legal prueba la
   selección de la versión vigente y los documentos pendientes de aceptar. Son
-  **148 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  **152 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
   encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y

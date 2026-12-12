@@ -196,6 +196,12 @@ export default function App() {
                       <Route
                         path="navigation"
                         element={
+                          <Navigate to="/settings/navigation/view" replace />
+                        }
+                      />
+                      <Route
+                        path="navigation/view"
+                        element={
                           <JunctionViewPreferencesProvider>
                             <JunctionViewSettingsPage />
                           </JunctionViewPreferencesProvider>

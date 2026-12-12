@@ -245,14 +245,17 @@ Estilo **Mercedes 2013** (claro, por defecto):
 
 **Ajustes de navegación:**
 
-- Misma cabecera y navegación de ajustes. Nuevas pestañas **Navegación**, **Voz** y **Marcador**.
-- Tarjeta **Vista de maniobra** con tres opciones: Dividida, Pantalla completa y Desactivada.
-- Tarjeta **Posición** con Automática, Arriba/abajo y Lado a lado.
-- Tarjeta **Cuándo mostrarla** con Todas las maniobras, Solo complejas y Solo manual; nota sobre el botón manual.
-- Tarjeta **Antelación** con deslizador de 100 a 1000 m, paso de 50, valor visible y marcas 100/200/400/600/1000.
-- Tarjeta **Duración** con Hasta pasar, 3 segundos y 5 segundos.
-- Nota de privacidad, botón ámbar **Guardar ajustes** y **Restaurar valores**.
-- En móvil, tarjetas apiladas y navegación de ajustes desplazable.
+- Ruta `/settings/navigation/view`; `/settings/navigation` redirige. Misma cabecera y barra lateral de Ajustes.
+- **Vista previa** superior: usa el componente real `JunctionView` con una glorieta mockeada. Cambia con el borrador sin guardar y muestra el estado **Guardado** o **Cambios sin guardar**.
+- La preview es estática por defecto y tiene **Reproducir/Pausar** para animar la aproximación y el marcador sobre el mapa. Respeta `prefers-reduced-motion` y la opción **Reducir animaciones**; en ese caso oculta la reproducción y lo explica.
+- **Modo** con miniaturas: Dividida, Pantalla completa y Desactivada.
+- **Posición** como control segmentado con iconos: Automática, Arriba/abajo y Lado a lado, con la descripción de la opción activa.
+- **Cuándo mostrarla** con Todas las maniobras, Solo complejas y Solo manual.
+- **Antelación** con deslizador de 100 a 1000 m, paso de 50, valor visible y marcas 100/200/400/600/1000.
+- **Duración** con Hasta pasar, 3 segundos y 5 segundos.
+- Controles dependientes **ocultos**: Desactivada oculta posición, activación, antelación y duración; Pantalla completa oculta posición; Solo manual oculta antelación y lo explica.
+- Nota de privacidad, botón ámbar **Guardar ajustes** y **Restaurar valores**. Restaurar deja el borrador en los valores de fábrica y pide guardar; no escribe en la cuenta.
+- En móvil, preview arriba y tarjetas apiladas; la navegación de Ajustes sigue siendo desplegable.
 
 **Marcador de posición:**
 

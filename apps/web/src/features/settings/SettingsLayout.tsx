@@ -49,7 +49,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     key: 'sidebarNavigation',
     links: [
       {
-        to: '/settings/navigation',
+        to: '/settings/navigation/view',
         key: 'navJunctionView',
         icon: Navigation,
       },

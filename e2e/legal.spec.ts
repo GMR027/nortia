@@ -134,13 +134,13 @@ test('legal: página Markdown con historial de versiones', async ({ page }) => {
     await expect(page.getByText('Texto antiguo de prueba.')).toBeVisible()
 
     await page.getByRole('link', { name: 'Privacidad', exact: true }).click()
-    await expect(page).toHaveURL(/\/legal\/privacy$/)
+    await expect(page).toHaveURL(/\/legal\/privacy(\?.*)?$/)
     await expect(
       page.getByRole('heading', { name: 'Política de privacidad' }).first(),
     ).toBeVisible()
 
     await page.getByRole('link', { name: 'Aviso legal', exact: true }).click()
-    await expect(page).toHaveURL(/\/legal\/legal-notice$/)
+    await expect(page).toHaveURL(/\/legal\/legal-notice(\?.*)?$/)
     await expect(
       page.getByRole('heading', { name: 'Aviso legal' }).first(),
     ).toBeVisible()

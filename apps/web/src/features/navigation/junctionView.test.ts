@@ -6,8 +6,10 @@ import {
   isComplexManeuver,
   isJunctionInRange,
   isRenderableManeuver,
+  junctionControlVisibility,
   junctionDirectionForManeuver,
   junctionDisplayMs,
+  junctionSettingsEqual,
   laneDirections,
   laneState,
   parseJunctionViewSettings,
@@ -268,5 +270,50 @@ describe('vista de maniobra', () => {
     expect(junctionDisplayMs('3s')).toBe(3_000)
     expect(junctionDisplayMs('5s')).toBe(5_000)
     expect(junctionDisplayMs('until_passed')).toBeNull()
+  })
+
+  it('oculta los controles que no aplican al modo o la activación', () => {
+    expect(junctionControlVisibility(settings())).toEqual({
+      layout: true,
+      trigger: true,
+      distance: true,
+      duration: true,
+    })
+
+    expect(
+      junctionControlVisibility(settings({ mode: 'fullscreen' })),
+    ).toEqual({
+      layout: false,
+      trigger: true,
+      distance: true,
+      duration: true,
+    })
+
+    expect(
+      junctionControlVisibility(settings({ trigger: 'manual' })),
+    ).toEqual({
+      layout: true,
+      trigger: true,
+      distance: false,
+      duration: true,
+    })
+
+    expect(junctionControlVisibility(settings({ mode: 'off' }))).toEqual({
+      layout: false,
+      trigger: false,
+      distance: false,
+      duration: false,
+    })
+  })
+
+  it('detecta si el borrador tiene cambios frente a lo guardado', () => {
+    const saved = settings()
+    expect(junctionSettingsEqual(saved, { ...saved })).toBe(true)
+    expect(
+      junctionSettingsEqual(saved, { ...saved, distanceM: saved.distanceM + 50 }),
+    ).toBe(false)
+    expect(
+      junctionSettingsEqual(saved, { ...saved, mode: 'fullscreen' }),
+    ).toBe(false)
   })
 })

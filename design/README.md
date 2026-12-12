@@ -47,7 +47,8 @@ En esta fase se añadieron **Ajustes · Shell de escritorio**, **Ajustes · Shel
 móvil con menú abierto**, **Ajustes · Rendimiento** (escritorio y móvil),
 **Ajustes · Accesibilidad** (escritorio y móvil), **Ajustes · Almacenamiento**
 (escritorio y móvil), **Ajustes · Privacidad** (escritorio y móvil) y
-**Ajustes · Acerca de** (escritorio y móvil).
+**Ajustes · Acerca de** (escritorio y móvil), **Ajustes · Vista de maniobra
+con preview** (escritorio y móvil).
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.
