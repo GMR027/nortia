@@ -145,6 +145,91 @@ export async function createConfirmedUser(
   return data.id
 }
 
+export async function setPerformanceMode(
+  userId: string,
+  mode: 'auto' | 'fast' | 'detailed',
+): Promise<void> {
+  const env = readEnv()
+  const baseUrl = env.SUPABASE_URL
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SERVICE_ROLE_KEY
+
+  if (!baseUrl || !serviceKey) return
+
+  await fetch(`${baseUrl}/rest/v1/user_settings?user_id=eq.${userId}`, {
+    method: 'PATCH',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=minimal',
+    },
+    body: JSON.stringify({ performance_mode: mode }),
+  })
+}
+
+export async function getOfflineRegion(
+  slug: string,
+): Promise<{ id: string; size_bytes: number; version: string } | null> {
+  const env = readEnv()
+  const baseUrl = env.SUPABASE_URL
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SERVICE_ROLE_KEY
+
+  if (!baseUrl || !serviceKey) return null
+
+  const response = await fetch(
+    `${baseUrl}/rest/v1/offline_regions?select=id,size_bytes,version&slug=eq.${encodeURIComponent(slug)}`,
+    {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+    },
+  )
+
+  if (!response.ok) return null
+  const rows = (await response.json()) as Array<{
+    id: string
+    size_bytes: number
+    version: string
+  }>
+  return rows[0] ?? null
+}
+
+export async function getOfflineDownload(
+  userId: string,
+  regionId: string,
+): Promise<{
+  status: string
+  progress_percent: number
+  downloaded_bytes: number
+  last_error: string | null
+} | null> {
+  const env = readEnv()
+  const baseUrl = env.SUPABASE_URL
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SERVICE_ROLE_KEY
+
+  if (!baseUrl || !serviceKey) return null
+
+  const response = await fetch(
+    `${baseUrl}/rest/v1/offline_downloads?select=status,progress_percent,downloaded_bytes,last_error&user_id=eq.${userId}&region_id=eq.${regionId}`,
+    {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+    },
+  )
+
+  if (!response.ok) return null
+  const rows = (await response.json()) as Array<{
+    status: string
+    progress_percent: number
+    downloaded_bytes: number
+    last_error: string | null
+  }>
+  return rows[0] ?? null
+}
+
 export async function setUsername(userId: string, username: string): Promise<void> {
   const env = readEnv()
   const baseUrl = env.SUPABASE_URL

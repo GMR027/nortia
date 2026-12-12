@@ -178,6 +178,38 @@ function clearStoredAuthSession() {
   }
 }
 
+/**
+ * Sin internet, algunas llamadas de Supabase pueden quedarse esperando.
+ * Ponemos un límite para que el mapa y el resto de la app puedan abrirse
+ * con los datos locales en vez de quedarse en "Cargando…".
+ */
+function withTimeout<T>(
+  promise: Promise<T>,
+  milliseconds: number,
+  fallback: T,
+): Promise<T> {
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (value: T) => {
+      if (settled) return
+      settled = true
+      resolve(value)
+    }
+    const timer = setTimeout(() => finish(fallback), milliseconds)
+
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        finish(value)
+      },
+      () => {
+        clearTimeout(timer)
+        finish(fallback)
+      },
+    )
+  })
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [user, setUser] = useState<User | null>(null)
@@ -199,8 +231,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const [nextProfile, nextSecurity] = await Promise.all([
-        fetchProfile(nextSession.user.id),
-        fetchSecurity(nextSession.user.id),
+        withTimeout(fetchProfile(nextSession.user.id), 3_000, null),
+        withTimeout(fetchSecurity(nextSession.user.id), 3_000, EMPTY_SECURITY),
       ])
 
       if (!active) return null
@@ -216,8 +248,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true
 
     const initialize = async () => {
-      const { data } = await supabase.auth.getSession()
-      await applySession(data.session, active)
+      const result = await Promise.race([
+        supabase.auth.getSession(),
+        new Promise<null>((resolve) => {
+          setTimeout(() => resolve(null), 3_500)
+        }),
+      ])
+      await applySession(result?.data.session ?? null, active)
       if (active) setLoading(false)
     }
 

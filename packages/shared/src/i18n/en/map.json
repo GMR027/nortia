@@ -4,7 +4,6 @@
   "subtitle": "{{city}}, {{state}}. Explore the map at your own pace.",
   "ariaLabel": "Map of {{city}}",
   "cityLabel": "{{city}}, {{state}}",
-
   "savePlace": "Save place",
   "authSignIn": "Sign in",
   "authSignUp": "Create account",
@@ -57,5 +56,11 @@
   "verifyToSaveTitle": "Verify your email to save",
   "verifyToSaveBody": "Confirm your account and you will be able to save places.",
   "verifyToSaveCta": "Verify email",
-  "close": "Close"
+  "close": "Close",
+  "offlineBanner": "Offline mode active",
+  "offlineBannerBody": "You're viewing the downloaded map.",
+  "offlineBannerNoRegions": "Offline with no downloaded maps",
+  "offlineBannerHelp": "Download an area to see the map without internet.",
+  "offlineBannerManage": "Manage",
+  "offlineBannerAction": "Download map"
 }

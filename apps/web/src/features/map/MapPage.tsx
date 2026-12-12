@@ -6,6 +6,7 @@ import { LocaleSwitcher } from '@nortia/shared/i18n'
 import { useTranslation } from 'react-i18next'
 import { Attribution } from '../../components/Attribution'
 import { useAuth } from '../auth/AuthContext'
+import { OfflineBanner } from '../offline/OfflineBanner'
 import { SavedPlacesLayer } from '../places/SavedPlacesLayer'
 import { POICard } from '../pois/POICard'
 import { POIFiltersPanel } from '../pois/POIFiltersPanel'
@@ -192,6 +193,8 @@ export function MapPage() {
               <AuthMenu />
             </div>
           </div>
+
+          <OfflineBanner inline />
         </section>
       </div>
 

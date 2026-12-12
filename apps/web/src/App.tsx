@@ -16,6 +16,7 @@ import { MapPage } from './features/map/MapPage'
 import { MapProvider } from './features/map/MapContext'
 import { NavigationPage } from './features/navigation/NavigationPage'
 import { MapPreferencesProvider } from './features/map/MapPreferencesContext'
+import { OfflineMapProvider } from './features/offline/OfflineMapContext'
 import { OfflinePlacesProvider } from './features/places/OfflinePlacesContext'
 import { PlaceDetailPage } from './features/places/PlaceDetailPage'
 import { PlaceFormPage } from './features/places/PlaceFormPage'
@@ -30,6 +31,7 @@ import { MarkerSettingsPage } from './features/settings/MarkerSettingsPage'
 import { MapSettingsPage } from './features/settings/MapSettingsPage'
 import { VehicleSettingsPage } from './features/settings/VehicleSettingsPage'
 import { VoiceSettingsPage } from './features/settings/VoiceSettingsPage'
+import { OfflineSettingsPage } from './features/settings/OfflineSettingsPage'
 import { JunctionViewPreferencesProvider } from './features/navigation/JunctionViewPreferencesContext'
 
 const queryClient = new QueryClient({
@@ -47,8 +49,9 @@ export default function App() {
       <BrowserRouter>
         <LocaleGate>
           <AuthProvider>
-            <OfflinePlacesProvider>
-              <MapPreferencesProvider>
+            <OfflineMapProvider>
+              <OfflinePlacesProvider>
+                <MapPreferencesProvider>
                 <MfaGate>
                   <Routes>
                     <Route path="/" element={<Navigate to="/map" replace />} />
@@ -194,6 +197,16 @@ export default function App() {
                       }
                     />
                     <Route
+                      path="/settings/offline"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <OfflineSettingsPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
                       path="/settings/vehicle"
                       element={
                         <RequireAuth>
@@ -216,8 +229,9 @@ export default function App() {
                     <Route path="*" element={<Navigate to="/map" replace />} />
                   </Routes>
                 </MfaGate>
-              </MapPreferencesProvider>
-            </OfflinePlacesProvider>
+                </MapPreferencesProvider>
+              </OfflinePlacesProvider>
+            </OfflineMapProvider>
           </AuthProvider>
         </LocaleGate>
       </BrowserRouter>

@@ -459,6 +459,202 @@ async function run() {
     'voice_rate debe estar entre 0.7 y 1.3',
   )
 
+  const publicRegions = await api(
+    '/rest/v1/offline_regions?select=id,slug,min_lng,size_bytes&is_active=eq.true&owner_id=is.null&limit=1',
+    { token: ANON, key: ANON },
+  )
+  assert(
+    publicRegions.ok && publicRegions.data?.length === 1,
+    'Una región pública se puede leer sin sesión',
+  )
+  const publicRegionId = publicRegions.data?.[0]?.id
+  assert(
+    typeof publicRegions.data?.[0]?.min_lng === 'number',
+    'La región pública trae su bbox calculada',
+  )
+
+  const customRegionId = await insertRow(
+    'offline_regions',
+    {
+      slug: `custom-rls-${Date.now()}`,
+      name_es: 'Zona privada de A',
+      name_en: 'A private area',
+      owner_id: a.id,
+      bounds:
+        'SRID=4326;POLYGON((-110.33 24.11,-110.28 24.11,-110.28 24.16,-110.33 24.16,-110.33 24.11))',
+      size_bytes: 1234,
+      source_url: 'https://tiles.openfreemap.org/planet',
+      min_zoom: 6,
+      max_zoom: 14,
+    },
+    a,
+  )
+  const ownCustomRegion = await api(
+    `/rest/v1/offline_regions?id=eq.${customRegionId}&select=id,min_lng`,
+    { token: a.token, key: ANON },
+  )
+  assert(
+    ownCustomRegion.ok &&
+      ownCustomRegion.data?.length === 1 &&
+      ownCustomRegion.data?.[0]?.min_lng === -110.33,
+    'A puede crear y leer una zona privada',
+  )
+  await expectNoRows(
+    'offline_regions',
+    customRegionId,
+    b,
+    'Zonas privadas',
+  )
+
+  const crossRegionUpdate = await api(
+    `/rest/v1/offline_regions?id=eq.${customRegionId}`,
+    {
+      method: 'PATCH',
+      token: b.token,
+      key: ANON,
+      body: { name_es: 'Zona de B' },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    crossRegionUpdate.ok && crossRegionUpdate.data?.length === 0,
+    'B no puede editar la zona privada de A',
+  )
+
+  const crossRegionDelete = await api(
+    `/rest/v1/offline_regions?id=eq.${customRegionId}`,
+    {
+      method: 'DELETE',
+      token: b.token,
+      key: ANON,
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    crossRegionDelete.ok && crossRegionDelete.data?.length === 0,
+    'B no puede borrar la zona privada de A',
+  )
+
+  const publicRegionUpdate = await api(
+    `/rest/v1/offline_regions?id=eq.${publicRegionId}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { name_es: 'Región cambiada' },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    publicRegionUpdate.ok && publicRegionUpdate.data?.length === 0,
+    'Una cuenta normal no puede editar una región pública',
+  )
+
+  const publicRegionInsert = await api('/rest/v1/offline_regions', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
+      slug: `public-attempt-${Date.now()}`,
+      name_es: 'Intento público',
+      name_en: 'Public attempt',
+      owner_id: null,
+      bounds:
+        'SRID=4326;POLYGON((-110.3 24.1,-110.2 24.1,-110.2 24.2,-110.3 24.2,-110.3 24.1))',
+      size_bytes: 1000,
+      source_url: 'https://tiles.openfreemap.org/planet',
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(
+    !publicRegionInsert.ok,
+    'Una cuenta normal no puede crear regiones públicas',
+  )
+
+  const downloadId = await insertRow(
+    'offline_downloads',
+    {
+      user_id: a.id,
+      region_id: customRegionId,
+      status: 'downloading',
+      progress_percent: 10,
+      downloaded_bytes: 100,
+      total_bytes: 1000,
+    },
+    a,
+  )
+  const ownDownload = await api(
+    `/rest/v1/offline_downloads?id=eq.${downloadId}&select=progress_percent`,
+    { token: a.token, key: ANON },
+  )
+  assert(
+    ownDownload.ok && ownDownload.data?.[0]?.progress_percent === 10,
+    'A puede guardar el progreso de su descarga',
+  )
+  await expectNoRows(
+    'offline_downloads',
+    downloadId,
+    b,
+    'Descargas sin conexión',
+  )
+
+  const crossDownloadUpdate = await api(
+    `/rest/v1/offline_downloads?id=eq.${downloadId}`,
+    {
+      method: 'PATCH',
+      token: b.token,
+      key: ANON,
+      body: { progress_percent: 90 },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    crossDownloadUpdate.ok && crossDownloadUpdate.data?.length === 0,
+    'B no puede editar la descarga de A',
+  )
+
+  const invalidProgress = await api(
+    `/rest/v1/offline_downloads?id=eq.${downloadId}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { progress_percent: 101 },
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(
+    !invalidProgress.ok,
+    'progress_percent debe estar entre 0 y 100',
+  )
+
+  const ownDownloadUpdate = await api(
+    `/rest/v1/offline_downloads?id=eq.${downloadId}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { status: 'ready', progress_percent: 100 },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    ownDownloadUpdate.ok &&
+      ownDownloadUpdate.data?.[0]?.status === 'ready',
+    'A puede marcar su descarga como lista',
+  )
+
+  const customDelete = await api(
+    `/rest/v1/offline_regions?id=eq.${customRegionId}`,
+    {
+      method: 'DELETE',
+      token: a.token,
+      key: ANON,
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(customDelete.ok, 'A puede borrar su zona privada')
+
   const notificationId = await insertAsService('notifications', {
     user_id: a.id,
     type: 'system',

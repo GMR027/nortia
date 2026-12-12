@@ -26,8 +26,11 @@ cuenta**, **Mapa principal**, **Créditos e información**, **Ajustes · Mapa**,
 **Ajustes · Marcador** (escritorio), **Ajustes · Marcador móvil**,
 **Navegación · Marcador personalizado** (escritorio),
 **Navegación · Marcador personalizado móvil**, **Ajustes · Voz** (escritorio),
-**Ajustes · Voz móvil**, **Navegación · voz natural** (escritorio) y
-**Navegación · voz natural móvil**.
+**Ajustes · Voz móvil**, **Navegación · voz natural** (escritorio),
+**Navegación · voz natural móvil**, **Ajustes · Mapas sin conexión**
+(escritorio), **Ajustes · Mapas sin conexión móvil**, **Dibujar una zona**
+(escritorio), **Dibujar una zona móvil**, **Mapa · modo offline** (escritorio) y
+**Mapa · modo offline móvil**.
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.

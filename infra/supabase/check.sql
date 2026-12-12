@@ -293,6 +293,74 @@ begin
     raise exception 'Falta la validación de velocidad de voz. Aplica la migración 0022.';
   end if;
 
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'offline_regions'
+      and column_name in (
+        'owner_id',
+        'min_zoom',
+        'max_zoom',
+        'min_lng',
+        'min_lat',
+        'max_lng',
+        'max_lat'
+      )
+  ) < 7 then
+    raise exception 'Faltan columnas de mapas sin conexión. Aplica la migración 0023.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_trigger
+    where tgrelid = 'public.offline_regions'::regclass
+      and tgname = 'offline_regions_set_bbox'
+      and not tgisinternal
+  ) then
+    raise exception 'Falta el trigger de bbox de las regiones. Aplica la migración 0023.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'offline_regions_bbox_check'
+      and conrelid = 'public.offline_regions'::regclass
+  ) then
+    raise exception 'Falta la validación de bbox de las regiones. Aplica la migración 0023.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'offline_regions_zoom_check'
+      and conrelid = 'public.offline_regions'::regclass
+  ) then
+    raise exception 'Falta la validación de zoom de las regiones. Aplica la migración 0023.';
+  end if;
+
+  if (select count(*) from public.offline_regions where is_active) < 4 then
+    raise exception 'Faltan regiones de mapas sin conexión. Aplica la migración 0023.';
+  end if;
+
+  if exists (
+    select 1
+    from public.offline_regions
+    where is_active
+      and (size_bytes <= 0 or source_url is null or max_zoom < min_zoom)
+  ) then
+    raise exception 'Hay regiones sin tamaño, fuente o zooms válidos.';
+  end if;
+
+  if not exists (
+    select 1
+    from public.global_settings
+    where key = 'storage_quota_free_mb'
+      and value = '500'::jsonb
+  ) then
+    raise exception 'La cuota gratuita debe ser de 500 MB. Aplica la migración 0023.';
+  end if;
+
   if exists (
     select 1
     from public.poi_categories

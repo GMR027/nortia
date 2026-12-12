@@ -9,7 +9,8 @@ la protección en dos pasos, el perfil con avatar y usuario único, la exportaci
 de datos y la eliminación de cuenta. También incluye el planificador de rutas
 con **Valhalla** y **Nominatim** y la **navegación guiada** con voz, cámara 3D,
 recalculo automático de desvíos, vista de maniobra configurable, marcador de
-posición personalizable, voz natural offline y ahorro de batería. El planificador
+posición personalizable, voz natural offline, mapas sin conexión y ahorro de
+batería. El planificador
 admite **caminar, bici, auto, camión y ebici**; el camión usa altura, peso, ancho
 y largo, y el ebici avisa si la ruta supera su autonomía sin bloquearla. No hay
 búsqueda general.
@@ -168,6 +169,16 @@ recuperación de contraseña. No se envía nada a Internet.
    la navegación se anuncian las maniobras a **1 km**, **300 m** y **ahora**,
    con frases como “En 300 metros, gira a la derecha…”.
 
+   **Mapas sin conexión.** En **Ajustes → Sin conexión** descarga zonas completas
+   (La Paz, Los Cabos, Baja California Sur o un rectángulo dibujado por ti).
+   Cada zona guarda teselas vectoriales, satélite, relieve y etiquetas en este
+   dispositivo. La cuota es de **200 MB** en perfil rápido, **500 MB** en
+   equilibrado y **1 GB** en detallado; una región no puede superar **500 MB**.
+   Sin internet, el mapa cambia solo al modo offline y muestra el banner
+   **“Modo offline activo”**. Al recargar, un service worker mínimo abre la app
+   y el mapa desde la caché. Las rutas, los lugares, las fotos y la cuenta
+   siguen necesitando conexión.
+
 5. **El correo de registro funciona:** entra a **Crear cuenta**, usa un correo
    terminado en `@nortia.local` (por ejemplo `prueba@nortia.local`) y una
    contraseña de al menos 10 caracteres, con una mayúscula y un número. Verás
@@ -185,9 +196,10 @@ recuperación de contraseña. No se envía nada a Internet.
    usuario único, foto e idioma. La foto se recorta a 400 × 400. En
    **Ajustes → Vehículo** guarda las medidas del camión (altura, peso, ancho y
    largo) o la autonomía del ebici. En **Ajustes → Navegación** configura la
-   vista de maniobra, en **Ajustes → Marcador** tu icono de posición y en
-   **Ajustes → Voz** la voz de las indicaciones. En **Ajustes → Zona de peligro**
-   puedes descargar un ZIP con tus datos (válido 24 horas) o eliminar tu cuenta
+   vista de maniobra, en **Ajustes → Marcador** tu icono de posición, en
+   **Ajustes → Voz** la voz de las indicaciones y en **Ajustes → Sin conexión**
+   las zonas de mapa descargadas. En **Ajustes → Zona de peligro** puedes
+   descargar un ZIP con tus datos (válido 24 horas) o eliminar tu cuenta
    escribiendo `ELIMINAR` y confirmando.
 
 6. **El crédito lleva al sitio correcto:** haz clic en el crédito y debe abrir
@@ -310,7 +322,7 @@ Nortia/
 ├─ infra/
 │  ├─ valhalla/       # motor de rutas, configuración y datos locales
 │  ├─ supabase/
-│  │  ├─ migrations/  # 0001–0022
+│  │  ├─ migrations/  # 0001–0023
 │  │  ├─ backfill.sql # perfiles para cuentas existentes
 │  │  └─ check.sql    # revisión del esquema y Storage
 │  ├─ scripts/
@@ -412,6 +424,7 @@ pnpm db:check
 | `0020_junction_view.sql` | `user_settings` para la vista de maniobra: modo, posición, activación, antelación y duración. |
 | `0021_marker_settings.sql` | Enums y columnas del marcador: preset, PNG privado, ancla, escala y rotación. |
 | `0022_voice_settings.sql` | Voz, volumen y velocidad de las indicaciones en `user_settings`. |
+| `0023_offline_maps.sql` | Regiones públicas y privadas, bbox, zooms, cuota de 500 MB y semilla de cuatro zonas. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -473,9 +486,10 @@ que tres reportes sin resolver marcan la foto como `flagged`, que una foto
 `flagged` deja de ser pública, que el rechazo crea un aviso, que `place-photos`
 rechaza más de 2 MB, que `markers` rechaza texto, que A puede descargar su
 marcador y B no, que `user-exports` bloquea a las 24 horas, que el perfil de
-vehículo es privado, que los ajustes de vista de maniobra también lo son y que
-la escala del marcador está entre 0.6 y 1.6. Al terminar borra todo. Son **51
-comprobaciones**.
+vehículo es privado, que los ajustes de vista de maniobra también lo son, que
+la escala del marcador está entre 0.6 y 1.6, que las zonas privadas de mapas
+solo las ve su dueño y que las descargas sin conexión están aisladas por
+usuario. Al terminar borra todo. Son **70 comprobaciones**.
 
 ---
 
@@ -502,6 +516,7 @@ comprobaciones**.
 | `/settings/map` | Cuenta verificada | Estilo del mapa y relieve. |
 | `/settings/navigation` | Cuenta verificada | Vista de maniobra: modo, posición, activación, antelación y duración. |
 | `/settings/voice` | Cuenta verificada | Voz, descarga de modelos, volumen y velocidad. |
+| `/settings/offline` | Cuenta verificada | Zonas descargadas, cuota, progreso y rectángulo personalizado. |
 | `/settings/marker` | Cuenta verificada | Icono, PNG personalizado, ancla, escala y rotación del marcador. |
 | `/settings/security` | Cuenta verificada | Activar 2FA, ver códigos de respaldo y cerrar sesiones. |
 | `/settings/danger-zone` | Cuenta verificada | Exportar los datos o eliminar la cuenta. |
@@ -695,6 +710,20 @@ al mapa.
 - `useNavigationVoice` compone prefijos traducidos y anuncia a **1 km**,
   **300 m** y **ahora**. La voz elegida se usa según el idioma de la ruta; en
   inglés se selecciona `en-US`.
+- Los mapas offline usan **Cache API** y un protocolo `nortia://` registrado con
+  `addProtocol`. El estilo offline sustituye las fuentes por vector, satélite,
+  DEM y glifos; MapLibre lee las teselas de la caché del dispositivo.
+- `offline_regions` guarda las zonas públicas y las privadas dibujadas por cada
+  persona (`owner_id`). `offline_downloads` guarda estado, progreso y bytes; la
+  UI usa el índice local de `localStorage` como fuente de verdad del dispositivo.
+- La descarga incluye vector z6–14, satélite z6–13, relieve z6–14 y glifos. Se
+  muestra el tamaño estimado y se bloquea si supera **500 MB** o la cuota del
+  perfil (200/500/1000 MB). Un fallo limpia la caché parcial.
+- Un **service worker mínimo** guarda el shell de la app para recargar sin
+  internet. No cachea Supabase, Valhalla, Overpass ni `/piper/`. La app abre con
+  los datos locales aunque las consultas de perfil tarden o fallen.
+- Sin conexión, el mapa cambia al estilo offline y muestra el banner
+  **“Modo offline activo”**; al volver la red, recupera el estilo normal.
 - Al llegar se muestra **“Has llegado”**.
 - Funciona para invitados y no guarda nada en la base de datos.
 
@@ -849,7 +878,7 @@ inglés.
 - Clases: `bg-map-primary`, `bg-map-surface`, `text-map-text`,
   `text-mercedes-accent`, `border-map-border`, `ring-focus`, etc.
 
-Las 51 pantallas generadas en Stitch son: registro, verificación de correo,
+Las 57 pantallas generadas en Stitch son: registro, verificación de correo,
 inicio de sesión, recuperación, nueva contraseña, bienvenida, idioma, ubicación,
 rendimiento, cierre del onboarding, aviso para invitados, ajustes de seguridad,
 verificación en dos pasos, activación de la app de autenticación, activación por
@@ -866,7 +895,10 @@ cruce a pantalla completa de escritorio, vista de cruce a pantalla completa
 móvil, ajustes de marcador de escritorio, ajustes de marcador móvil,
 navegación con marcador personalizado de escritorio, navegación con marcador
 personalizado móvil, ajustes de voz de escritorio, ajustes de voz móvil,
-navegación con voz natural de escritorio y navegación con voz natural móvil.
+navegación con voz natural de escritorio, navegación con voz natural móvil,
+ajustes de mapas sin conexión de escritorio, ajustes de mapas sin conexión
+móvil, dibujar zona de escritorio, dibujar zona móvil, mapa en modo offline de
+escritorio y mapa en modo offline móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -1034,9 +1066,11 @@ proyecto gracias a `envDir` en `apps/web/vite.config.ts`.
 **El mapa se ve vacío o sin calles**
 
 Las calles y el satélite se piden por internet a OpenFreeMap y EOX. Comprueba la
-conexión y mira la consola del navegador. Si estás sin conexión, el mapa solo
-mostrará el fondo del estilo hasta que vuelva la red. El relieve viene de AWS
-Terrain Tiles; si falla, el resto del mapa sigue funcionando.
+conexión y mira la consola del navegador. Si estás sin conexión, descarga antes
+una zona en **Ajustes → Sin conexión**; el mapa cambiará solo al modo offline y
+mostrará el banner **“Modo offline activo”**. Si la zona descargada no cubre el
+lugar que estás viendo, las teselas que faltan quedan en blanco. El relieve viene
+de AWS Terrain Tiles; si falla, el resto del mapa sigue funcionando.
 
 **No veo los lugares o el panel dice que no pudo cargarlos**
 
@@ -1155,9 +1189,11 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   activos. Para el marcador prueba la limpieza de ajustes, los límites de
   escala, los tipos PNG/WebP, la caché de localStorage y el Blob en IndexedDB.
   Para la voz prueba los límites de volumen/velocidad, la selección de voz por
-  idioma, los prefijos de 1 km/300 m/ahora y las etapas de anuncio. Son **94
-  pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
-  encendido; se ejecutan con `pnpm routing:test`.
+  idioma, los prefijos de 1 km/300 m/ahora y las etapas de anuncio. Para los
+  mapas sin conexión prueba la conversión bbox→teselas, la estimación de tamaño,
+  las cuotas 200/500/1000 MB, la cobertura, las claves de caché y los estilos
+  `nortia://`. Son **110 pruebas**. Las **5 pruebas en vivo** de Valhalla se
+  saltan si no está encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el
@@ -1194,9 +1230,14 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   que un PNG transparente conserva el alfa y que el Blob cacheado se usa al
   cortar la red. Para la voz comprueba el panel con el respaldo del navegador,
   que el cambio es-MX/es-ES cambia el idioma, el volumen y la velocidad, y que
-  la navegación compone “En 300 metros” y “Ahora”. Para vehículos guarda el
+  la navegación compone “En 300 metros” y “Ahora”. Para mapas sin conexión
+  descarga el Centro de La Paz, comprueba que la fila queda `ready`, corta la
+  red, verifica el banner y las teselas desde Cache API, cambia a satélite,
+  recarga sin internet y confirma que el mapa sigue visible. También comprueba
+  que el perfil rápido bloquea Baja California Sur, que eliminar libera la caché
+  y que una zona dibujada se guarda como privada. Para vehículos guarda el
   perfil del camión, comprueba las medidas enviadas, que la altura cambia la
-  ruta y que el ebici avisa sin bloquear. Son **41 pruebas E2E**. Para
+  ruta y que el ebici avisa sin bloquear. Son **45 pruebas E2E**. Para
   ejecutarlas deben estar encendidos Supabase, Mailhog, `mail-templates` y
   `functions`, y el equipo necesita internet para los tiles. En simple: es como
   si una persona abriera las páginas y recorriera el flujo real.
@@ -1221,8 +1262,12 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   que la distancia debe estar entre 100 y 1000 m, que A puede guardar y
   descargar su marcador, que B no puede leerlo ni descargarlo, que la escala
   debe estar entre 0.6 y 1.6, que A puede guardar sus ajustes de voz, que B no
-  puede leerlos y que `voice_rate` debe estar entre 0.7 y 1.3. Son **54
-  comprobaciones**. Limpia todo al terminar.
+  puede leerlos y que `voice_rate` debe estar entre 0.7 y 1.3. Para mapas sin
+  conexión comprueba que una región pública se lee sin sesión, que A crea una
+  zona privada con su bbox calculada, que B no puede leerla, editarla ni
+  borrarla, que una cuenta normal no puede editar ni crear regiones públicas,
+  que A guarda su progreso de descarga, que B no lo ve y que el progreso debe
+  estar entre 0 y 100. Son **70 comprobaciones**. Limpia todo al terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

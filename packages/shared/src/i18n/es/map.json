@@ -4,7 +4,6 @@
   "subtitle": "{{city}}, {{state}}. Explora el mapa a tu ritmo.",
   "ariaLabel": "Mapa de {{city}}",
   "cityLabel": "{{city}}, {{state}}",
-
   "savePlace": "Guardar lugar",
   "authSignIn": "Entrar",
   "authSignUp": "Crear cuenta",
@@ -57,5 +56,11 @@
   "verifyToSaveTitle": "Verifica tu correo para guardar",
   "verifyToSaveBody": "Confirma tu cuenta y podrás guardar lugares.",
   "verifyToSaveCta": "Verificar correo",
-  "close": "Cerrar"
+  "close": "Cerrar",
+  "offlineBanner": "Modo offline activo",
+  "offlineBannerBody": "Estás viendo el mapa descargado.",
+  "offlineBannerNoRegions": "Sin conexión y sin mapas descargados",
+  "offlineBannerHelp": "Descarga una zona para ver el mapa sin internet.",
+  "offlineBannerManage": "Gestionar",
+  "offlineBannerAction": "Descargar mapa"
 }

@@ -230,7 +230,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - El archivo se valida a **512 KB** y solo admite PNG/WebP. Se guarda en el bucket privado `markers`.
 - URL firmada de **1 hora** y TanStack Query con `staleTime` de **50 minutos**; el Blob se cachea en IndexedDB y se usa cuando `navigator.onLine === false`.
 - El marcador se integra en `/navigate`; el mapa base todavía no pide ubicación.
-- Sin service worker completo: el PNG funciona sin red dentro de la app ya cargada, no tras recargar la PWA desde cero.
+- Con la app abierta, el PNG funciona sin red; el shell de la app se guarda con el service worker de los mapas offline.
 - Botones de 44 px, vista previa con texto alternativo y sin depender solo del color.
 
 **Voz natural:**
@@ -247,8 +247,20 @@ Estilo **Mercedes 2013** (claro, por defecto):
   - **Ahora:** en los últimos 30 m.
 - En inglés se usa `en-US`; en español, la voz española elegida.
 - La voz de llegada usa el mismo proveedor y se detiene al silenciar, salir, llegar o desviarse.
-- Sin service worker completo: la app abierta funciona sin red; recargarla desde cero sin conexión sigue pendiente.
+- El shell de la app se guarda con el service worker de los mapas offline; los WASM de Piper no se precargan, pero tras la primera descarga quedan en la caché del navegador.
 - Botones de 44 px, foco visible, alto contraste y textos de estado; no depender solo del color.
+
+**Mapas sin conexión:**
+
+- Nueva pestaña **Sin conexión** en ajustes. Lista de zonas con nombre, tamaño estimado, versión y estado: **Pendiente**, **Descargando X %**, **Descargada**, **Error** o **Actualizar**.
+- La cuota se muestra con una barra: **200 MB** en perfil rápido, **500 MB** en equilibrado y **1 GB** en detallado. Una región no puede superar **500 MB**.
+- Botones **Descargar**, **Cancelar**, **Eliminar**, **Reintentar** y **Actualizar**. Las zonas dibujadas por la persona llevan el chip **Tu zona** y se pueden borrar.
+- **Dibujar zona** abre un modal con mapa, rectángulo ámbar semitransparente, crédito de OpenStreetMap, nombre, tamaño estimado y botón **Crear y descargar**.
+- Los datos van a **Cache API**; el estilo offline usa `nortia://` para vector, satélite, DEM y glifos. La descarga incluye z6–14 vector, z6–13 satélite, z6–14 relieve y glifos.
+- Sin conexión, el mapa cambia solo al estilo offline y muestra el banner **Modo offline activo** con enlace **Gestionar**. Si no hay zonas, el banner invita a descargar.
+- Un service worker mínimo guarda el shell para recargar sin internet; no cachea Supabase, Valhalla, Overpass ni `/piper/`.
+- Las rutas, los lugares, las fotos y la cuenta siguen necesitando conexión; el aviso **Solo mapa** lo explica.
+- Botones de 44 px, foco visible, alto contraste y estados con texto además del color.
 
 ## 7. Accesibilidad
 

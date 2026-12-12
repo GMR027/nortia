@@ -15,6 +15,9 @@ import {
 } from '@nortia/shared'
 import { INITIAL_VIEW } from '../../map/config'
 import { UserMarker } from '../marker/UserMarker'
+import { offlineStyleFor } from '../offline/styles'
+import { setOfflineDebugStyle } from '../offline/protocol'
+import { useOnlineStatus } from '../offline/useOnlineStatus'
 import { useMapPreferences } from '../map/MapPreferencesContext'
 import { ROUTE_COLORS } from '../routing/constants'
 import type { LatLng } from './geo'
@@ -115,8 +118,14 @@ export function NavigationMap({
   const onUserMoveRef = useRef(onUserMove)
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const { mapStyle } = useMapPreferences()
+  const online = useOnlineStatus()
+  const onlineRef = useRef(online)
+  const mapStyleRef = useRef(mapStyle)
+  const appliedStyleRef = useRef<string | null>(null)
 
   onUserMoveRef.current = onUserMove
+  onlineRef.current = online
+  mapStyleRef.current = mapStyle
 
   useEffect(() => {
     const container = containerRef.current
@@ -125,10 +134,14 @@ export function NavigationMap({
     const start: [number, number] = trip.locations?.[0]
       ? [trip.locations[0].lon, trip.locations[0].lat]
       : INITIAL_VIEW.center
+    const initialOnline = onlineRef.current
+    const initialStyle = mapStyleRef.current
 
     const instance = new MapLibreMap({
       container,
-      style: styles[mapStyle],
+      style: initialOnline
+        ? styles[initialStyle]
+        : offlineStyleFor(initialStyle),
       center: start,
       zoom: 16,
       pitch: 45,
@@ -140,6 +153,8 @@ export function NavigationMap({
     })
 
     mapRef.current = instance
+    appliedStyleRef.current = `${initialStyle}:${initialOnline ? 'online' : 'offline'}`
+    setOfflineDebugStyle(!initialOnline)
     setMap(instance)
 
     // El split cambia el tamaño del contenedor; MapLibre debe recalcularlo.
@@ -180,7 +195,20 @@ export function NavigationMap({
       setMap(null)
       instance.remove()
     }
-  }, [mapStyle])
+  }, [])
+
+  useEffect(() => {
+    if (!map) return
+
+    const key = `${mapStyle}:${online ? 'online' : 'offline'}`
+    if (appliedStyleRef.current === key) return
+
+    appliedStyleRef.current = key
+    setOfflineDebugStyle(!online)
+    map.setStyle(online ? styles[mapStyle] : offlineStyleFor(mapStyle), {
+      diff: false,
+    })
+  }, [map, mapStyle, online])
 
   useEffect(() => {
     if (!map) return

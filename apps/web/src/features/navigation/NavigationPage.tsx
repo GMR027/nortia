@@ -15,6 +15,7 @@ import {
 } from '../routing/constants'
 import { BatteryNotice } from './BatteryNotice'
 import { JunctionView } from './JunctionView'
+import { OfflineBanner } from '../offline/OfflineBanner'
 import { NavigationBottomBar } from './NavigationBottomBar'
 import { NavigationLayout } from './NavigationLayout'
 import { NavigationMap } from './NavigationMap'
@@ -424,6 +425,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
             locationError={location.error}
             onRetryLocation={location.retry}
           />
+          <OfflineBanner className="mt-2" />
         </div>
       </div>
 

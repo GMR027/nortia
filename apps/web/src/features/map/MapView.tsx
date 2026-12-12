@@ -7,6 +7,9 @@ import mercedesStyle from './styles/mercedes2013.json'
 import darkStyle from './styles/dark.json'
 import satelliteStyle from './styles/satellite.json'
 import { INITIAL_VIEW } from '../../map/config'
+import { offlineStyleFor } from '../offline/styles'
+import { setOfflineDebugStyle } from '../offline/protocol'
+import { useOnlineStatus } from '../offline/useOnlineStatus'
 import { SAVED_PLACE_LAYER_ID } from '../places/mapIcons'
 import { POI_CLICKABLE_LAYERS } from '../pois/layerIds'
 import { useMap } from './MapContext'
@@ -68,14 +71,17 @@ export function MapView() {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const markerRef = useRef<Marker | null>(null)
-  const appliedStyleRef = useRef<MapStyleName | null>(null)
+  const appliedStyleRef = useRef<string | null>(null)
   const preferencesRef = useRef<VisualPreferences | null>(null)
+  const online = useOnlineStatus()
+  const onlineRef = useRef(online)
   const { setMap, selectedPoint, setSelectedPoint, clickInterceptorRef } =
     useMap()
   const { mapStyle, hillshade, is3D } = useMapPreferences()
   const { t } = useTranslation('map')
 
   preferencesRef.current = { mapStyle, hillshade, is3D }
+  onlineRef.current = online
 
   useEffect(() => {
     const container = containerRef.current
@@ -87,9 +93,12 @@ export function MapView() {
       is3D: false,
     }
 
+    const initialOnline = onlineRef.current
     const map = new MapLibreMap({
       container,
-      style: styles[initialPreferences.mapStyle],
+      style: initialOnline
+        ? styles[initialPreferences.mapStyle]
+        : offlineStyleFor(initialPreferences.mapStyle),
       center: INITIAL_VIEW.center,
       zoom: INITIAL_VIEW.zoom,
       attributionControl: false,
@@ -100,7 +109,8 @@ export function MapView() {
     })
 
     mapRef.current = map
-    appliedStyleRef.current = initialPreferences.mapStyle
+    appliedStyleRef.current = `${initialPreferences.mapStyle}:${initialOnline ? 'online' : 'offline'}`
+    setOfflineDebugStyle(!initialOnline)
     setMap(map)
 
     // Solo en desarrollo: las pruebas revisan grupos y zoom desde aquí.
@@ -160,11 +170,16 @@ export function MapView() {
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    if (appliedStyleRef.current === mapStyle) return
 
-    appliedStyleRef.current = mapStyle
-    map.setStyle(styles[mapStyle], { diff: false })
-  }, [mapStyle])
+    const key = `${mapStyle}:${online ? 'online' : 'offline'}`
+    if (appliedStyleRef.current === key) return
+
+    appliedStyleRef.current = key
+    setOfflineDebugStyle(!online)
+    map.setStyle(online ? styles[mapStyle] : offlineStyleFor(mapStyle), {
+      diff: false,
+    })
+  }, [mapStyle, online])
 
   useEffect(() => {
     if (!mapRef.current) return

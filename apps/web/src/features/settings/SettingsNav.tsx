@@ -7,6 +7,7 @@ const links = [
   { to: '/settings/map', key: 'navMap' },
   { to: '/settings/navigation', key: 'navNavigation' },
   { to: '/settings/voice', key: 'navVoice' },
+  { to: '/settings/offline', key: 'navOffline' },
   { to: '/settings/marker', key: 'navMarker' },
   { to: '/settings/vehicle', key: 'navVehicle' },
   { to: '/settings/danger-zone', key: 'navDanger' },
