@@ -263,8 +263,10 @@ begin
     from pg_constraint
     where conname = 'user_settings_marker_scale_check'
       and conrelid = 'public.user_settings'::regclass
+      and pg_get_constraintdef(oid) like '%0.5%'
+      and pg_get_constraintdef(oid) like '%2.0%'
   ) then
-    raise exception 'Falta la validación de escala del marcador. Aplica la migración 0021.';
+    raise exception 'La escala del marcador debe estar entre 0.5 y 2.0. Aplica la migración 0030.';
   end if;
 
   if not exists (
@@ -690,7 +692,7 @@ begin
       or (id = 'place-photos' and (public is not false or file_size_limit <> 2097152))
       or (id = 'track-exports' and (public is not false or file_size_limit <> 10485760))
       or (id = 'user-exports' and (public is not false or file_size_limit <> 104857600))
-      or (id = 'markers' and (public is not false or file_size_limit <> 524288))
+      or (id = 'markers' and (public is not false or file_size_limit <> 2097152))
     );
 
   if wrong_buckets is not null then

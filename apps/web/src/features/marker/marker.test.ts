@@ -59,8 +59,11 @@ describe('ajustes del marcador', () => {
       }),
     ).toEqual({
       ...DEFAULT_MARKER_SETTINGS,
-      scale: 1.6,
+      scale: 2,
     })
+    expect(
+      parseMarkerSettings({ scale: 0.42 }).scale,
+    ).toBe(0.5)
   })
 
   it('conserva presets, ancla, escala y ruta personalizada', () => {

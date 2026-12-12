@@ -16,27 +16,16 @@ import {
 } from './cache'
 import {
   DEFAULT_MARKER_SETTINGS,
-  MARKER_ALLOWED_TYPES,
-  MARKER_MAX_BYTES,
-  markerHasCustomImage,
-  markerIsImageAllowed,
   parseMarkerSettings,
   type MarkerSettings,
 } from './types'
+import { MarkerImageError, type PreparedMarkerImage } from './image'
+
+export { MarkerImageError } from './image'
 
 export const MARKER_SETTINGS_QUERY_KEY = 'marker-settings'
 const SIGNED_URL_TTL_SECONDS = 60 * 60
 const SETTINGS_STALE_MS = 50 * 60 * 1000
-
-export class MarkerImageError extends Error {
-  code: 'markerType' | 'markerTooLarge' | 'markerUploadError'
-
-  constructor(code: MarkerImageError['code']) {
-    super(code)
-    this.name = 'MarkerImageError'
-    this.code = code
-  }
-}
 
 type MarkerSettingsQueryData = {
   settings: MarkerSettings
@@ -72,7 +61,7 @@ async function fetchMarkerSettings(
 
   let customUrl: string | null = null
 
-  if (markerHasCustomImage(settings) && settings.customPath) {
+  if (settings.customPath) {
     const { data: signed } = await supabase.storage
       .from('markers')
       .createSignedUrl(settings.customPath, SIGNED_URL_TTL_SECONDS)
@@ -117,7 +106,7 @@ export function useMarkerSettings() {
 
   // El PNG se cachea para poder enseñarlo cuando no haya red.
   useEffect(() => {
-    if (!user || !markerHasCustomImage(settings) || !settings.customPath) {
+    if (!user || !settings.customPath) {
       setOfflineUrl(null)
       return
     }
@@ -159,12 +148,11 @@ export function useMarkerSettings() {
     user,
   ])
 
-  const imageUrl =
-    markerHasCustomImage(settings)
-      ? online
-        ? query.data?.customUrl ?? offlineUrl
-        : offlineUrl
-      : null
+  const imageUrl = settings.customPath
+    ? online
+      ? query.data?.customUrl ?? offlineUrl
+      : offlineUrl
+    : null
 
   return {
     settings,
@@ -221,43 +209,35 @@ export function useUpdateMarkerSettings() {
   })
 }
 
-function extensionFor(type: string): 'png' | 'webp' {
-  return type === 'image/webp' ? 'webp' : 'png'
-}
-
 /**
- * Sube el PNG/WebP privado del marcador y lo deja en la caché offline.
- * Valida el tipo y el límite de 512 KB antes de tocar Storage.
+ * Sube el PNG ya comprimido del marcador y lo deja en la caché offline.
+ * Usa upsert para que Storage no falle si el navegador reintenta la subida.
  */
 export async function uploadMarkerImage(
   userId: string,
-  file: File,
+  image: PreparedMarkerImage,
 ): Promise<{ path: string; blob: Blob }> {
-  if (!markerIsImageAllowed(file.type)) {
-    throw new MarkerImageError('markerType')
-  }
-
-  if (file.size > MARKER_MAX_BYTES) {
-    throw new MarkerImageError('markerTooLarge')
-  }
-
-  const extension = extensionFor(file.type)
   const id =
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  const path = `${userId}/${id}.${extension}`
-  const { error } = await supabase.storage.from('markers').upload(path, file, {
-    contentType: file.type as (typeof MARKER_ALLOWED_TYPES)[number],
-    upsert: false,
-  })
+  const path = `${userId}/${id}.png`
+  const { error } = await supabase.storage.from('markers').upload(
+    path,
+    image.blob,
+    {
+      contentType: 'image/png',
+      cacheControl: '3600',
+      upsert: true,
+    },
+  )
 
   if (error) {
     throw new MarkerImageError('markerUploadError')
   }
 
-  await cacheMarkerBlob(userId, path, file)
-  return { path, blob: file }
+  await cacheMarkerBlob(userId, path, image.blob)
+  return { path, blob: image.blob }
 }
 
 /** Borra un PNG anterior; si falla, no rompe el guardado. */

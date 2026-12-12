@@ -283,7 +283,7 @@ recuperación de contraseña. No se envía nada a Internet.
    ```
 
    `db:check` debe mostrar **22 tablas**, **12 categorías**, **4 ajustes**,
-   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **104
+   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **105
    comprobaciones** de seguridad y Storage. En Studio → Table Editor deben
    aparecer todas las tablas.
 
@@ -460,6 +460,7 @@ pnpm db:check
 | `0027_legal_types.sql` | Añade `legal_notice` al tipo de documento legal. |
 | `0028_legal_acceptances.sql` | Reaceptación, hash de IP, textos legales bilingües y bloqueo de escritura directa de aceptaciones. |
 | `0029_settings_shell.sql` | Accesibilidad (`a11y_*`), consentimiento de ubicación y visibilidad privada/pública del perfil. |
+| `0030_marker_limits_storage.sql` | Escala del marcador 0.5–2.0 y bucket `markers` de 2 MB. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -496,7 +497,7 @@ el bucket `place-photos` sigue privado.
 | `place-photos` | Privado; dueño, admin y fotos aprobadas públicas | 2 MB | JPEG, PNG, WebP |
 | `track-exports` | Privado; solo el dueño | 10 MB | GPX, GeoJSON, JSON, ZIP |
 | `user-exports` | Privado; solo el dueño, 24 h | 100 MB | JSON, CSV, ZIP |
-| `markers` | Privado; solo el dueño | 512 KB | PNG, WebP |
+| `markers` | Privado; solo el dueño | 2 MB | PNG, WebP |
 
 Las rutas dentro de los buckets empiezan por el ID de la persona:
 `<user_id>/...`. El bucket `user-exports` bloquea la descarga después de 24
@@ -522,11 +523,11 @@ que tres reportes sin resolver marcan la foto como `flagged`, que una foto
 rechaza más de 2 MB, que `markers` rechaza texto, que A puede descargar su
 marcador y B no, que `user-exports` bloquea a las 24 horas, que el perfil de
 vehículo es privado, que los ajustes de vista de maniobra también lo son, que
-la escala del marcador está entre 0.6 y 1.6, que las zonas privadas de mapas
+la escala del marcador está entre 0.5 y 2.0, que las zonas privadas de mapas
 solo las ve su dueño, que las descargas sin conexión están aisladas por
 usuario, que los avisos y preferencias son privados y que la función de push
 respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
-**80 comprobaciones**.
+**105 comprobaciones**.
 
 ---
 
@@ -561,7 +562,8 @@ respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
 | `/settings/voice` | Cuenta verificada | Voz, descarga de modelos, volumen y velocidad. |
 | `/settings/offline` | Cuenta verificada | Zonas descargadas, cuota, progreso y rectángulo personalizado. |
 | `/settings/storage` | Cuenta verificada | Uso real de fotos y mapas descargados, cuota y accesos para gestionar. |
-| `/settings/marker` | Cuenta verificada | Icono, PNG personalizado, ancla, escala y rotación del marcador. |
+| `/settings/marker` | Cuenta verificada | Redirige a los ajustes del marcador dentro de Navegación. |
+| `/settings/navigation/marker` | Cuenta verificada | Presets, preview animado, ancla, escala 0.5–2.0, rotación e imagen personalizada. |
 | `/settings/security` | Cuenta verificada | Activar 2FA, ver códigos de respaldo y cerrar sesiones. |
 | `/settings/notifications` | Cuenta verificada | Categorías, push por dispositivo y horario de silencio. |
 | `/settings/performance` | Cuenta verificada | Automático, modo rápido o más detalle. |
@@ -743,12 +745,15 @@ al mapa.
   y `junction_view_duration` en `user_settings`; los invitados usan
   `localStorage`.
 - El marcador de posición usa los presets SVG de `apps/web/src/assets/markers/`.
-  En **Ajustes → Marcador** se guardan `marker_preset`, `marker_custom_path`,
-  `marker_anchor`, `marker_scale` y `marker_rotation` en `user_settings`.
-- Si hay un PNG/WebP personalizado, se pide una URL firmada de **1 hora**,
+  En **Ajustes → Navegación → Marcador** se guardan `marker_preset`,
+  `marker_custom_path`, `marker_anchor`, `marker_scale` y `marker_rotation` en
+  `user_settings`.
+- Si hay una imagen personalizada, se pide una URL firmada de **1 hora**,
   cacheada con TanStack Query durante **50 minutos**. El archivo se guarda en el
-  bucket privado `markers` (512 KB, PNG/WebP) y se copia a IndexedDB para
-  mostrarlo sin red dentro de la app ya abierta.
+  bucket privado `markers` (2 MB, PNG/WebP), se comprime a 256 × 256 y se copia
+  a IndexedDB para mostrarlo sin red dentro de la app ya abierta.
+- La imagen personalizada valida MIME, tamaño, dimensiones 64–1024 px y canal
+  alfa. Si no hay transparencia se avisa, pero no se bloquea.
 - El marcador rota con el rumbo si el ajuste está activo, con transición CSS de
   **200 ms**; incluye halo de precisión y sombra blanca en modo noche.
 - La voz usa `TTSProvider`; en web se implementa con **Piper** en un Web Worker,
@@ -1029,8 +1034,8 @@ shell de Ajustes de escritorio, shell de Ajustes móvil con menú abierto,
 rendimiento de escritorio, rendimiento móvil, accesibilidad de escritorio,
 accesibilidad móvil, almacenamiento de escritorio, almacenamiento móvil,
 privacidad de escritorio, privacidad móvil, acerca de escritorio, acerca de
-móvil, vista de maniobra con preview de escritorio y vista de maniobra con
-preview móvil.
+móvil, vista de maniobra con preview de escritorio, vista de maniobra con
+preview móvil, ajustes del marcador de escritorio y ajustes del marcador móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -1359,7 +1364,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   descarte y las ventanas de fechas; para versiones prueba la comparación
   numérica, las betas y el umbral de actualización; para legal prueba la
   selección de la versión vigente y los documentos pendientes de aceptar. Son
-  **152 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  **156 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
   encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
@@ -1427,7 +1432,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
   ebici avisa sin bloquear. También recorre el shell de Ajustes en escritorio y
   móvil, guarda rendimiento, accesibilidad y privacidad, y comprueba que el
-  almacenamiento suma fotos y descargas reales. Son **62 pruebas E2E**. Para
+  almacenamiento suma fotos y descargas reales. Son **63 pruebas E2E**. Para
   ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera
@@ -1472,7 +1477,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   restaura `current_version`. Para legal comprueba que los invitados pueden leer
   el historial, que el navegador no puede escribir aceptaciones, que
   `accept-legal` guarda un hash de IP, que una versión nueva conserva la
-  aceptación anterior y que B no lee las aceptaciones de A. Son **99
+  aceptación anterior y que B no lee las aceptaciones de A. Son **105
   comprobaciones**. Limpia todo al terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.

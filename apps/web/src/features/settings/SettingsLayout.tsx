@@ -53,7 +53,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         key: 'navJunctionView',
         icon: Navigation,
       },
-      { to: '/settings/marker', key: 'navMarker', icon: MapPin },
+      { to: '/settings/navigation/marker', key: 'navMarker', icon: MapPin },
       { to: '/settings/vehicle', key: 'navVehicle', icon: Car },
     ],
   },

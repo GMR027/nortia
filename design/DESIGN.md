@@ -259,16 +259,19 @@ Estilo **Mercedes 2013** (claro, por defecto):
 
 **Marcador de posición:**
 
-- Presets SVG en `apps/web/src/assets/markers/`: **flecha**, **auto**, **camioneta**, **moto**, **bici**, **camión** y **peatón**. Además, PNG/WebP personalizado.
+- Ruta `/settings/navigation/marker`; `/settings/marker` redirige. Presets SVG en `apps/web/src/assets/markers/`: **flecha**, **auto**, **camioneta**, **moto**, **bici**, **camión** y **peatón**. Además, una imagen personalizada.
 - Valores iniciales: `arrow_red`, ancla **centro**, escala **1.0** y rotación **activa**.
-- El marcador base mide 58 px y crece de 0.6× a 1.6×.
+- Rejilla de presets de 3 columnas en escritorio y 2 en móvil. Cada miniatura mide **64 × 64** sobre fondo Mercedes y el preset activo usa borde amarillo.
+- Preview en vivo con mini-mapa Mercedes, punto de referencia ámbar y el marcador colocado según el ancla. El rumbo se anima de **−30° a +30°**; al desactivar rotación se detiene en 0°. Respeta reducir animaciones.
+- El marcador base mide 58 px y crece de **0.5× a 2.0×**.
 - Gira con el rumbo mediante `transform: rotate()` y transición CSS de **200 ms**; el ángulo se ajusta al camino más corto. Si la rotación está desactivada, queda fijo.
 - Halo de precisión azul alrededor del punto, calculado a partir de la `accuracy` del GPS.
 - Modo noche: `drop-shadow` blanco para separar el icono del mapa oscuro.
-- El PNG personalizado conserva alfa y se muestra con `<img>` sin fondo.
-- **Ajustes · Marcador:** vista previa sobre una escena de mapa, chips **Día/Noche**, cuadrícula de 8 iconos, botón **Subir PNG/WebP**, ancla, escala y rotación.
-- El archivo se valida a **512 KB** y solo admite PNG/WebP. Se guarda en el bucket privado `markers`.
+- **Imagen personalizada:** PNG/WebP, drag & drop, máximo **2 MB**, dimensiones **64–1024 px** y detección de canal alfa. Se avisa sin bloquear si no hay transparencia.
+- Compresión cliente a **256 × 256 PNG** manteniendo proporción y fondo transparente. La imagen se muestra sobre cuadros y con una referencia real de **64 × 64** sobre fondo Mercedes.
+- Subida al bucket privado `markers` con `upsert: true`; **Eliminar mi imagen** borra Storage, caché y vuelve a `arrow_red`.
 - URL firmada de **1 hora** y TanStack Query con `staleTime` de **50 minutos**; el Blob se cachea en IndexedDB y se usa cuando `navigator.onLine === false`.
+- **Restaurar flecha clásica** deja `arrow_red`, `center`, `1.0` y rotación activa, sin borrar la imagen guardada.
 - El marcador se integra en `/navigate`; el mapa base todavía no pide ubicación.
 - Con la app abierta, el PNG funciona sin red; el shell de la app se guarda con el service worker de los mapas offline.
 - Botones de 44 px, vista previa con texto alternativo y sin depender solo del color.

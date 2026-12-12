@@ -66,6 +66,7 @@ export function MarkerVisual({
       data-testid="user-marker"
       data-preset={settings.preset}
       data-anchor={settings.anchor}
+      data-scale={settings.scale}
       data-bearing={bearing ?? 0}
       data-rotation={settings.rotation ? displayBearing : 0}
       aria-hidden="true"

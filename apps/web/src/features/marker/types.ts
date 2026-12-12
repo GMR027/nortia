@@ -30,9 +30,13 @@ export const DEFAULT_MARKER_SETTINGS: MarkerSettings = {
   rotation: true,
 }
 
-export const MARKER_MIN_SCALE = 0.6
-export const MARKER_MAX_SCALE = 1.6
-export const MARKER_MAX_BYTES = 512 * 1024
+export const MARKER_MIN_SCALE = 0.5
+export const MARKER_MAX_SCALE = 2
+export const MARKER_MAX_BYTES = 2 * 1024 * 1024
+export const MARKER_MIN_DIMENSION = 64
+export const MARKER_MAX_DIMENSION = 1024
+export const MARKER_TARGET_SIZE = 256
+export const MARKER_REFERENCE_SIZE = 64
 export const MARKER_ALLOWED_TYPES = ['image/png', 'image/webp'] as const
 
 function includes<T extends string>(

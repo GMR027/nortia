@@ -207,7 +207,16 @@ export default function App() {
                           </JunctionViewPreferencesProvider>
                         }
                       />
-                      <Route path="marker" element={<MarkerSettingsPage />} />
+                      <Route
+                        path="marker"
+                        element={
+                          <Navigate to="/settings/navigation/marker" replace />
+                        }
+                      />
+                      <Route
+                        path="navigation/marker"
+                        element={<MarkerSettingsPage />}
+                      />
                       <Route path="vehicle" element={<VehicleSettingsPage />} />
                       <Route path="map" element={<MapSettingsPage />} />
                       <Route path="voice" element={<VoiceSettingsPage />} />

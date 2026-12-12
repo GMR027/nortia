@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { createConfirmedUser, deleteUser } from './helpers'
@@ -5,12 +6,20 @@ import { createConfirmedUser, deleteUser } from './helpers'
 const PASSWORD = 'Nortia-local-2026'
 const START = { lat: 24.1426, lng: -110.3128 }
 const END = { lat: 24.1456, lng: -110.3128 }
-
-// PNG RGBA de 1 × 1 completamente transparente.
-const TRANSPARENT_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=',
-  'base64',
+const TRANSPARENT_MARKER = resolve(
+  process.cwd(),
+  'e2e/assets/marker-transparent-64.png',
 )
+const OPAQUE_MARKER = resolve(
+  process.cwd(),
+  'e2e/assets/marker-opaque-64.png',
+)
+const SMALL_MARKER = resolve(process.cwd(), 'e2e/assets/marker-small-32.png')
+const LARGE_MARKER = resolve(
+  process.cwd(),
+  'e2e/assets/marker-large-1025.png',
+)
+const JPEG_MARKER = resolve(process.cwd(), 'e2e/assets/place-photo-1.jpg')
 
 function encodeValue(value: number): string {
   let next = value < 0 ? ~(value << 1) : value << 1
@@ -92,8 +101,9 @@ async function login(page: Page, email: string) {
 
 async function openMarkerSettings(page: Page) {
   await page.goto('/settings/marker')
+  await expect(page).toHaveURL(/\/settings\/navigation\/marker$/)
   await expect(
-    page.getByRole('heading', { name: 'Ajustes · Marcador' }),
+    page.getByRole('heading', { name: 'Marcador' }),
   ).toBeVisible()
   await expect(
     page.getByRole('button', { name: 'Guardar marcador' }),
@@ -212,8 +222,96 @@ test('marcador: el cambio de preset se ve al instante y persiste', async ({
   }
 })
 
-test('marcador: PNG transparente y caché offline', async ({ page, context }) => {
+test('marcador: escala, rotación y restaurar flecha clásica', async ({ page }) => {
   test.setTimeout(120_000)
+  const email = `marker-controls-${Date.now()}@nortia.local`
+  let userId: string | null = null
+
+  try {
+    userId = await createConfirmedUser(email, PASSWORD)
+    await login(page, email)
+    await openMarkerSettings(page)
+
+    const preview = page
+      .getByTestId('marker-preview')
+      .getByTestId('user-marker')
+
+    await page.getByRole('slider', { name: 'Escala' }).evaluate((element) => {
+      const input = element as HTMLInputElement
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )?.set
+      setter?.call(input, '2')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await expect(preview).toHaveAttribute('data-scale', '2')
+
+    await page.getByRole('radio', { name: /Punta arriba/ }).click()
+    await expect(preview).toHaveAttribute('data-anchor', 'top')
+
+    await page
+      .getByRole('checkbox', { name: /Girar con la dirección/ })
+      .uncheck()
+    await expect(preview).toHaveAttribute('data-rotation', '0')
+    await page.waitForTimeout(900)
+    await expect(preview).toHaveAttribute('data-rotation', '0')
+
+    await page.getByRole('button', { name: 'Guardar marcador' }).click()
+    await expect(
+      page.getByText('Listo. Tu marcador quedó guardado.'),
+    ).toBeVisible()
+
+    await page.reload()
+    await openMarkerSettings(page)
+    await expect(page.getByRole('slider', { name: 'Escala' })).toHaveValue('2')
+    await expect(
+      page.getByRole('radio', { name: /Punta arriba/ }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await expect(
+      page.getByRole('checkbox', { name: /Girar con la dirección/ }),
+    ).not.toBeChecked()
+
+    await page
+      .getByRole('button', { name: 'Restaurar flecha clásica' })
+      .click()
+    await expect(
+      page.getByText(
+        'Flecha clásica lista. Pulsa Guardar marcador para aplicarla.',
+      ),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('radio', { name: 'Flecha' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await expect(
+      page.getByRole('radio', { name: /Centro/ }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByRole('slider', { name: 'Escala' })).toHaveValue('1')
+    await expect(
+      page.getByRole('checkbox', { name: /Girar con la dirección/ }),
+    ).toBeChecked()
+
+    await page.getByRole('button', { name: 'Guardar marcador' }).click()
+    await page.reload()
+    await openMarkerSettings(page)
+    await expect(
+      page.getByRole('radio', { name: 'Flecha' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByRole('slider', { name: 'Escala' })).toHaveValue('1')
+    await expect(
+      page.getByRole('checkbox', { name: /Girar con la dirección/ }),
+    ).toBeChecked()
+  } finally {
+    if (userId) await deleteUser(userId)
+  }
+})
+
+test('marcador: imagen personalizada, validaciones y caché offline', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(150_000)
   const email = `marker-png-${Date.now()}@nortia.local`
   let userId: string | null = null
 
@@ -222,11 +320,38 @@ test('marcador: PNG transparente y caché offline', async ({ page, context }) =>
     await login(page, email)
     await openMarkerSettings(page)
 
-    await page.locator('input[type="file"]').setInputFiles({
-      name: 'marker.png',
-      mimeType: 'image/png',
-      buffer: TRANSPARENT_PNG,
-    })
+    const input = page.locator('input[type="file"]')
+
+    await input.setInputFiles(JPEG_MARKER)
+    await expect(
+      page.getByText('Usa un archivo PNG o WebP válido.'),
+    ).toBeVisible()
+
+    await input.setInputFiles(SMALL_MARKER)
+    await expect(
+      page.getByText('La imagen debe medir entre 64 y 1024 px por lado.'),
+    ).toBeVisible()
+
+    await input.setInputFiles(LARGE_MARKER)
+    await expect(
+      page.getByText('La imagen debe medir entre 64 y 1024 px por lado.'),
+    ).toBeVisible()
+
+    await input.setInputFiles(OPAQUE_MARKER)
+    await expect(
+      page.getByText(
+        'Esta imagen no tiene transparencia: se verá como un cuadrado sobre el mapa. Puedes guardarla igualmente.',
+      ),
+    ).toBeVisible()
+    await expect(page.getByText('Sin transparencia', { exact: true })).toBeVisible()
+
+    await input.setInputFiles(TRANSPARENT_MARKER)
+    await expect(page.getByText('Con transparencia')).toBeVisible()
+    await expect(
+      page.getByText(
+        'Esta imagen no tiene transparencia: se verá como un cuadrado sobre el mapa. Puedes guardarla igualmente.',
+      ),
+    ).toHaveCount(0)
 
     const previewImage = page
       .getByTestId('marker-preview')
@@ -243,11 +368,11 @@ test('marcador: PNG transparente y caché offline', async ({ page, context }) =>
         })
       }
       const canvas = document.createElement('canvas')
-      canvas.width = 1
-      canvas.height = 1
+      canvas.width = 256
+      canvas.height = 256
       const ctx = canvas.getContext('2d')
       if (!ctx) return -1
-      ctx.drawImage(image, 0, 0, 1, 1)
+      ctx.drawImage(image, 0, 0, 256, 256)
       return ctx.getImageData(0, 0, 1, 1).data[3]
     })
     expect(alpha).toBe(0)
@@ -295,6 +420,17 @@ test('marcador: PNG transparente y caché offline', async ({ page, context }) =>
     await expect(previewImage).toHaveAttribute('src', /^blob:/, {
       timeout: 10_000,
     })
+
+    await context.setOffline(false)
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+
+    await page.getByRole('button', { name: 'Eliminar mi imagen' }).click()
+    await expect(
+      page.getByText('Listo. Tu imagen se eliminó.'),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('radio', { name: 'Flecha' }),
+    ).toHaveAttribute('aria-checked', 'true')
   } finally {
     await context.setOffline(false)
     if (userId) await deleteUser(userId)

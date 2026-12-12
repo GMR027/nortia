@@ -111,7 +111,7 @@ const SECTIONS: Array<[string, string]> = [
   ['Seguridad', 'Seguridad'],
   ['Notificaciones', 'Notificaciones'],
   ['Vista de maniobra', 'Vista de maniobra'],
-  ['Marcador', 'Ajustes · Marcador'],
+  ['Marcador', 'Marcador'],
   ['Vehículo', 'Ajustes · Vehículo'],
   ['Mapa', 'Mapa'],
   ['Voz', 'Ajustes · Voz'],

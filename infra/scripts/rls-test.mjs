@@ -436,19 +436,35 @@ async function run() {
     'B no puede leer el marcador de A',
   )
 
+  const maxMarkerSettings = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { marker_scale: 2 },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    maxMarkerSettings.ok &&
+      maxMarkerSettings.data?.[0]?.marker_scale === 2,
+    'A puede usar la escala máxima 2.0',
+  )
+
   const invalidMarkerScale = await api(
     `/rest/v1/user_settings?user_id=eq.${a.id}`,
     {
       method: 'PATCH',
       token: a.token,
       key: ANON,
-      body: { marker_scale: 2.5 },
+      body: { marker_scale: 2.1 },
       headers: { Prefer: 'return=minimal' },
     },
   )
   assert(
     !invalidMarkerScale.ok,
-    'marker_scale debe estar entre 0.6 y 1.6',
+    'marker_scale debe estar entre 0.5 y 2.0',
   )
 
   const ownVoiceSettings = await api(
