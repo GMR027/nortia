@@ -815,15 +815,20 @@ tiles, la elevación y las bases auxiliares viven en
 **Mapas.** El mapa usa MapLibre y tres estilos propios:
 
 - `apps/web/src/features/map/styles/mercedes2013.json`: fondo `#e8e6df`, agua
-  `#a8c5d4`, vías principales amarillas `#f2c200` con borde `#b88900`,
-  secundarias grises `#c7c7c7` con borde `#a6a6a6`, menores `#dcdcdc` con borde
-  `#b8b8b8` y una capa base de ruta `#f2c200`.
-- `dark.json`: fondo azul marino, menos brillo y las mismas capas.
-- `satellite.json`: imagen de Sentinel-2 con etiquetas y capa de ruta encima.
+  `#9fc4d4` con costa `#7fa9bc`, edificios `#d8d3c7` con contorno `#b8b2a5`,
+  vías principales `#f2c200`, secundarias `#e0b400` y terciarias `#d4a700`
+  (cada una con su borde ámbar), menores grises `#c7c7c7`/`#dcdcdc`, etiquetas
+  de vía por jerarquía y cielo/luz para el 3D.
+- `dark.json`: fondo `#051425`, agua `#07243a`, edificios `#16222e` con
+  contorno `#2c3a4c`, la misma jerarquía amarilla en las vías y etiquetas
+  claras con halo `#051425`.
+- `satellite.json`: imagen de Sentinel-2 con cielo, etiquetas más grandes y la
+  capa de ruta encima.
 
-La capa base de ruta es ámbar en los tres estilos. El planificador la recolorea
-en tiempo de ejecución según el modo: verde para caminar, azul claro para bici y
-azul oscuro para auto.
+La capa base de ruta es ámbar en los tres estilos, con halo `#f2c200` y borde
+blanco de 10 px. El planificador la recolorea en tiempo de ejecución según el
+modo: verde para caminar, azul claro para bici y azul oscuro para auto; el halo
+cambia con ella.
 
 Los tiles vienen de **OpenFreeMap** (calles, etiquetas y glifos Noto Sans), el
 satélite de **EOX Sentinel-2 cloudless** y el relieve de **AWS Terrain Tiles**.
@@ -1228,8 +1233,10 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   `nortia://`. Para los datos sin conexión prueba la cola de fotos con
   `idb-keyval`, los borradores migrados, las fotos solo locales, la cola de
   tracks, la agregación del indicador y el filtro de persistencia de consultas.
-  Son **115 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no
-  está encendido; se ejecutan con `pnpm routing:test`.
+  Para los estilos prueba la jerarquía amarilla, las capas de etiquetas, el
+  cielo/luz, los edificios y el halo de ruta. Son **118 pruebas**. Las **5
+  pruebas en vivo** de Valhalla se saltan si no está encendido; se ejecutan con
+  `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
   el crédito de OpenStreetMap, sin errores en la consola. También recorre el

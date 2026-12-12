@@ -54,7 +54,7 @@ function ensureRouteLayers(map: MapLibreMap) {
       },
       paint: {
         'line-color': '#ffffff',
-        'line-width': 9,
+        'line-width': 10,
         'line-opacity': 0.9,
       },
     }
@@ -72,7 +72,7 @@ function ensureRouteLayers(map: MapLibreMap) {
       },
       paint: {
         'line-color': '#f2c200',
-        'line-width': 6,
+        'line-width': 7,
       },
     }
     map.addLayer(line)
@@ -119,11 +119,16 @@ function applyRoute(
   map.setFilter('route-casing', selected)
   map.setFilter('route', selected)
   map.setPaintProperty('route-casing', 'line-color', '#ffffff')
-  map.setPaintProperty('route-casing', 'line-width', 9)
+  map.setPaintProperty('route-casing', 'line-width', 10)
   map.setPaintProperty('route-casing', 'line-opacity', 0.9)
   map.setPaintProperty('route', 'line-color', color)
-  map.setPaintProperty('route', 'line-width', 6)
+  map.setPaintProperty('route', 'line-width', 7)
   map.setPaintProperty('route', 'line-opacity', 1)
+  if (map.getLayer('route-glow')) {
+    map.setPaintProperty('route-glow', 'line-color', color)
+    map.setPaintProperty('route-glow', 'line-width', 16)
+    map.setPaintProperty('route-glow', 'line-opacity', 0.2)
+  }
 
   if (!map.getLayer(ALTERNATES_LAYER_ID)) {
     const layer: AddLayerObject = {

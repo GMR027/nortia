@@ -30,9 +30,9 @@ setWorkerUrl(maplibreWorkerUrl)
 const ROUTE_SOURCE_ID = 'route'
 
 const styles: Record<'mercedes' | 'dark' | 'satellite', StyleSpecification> = {
-  mercedes: mercedesStyle as StyleSpecification,
-  dark: darkStyle as StyleSpecification,
-  satellite: satelliteStyle as StyleSpecification,
+  mercedes: mercedesStyle as unknown as StyleSpecification,
+  dark: darkStyle as unknown as StyleSpecification,
+  satellite: satelliteStyle as unknown as StyleSpecification,
 }
 
 type NavigationPosition = LatLng & {
@@ -102,6 +102,11 @@ function ensureRouteLayers(map: MapLibreMap, color: string) {
   map.setPaintProperty('route-casing', 'line-width', 10)
   map.setPaintProperty('route', 'line-color', color)
   map.setPaintProperty('route', 'line-width', 7)
+  if (map.getLayer('route-glow')) {
+    map.setPaintProperty('route-glow', 'line-color', color)
+    map.setPaintProperty('route-glow', 'line-width', 16)
+    map.setPaintProperty('route-glow', 'line-opacity', 0.2)
+  }
 }
 
 export function NavigationMap({

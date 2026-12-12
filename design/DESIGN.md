@@ -8,7 +8,7 @@
 
 ## 1. Dirección
 
-Nortia se siente como la navegación de un Mercedes-Benz de 2013: sobria, precisa y tranquila. La información importante aparece de inmediato; lo demás se aparta. El mapa es nocturno, con azul profundo y grises cálidos. El amarillo identifica las vías principales y las acciones; la línea de ruta usa el color del modo.
+Nortia se siente como la navegación de un Mercedes-Benz de 2013: sobria, precisa y tranquila. La información importante aparece de inmediato; lo demás se aparta. El mapa es nocturno, con azul profundo y grises cálidos. El amarillo identifica las vías principales, secundarias y terciarias, y las acciones; la línea de ruta usa el color del modo.
 
 Principios:
 1. Legibilidad antes que espectáculo.
@@ -28,7 +28,7 @@ Principios:
 | mercedes-silver | #aab6c2 | Texto secundario. |
 | mercedes-mist | #d7dde2 | Texto de apoyo y etiquetas. |
 | mercedes-paper | #f4f1e8 | Texto principal. |
-| mercedes-amber | #f2c200 | Acción principal, foco, pestaña activa y vías principales. |
+| mercedes-amber | #f2c200 | Acción principal, foco, pestaña activa y vías principales, secundarias y terciarias. |
 | mercedes-amber-soft | #ffd84d | Hover y estados activos del amarillo. |
 | mercedes-blue-gray | #5c7186 | Acento moderno de UI, bordes activos. |
 | mercedes-blue-gray-soft | #8fa3b5 | Acento de texto sobre azul. |
@@ -104,24 +104,27 @@ Estilo **Mercedes 2013** (claro, por defecto):
 | Uso | Hex |
 | --- | --- |
 | Fondo / papel | `#e8e6df` |
-| Agua | `#a8c5d4` |
-| Vía principal | `#f2c200` |
-| Borde de vía principal | `#b88900` |
-| Vía secundaria | `#c7c7c7` |
-| Borde de vía secundaria | `#a6a6a6` |
-| Vía menor | `#dcdcdc` |
-| Borde de vía menor | `#b8b8b8` |
-| Ruta (base) | `#f2c200` |
+| Agua | `#9fc4d4` |
+| Costa | `#7fa9bc` |
+| Edificios | `#d8d3c7` / contorno `#b8b2a5` |
+| Vía principal | `#f2c200` / borde `#b88900` |
+| Vía secundaria | `#e0b400` / borde `#a67c00` |
+| Vía terciaria | `#d4a700` / borde `#9c7800` |
+| Vía menor | `#c7c7c7` / borde `#a6a6a6` |
+| Vía de servicio | `#dcdcdc` |
+| Ruta (base) | `#ffd60a` / halo `#f2c200` |
 | Ruta a pie | `#2f9e6f` |
 | Ruta en bici | `#38bdf8` |
 | Ruta en auto | `#1d4ed8` |
-| Etiquetas | `#2e2e2e` / halo `#ffffff` |
+| Etiquetas de vía | `#3b3b3b` / halo `#ffffff` |
 
-- **Noche:** fondo `#0b1a2b`, agua `#12364b`, carreteras `#2b3a49` y etiquetas `#e8e6df`.
-- **Satélite:** Sentinel-2 cloudless de EOX con etiquetas blancas y halo `#07111c`.
-- Ruta: color del modo, 6 px, con borde blanco de 3 px para contraste. La capa base de los estilos es ámbar; el planificador la recolorea en runtime.
+- **Noche:** fondo `#051425`, agua `#07243a`, edificios `#16222e` con contorno `#2c3a4c`, vías con la misma jerarquía amarilla y etiquetas `#d5e3fb` con halo `#051425`.
+- **Satélite:** Sentinel-2 cloudless de EOX con cielo, etiquetas blancas más grandes y halo `#07111c`.
+- Ruta: color del modo, 7 px, borde blanco de 10 px y halo del mismo color de 16 px. La capa base de los estilos es ámbar; el planificador la recolorea en runtime.
+- Etiquetas de vía en cuatro capas: principal (10.5+), secundaria (11.5+), terciaria (12.5+) y menor (13.5+), con tamaños de 11 a 20 px.
+- Cielo y luz: `sky` y `light` en los tres estilos; el cielo se nota al inclinar el mapa en 3D.
 - Ubicación actual: `#9cc4ff` con halo navy-deep.
-- **3D disponible:** botón en el mapa, inicia en 2D y usa relieve AWS Terrain.
+- **3D disponible:** botón en el mapa, inicia en 2D y usa relieve AWS Terrain. Los edificios tienen relleno, contorno y extrusión con degradado vertical.
 - **Rotación activa:** la brújula vuelve al norte. El amarillo no se usa para edificios, agua ni zonas.
 
 **Lugares de OpenStreetMap (POIs):**

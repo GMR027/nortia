@@ -40,7 +40,7 @@
       "id": "background",
       "type": "background",
       "paint": {
-        "background-color": "#0b1a2b"
+        "background-color": "#051425"
       }
     },
     {
@@ -95,6 +95,21 @@
       }
     },
     {
+      "id": "route-glow",
+      "type": "line",
+      "source": "route",
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#f2c200",
+        "line-width": 16,
+        "line-opacity": 0.2,
+        "line-blur": 8
+      }
+    },
+    {
       "id": "route-casing",
       "type": "line",
       "source": "route",
@@ -104,7 +119,7 @@
       },
       "paint": {
         "line-color": "#07111c",
-        "line-width": 9,
+        "line-width": 10,
         "line-opacity": 0.9
       }
     },
@@ -117,8 +132,9 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#f2c200",
-        "line-width": 6
+        "line-color": "#ffd60a",
+        "line-width": 7,
+        "line-blur": 0.3
       }
     },
     {
@@ -159,16 +175,16 @@
             "zoom"
           ],
           8,
-          11,
+          12,
           14,
-          14
+          15
         ],
         "text-max-width": 6
       },
       "paint": {
         "text-color": "#e8f4ff",
         "text-halo-color": "#07111c",
-        "text-halo-width": 1.2
+        "text-halo-width": 1.5
       }
     },
     {
@@ -176,7 +192,7 @@
       "type": "symbol",
       "source": "openmaptiles",
       "source-layer": "transportation_name",
-      "minzoom": 12.5,
+      "minzoom": 12,
       "filter": [
         "match",
         [
@@ -226,17 +242,23 @@
             "zoom"
           ],
           12,
-          11,
+          12,
+          14,
+          13.5,
           16,
-          13
+          15,
+          18,
+          17
         ],
-        "text-max-width": 8,
-        "text-rotation-alignment": "map"
+        "text-max-width": 10,
+        "text-rotation-alignment": "map",
+        "text-padding": 2,
+        "symbol-spacing": 220
       },
       "paint": {
         "text-color": "#f4f1e8",
         "text-halo-color": "#07111c",
-        "text-halo-width": 1.4
+        "text-halo-width": 1.6
       }
     },
     {
@@ -286,11 +308,11 @@
             "zoom"
           ],
           4,
-          12,
+          13,
           8,
-          16,
+          17,
           12,
-          22
+          24
         ],
         "text-anchor": "bottom",
         "text-offset": [
@@ -302,7 +324,7 @@
       "paint": {
         "text-color": "#ffffff",
         "text-halo-color": "#07111c",
-        "text-halo-width": 1.5
+        "text-halo-width": 1.7
       }
     },
     {
@@ -352,9 +374,9 @@
             "zoom"
           ],
           7,
+          13,
           12,
-          12,
-          15
+          17
         ],
         "text-anchor": "bottom",
         "text-offset": [
@@ -366,7 +388,7 @@
       "paint": {
         "text-color": "#ffffff",
         "text-halo-color": "#07111c",
-        "text-halo-width": 1.4
+        "text-halo-width": 1.5
       }
     },
     {
@@ -407,7 +429,7 @@
         "text-font": [
           "Noto Sans Regular"
         ],
-        "text-size": 11,
+        "text-size": 12,
         "text-anchor": "bottom",
         "text-offset": [
           0,
@@ -459,7 +481,7 @@
         "text-font": [
           "Noto Sans Bold"
         ],
-        "text-size": 12,
+        "text-size": 13,
         "text-letter-spacing": 0.18,
         "text-transform": "uppercase",
         "text-max-width": 8
@@ -470,5 +492,24 @@
         "text-halo-width": 1.2
       }
     }
-  ]
+  ],
+  "light": {
+    "anchor": "viewport",
+    "color": "#ffffff",
+    "intensity": 0.25,
+    "position": [
+      1.2,
+      210,
+      30
+    ]
+  },
+  "sky": {
+    "sky-color": "#8fb6cc",
+    "horizon-color": "#dfe8ee",
+    "fog-color": "#dce6ea",
+    "fog-ground-blend": 0.5,
+    "horizon-fog-blend": 0.8,
+    "sky-horizon-blend": 0.7,
+    "atmosphere-blend": 0.4
+  }
 }

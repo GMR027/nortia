@@ -31,7 +31,7 @@ export function PlacePickerMap({
 
     const map = new MapLibreMap({
       container,
-      style: mercedesStyle as StyleSpecification,
+      style: mercedesStyle as unknown as StyleSpecification,
       center: [longitude, latitude],
       zoom: 13,
       attributionControl: false,

@@ -22,9 +22,9 @@ import {
 setWorkerUrl(maplibreWorkerUrl)
 
 const styles: Record<MapStyleName, StyleSpecification> = {
-  mercedes: mercedesStyle as StyleSpecification,
-  dark: darkStyle as StyleSpecification,
-  satellite: satelliteStyle as StyleSpecification,
+  mercedes: mercedesStyle as unknown as StyleSpecification,
+  dark: darkStyle as unknown as StyleSpecification,
+  satellite: satelliteStyle as unknown as StyleSpecification,
 }
 
 type VisualPreferences = Pick<
