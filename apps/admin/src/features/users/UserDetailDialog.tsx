@@ -104,7 +104,25 @@ export function UserDetailDialog({
                   ? t('admin:users.premiumBadge')
                   : t('admin:users.freeBadge')}
               </Badge>
+              {detail.is_banned ? (
+                <Badge tone="danger">{t('admin:users.bannedBadge')}</Badge>
+              ) : null}
             </div>
+
+            {detail.is_banned ? (
+              <div className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
+                <p className="font-semibold">
+                  {t('admin:users.banReason')}: {detail.ban_reason ?? '—'}
+                </p>
+                <p className="mt-1">
+                  {detail.ban_expires_at
+                    ? t('admin:users.banUntil', {
+                        date: formatDate(detail.ban_expires_at, locale),
+                      })
+                    : t('admin:users.banPermanent')}
+                </p>
+              </div>
+            ) : null}
 
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div>

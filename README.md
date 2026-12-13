@@ -205,9 +205,14 @@ recuperación de contraseña. No se envía nada a Internet.
    7 días, lugares, fotos, recorridos y tickets abiertos. **Usuarios** permite
    buscar, ver el detalle con sus conteos, activar Premium y eliminar cuentas.
    El **super-admin** puede además promover o degradar administradores; un admin
-   normal no puede cambiar roles ni borrar a otro admin. **Auditoría** muestra
-   `admin_audit_log` con filtros por acción, entidad y fecha. Contenido,
-   Moderación y Tickets quedan preparados para las siguientes fases.
+   normal no puede cambiar roles ni borrar a otro admin. **Contenido** gestiona
+   documentos legales con Markdown y preview, avisos, versiones publicables,
+   regiones offline y categorías. **Moderación** atiende fotos pendientes o
+   reportadas, reportes abiertos y actualiza el estado al aprobar, rechazar u
+   ocultar. **Tickets** permite asignar, cambiar estado y responder con una nota
+   interna. **Usuarios** también puede banear cuentas normales de forma temporal
+   o permanente, con motivo. **Auditoría** muestra `admin_audit_log` con filtros
+   por acción, entidad y fecha.
 
    **Notificaciones.** La campana del mapa muestra los avisos sin leer y se
    actualiza sola cuando llega uno nuevo. El panel agrupa por fecha y filtra
@@ -299,7 +304,7 @@ recuperación de contraseña. No se envía nada a Internet.
    ```
 
    `db:check` debe mostrar **22 tablas**, **12 categorías**, **4 ajustes**,
-   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **131
+   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **175
    comprobaciones** de seguridad y Storage. En Studio → Table Editor deben
    aparecer todas las tablas.
 
@@ -417,7 +422,7 @@ correos y sirven la plantilla del código; usan 80 MB en total.
 | `kong` | Puerta de entrada. | 256 MB |
 | `rest` | API automática de la base. | 192 MB |
 | `meta` | Ayudante de Studio. | 192 MB |
-| `functions` | Exportación ZIP, borrado de cuenta y borrado administrativo. | 256 MB |
+| `functions` | Exportación ZIP, borrado de cuenta, borrado administrativo y baneos. | 256 MB |
 | `mailhog` | Recibe los correos de registro, recuperación y 2FA. | 64 MB |
 | `mail-templates` | Sirve la plantilla del código por correo. | 16 MB |
 
@@ -480,6 +485,8 @@ pnpm db:check
 | `0031_track_elevation.sql` | `tracks.ascent_m`, perfil de elevación y exportación actualizada. |
 | `0032_admin_roles.sql` | Añade el rol `super_admin` al enum de roles. |
 | `0033_admin_dashboard.sql` | `is_premium`, `is_admin` generado, funciones seguras del panel, protección de rol/Premium y primer super-admin. |
+| `0034_admin_content_moderation.sql` | Respuestas de tickets, RPCs de moderación/tickets, versión legal única y auditoría del contenido. |
+| `0035_user_bans.sql` | Baneo temporal/permanente, motivo y campos de baneo en la lista y el detalle de usuarios. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -549,7 +556,7 @@ la escala del marcador está entre 0.5 y 2.0, que las zonas privadas de mapas
 solo las ve su dueño, que las descargas sin conexión están aisladas por
 usuario, que los avisos y preferencias son privados y que la función de push
 respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
-**131 comprobaciones**.
+**175 comprobaciones**.
 
 ---
 
@@ -678,6 +685,14 @@ El panel usa la Edge Function `admin-delete-user` para borrar cuentas ajenas:
 - Limpia Storage, registra `user_deleted` en `admin_audit_log` y elimina
   `auth.users`; las claves foráneas borran perfil, lugares, fotos, recorridos,
   tickets y ajustes en cascada.
+
+El baneo usa `admin-ban-user`:
+- Solo puede aplicarlo un admin y solo sobre cuentas normales.
+- Temporal (24 h, 7 días o 30 días) o permanente, siempre con motivo.
+- Actualiza `profiles.banned_at`, `ban_expires_at`, `ban_reason` y `banned_by`,
+  y llama a GoTrue con `ban_duration` para bloquear nuevos inicios de sesión.
+- Desbanear limpia esos campos y devuelve `ban_duration: 'none'`.
+- Cada acción queda en `admin_audit_log` como `user_banned` o `user_unbanned`.
 
 Si actualizas desde la parte 3.2, corre `pnpm run setup` para que se genere
 `DELETION_HASH_SECRET` en tu `.env`; el valor no se comparte con el navegador.
@@ -1478,7 +1493,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
   ebici avisa sin bloquear. También recorre el shell de Ajustes en escritorio y
   móvil, guarda rendimiento, accesibilidad y privacidad, y comprueba que el
-  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. También comprueba el acceso restringido del panel, las métricas, la búsqueda y el detalle de usuarios, Premium y roles, la auditoría con filtros y el borrado en cascada. Son **67 pruebas E2E**. Para
+  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. También comprueba el acceso restringido del panel, las métricas, la búsqueda y el detalle de usuarios, Premium y roles, la auditoría con filtros, el borrado en cascada, la publicación legal con re-aceptación, el editor Markdown, la publicación de versiones, la cola de moderación, los tickets y el baneo temporal. Son **69 pruebas E2E**. Para
   ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera
@@ -1528,7 +1543,15 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   auditoría, que un admin activa Premium y queda auditado, que no puede cambiar
   roles ni por REST ni por RPC, que un super-admin promueve y degrada, que no
   puede cambiarse el rol a sí mismo y que no se puede asignar `super_admin`
-  desde el panel. Son **131 comprobaciones**. Limpia todo al terminar.
+  desde el panel. También comprueba que una cuenta normal no crea avisos ni
+  categorías, que un admin publica contenido legal, lo desactiva y deja
+  auditoría, que una nueva versión legal desactiva la anterior, que publicar una
+  versión actualiza `current_version` y avisa, que aprobar una foto cambia su
+  estado, que resolver un reporte rechaza la foto y cierra los demás reportes,
+  que responder un ticket lo pasa a `in_progress`, que un admin puede asignar y
+  cambiar el estado, que la persona del ticket no puede leer las notas internas, y que el baneo temporal o permanente bloquea el inicio de
+  sesión y se puede revertir. Son **175 comprobaciones**. Limpia todo al
+  terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

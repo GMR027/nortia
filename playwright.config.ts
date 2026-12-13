@@ -14,6 +14,20 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: /admin-content\.spec\.ts/,
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: {
+          args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'],
+        },
+      },
+    },
+    {
+      // Este archivo publica documentos legales y versiones globales. Lo
+      // ejecutamos después del resto para no interferir con otras pruebas.
+      name: 'admin-content',
+      testMatch: /admin-content\.spec\.ts/,
+      dependencies: ['chromium'],
       use: {
         ...devices['Desktop Chrome'],
         launchOptions: {

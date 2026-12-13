@@ -387,6 +387,80 @@ begin
     select count(*)
     from information_schema.columns
     where table_schema = 'public'
+      and table_name = 'support_tickets'
+      and column_name in ('admin_notes', 'admin_notes_by', 'admin_notes_at')
+  ) < 3 then
+    raise exception 'Faltan las respuestas internas de tickets. Aplica la migración 0034.';
+  end if;
+
+  if to_regprocedure('public.admin_moderate_photo(uuid,public.photo_status,text)') is null
+     or to_regprocedure('public.admin_resolve_report(uuid,public.report_status)') is null
+     or to_regprocedure('public.admin_ticket_detail(uuid)') is null
+     or to_regprocedure('public.admin_reply_ticket(uuid,text)') is null
+     or to_regprocedure('public.admin_assign_ticket(uuid,uuid)') is null
+     or to_regprocedure('public.admin_set_ticket_status(uuid,public.ticket_status)') is null then
+    raise exception 'Faltan las funciones de moderación y tickets. Aplica la migración 0034.';
+  end if;
+
+  if has_column_privilege(
+    'authenticated',
+    'public.support_tickets',
+    'admin_notes',
+    'SELECT'
+  ) then
+    raise exception 'Las notas internas de tickets están expuestas. Aplica la migración 0034.';
+  end if;
+
+  if (
+    select count(*)
+    from pg_trigger
+    where tgrelid in (
+      'public.legal_documents'::regclass,
+      'public.notices'::regclass,
+      'public.app_versions'::regclass,
+      'public.offline_regions'::regclass,
+      'public.poi_categories'::regclass
+    )
+      and tgname like 'audit_%_admin'
+      and not tgisinternal
+  ) < 5 then
+    raise exception 'Falta la auditoría del contenido. Aplica la migración 0034.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_trigger
+    where tgrelid = 'public.legal_documents'::regclass
+      and tgname = 'legal_documents_single_active'
+      and not tgisinternal
+  ) then
+    raise exception 'Falta la versión legal única. Aplica la migración 0034.';
+  end if;
+
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'profiles'
+      and column_name in ('banned_at', 'ban_expires_at', 'ban_reason', 'banned_by')
+  ) < 4 then
+    raise exception 'Faltan los campos de baneo. Aplica la migración 0035.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_trigger
+    where tgrelid = 'public.profiles'::regclass
+      and tgname = 'profiles_protect_ban'
+      and not tgisinternal
+  ) then
+    raise exception 'Falta la protección de los campos de baneo. Aplica la migración 0035.';
+  end if;
+
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
       and table_name = 'offline_regions'
       and column_name in (
         'owner_id',

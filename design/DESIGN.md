@@ -4,7 +4,7 @@
 > Proyecto: `projects/12199248311642043325` · Sistema: `assets/14975675800963080260`
 > Pantallas: `projects/816058515176461134` · Sistema: `assets/a304e3be7aed44a4bde12ae51f5b3c34`
 
-**Versión:** 1.1
+**Versión:** 1.2
 
 ## 1. Dirección
 
@@ -334,7 +334,11 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - **Shell:** barra lateral fija de 256 px con la marca, las secciones **Resumen**, **Usuarios**, **Contenido**, **Moderación**, **Tickets** y **Auditoría**, y al pie el perfil, una píldora **Super-admin** o **Admin**, el selector de idioma y **Cerrar sesión**. La sección activa se rellena de ámbar con texto navy. En móvil la barra desaparece y la navegación se abre como tarjeta desde la cabecera.
 - **Resumen:** seis tarjetas con icono lineal y cifra grande: usuarios totales, activos en 7 días, lugares, fotos, recorridos y tickets abiertos. En móvil se apilan en una columna.
 - **Usuarios:** búsqueda con retardo de 300 ms y tabla paginada con correo, usuario, Premium, rol, alta, último acceso y acciones. En móvil la tabla se sustituye por tarjetas apiladas con los mismos datos. Los interruptores miden 44 px; el de rol solo aparece para el super-admin y nunca sobre su propia cuenta ni sobre otro super-admin.
-- **Detalle:** diálogo con identidad, píldoras de rol y Premium, fechas y cuatro conteos (lugares, fotos, recorridos, tickets abiertos). El borrado pide confirmación y explica que se eliminarán perfil, lugares, fotos, recorridos y sesiones.
+- **Contenido:** pestañas **Legal**, **Avisos**, **Versiones**, **Regiones** y **Categorías**. Tablas con estado, acciones y formularios en diálogo. Legal y Versiones usan un editor Markdown con pestañas **Escribir / Vista previa**. Publicar una versión avisa a todas las cuentas; activar un documento legal desactiva el anterior del mismo tipo.
+- **Moderación:** pestañas **Fotos** y **Reportes**. Las fotos pendientes o reportadas muestran una miniatura firmada, lugar, fecha, visibilidad, reportes abiertos y acciones **Aprobar**, **Rechazar** y **Ocultar**. Los reportes muestran motivo, detalle y reportante, con acciones para resolver y rechazar la foto o descartar el reporte.
+- **Tickets:** bandeja con filtros por estado y búsqueda; detalle con asignación, cambio de estado y respuesta interna `admin_notes`. Guardar una respuesta pasa el ticket a **En curso**.
+- **Baneo:** el super-admin y los admins pueden banear solo cuentas normales, con motivo y duración de 24 h, 7 días, 30 días o permanente. La cuenta baneada muestra una píldora roja y pierde el acceso; desbanear la reactiva.
+- **Detalle:** diálogo con identidad, píldoras de rol, Premium y baneo, fechas y cuatro conteos (lugares, fotos, recorridos, tickets abiertos). El borrado pide confirmación y explica que se eliminarán perfil, lugares, fotos, recorridos y sesiones.
 - **Auditoría:** tabla paginada de `admin_audit_log` con filtros por acción, entidad y rango de fechas. Los detalles JSON se muestran truncados en una caja monoespaciada.
 - **Estados:** carga con texto e icono giratorio, vacío con explicación y error con botón **Reintentar**. Las acciones exitosas usan un aviso verde con texto; los fallos, un aviso rojo. Nunca se depende solo del color.
 - **Límites de rol:** el admin normal gestiona Premium y borra cuentas que no sean administradoras; el super-admin también promueve y degrada administradores. Nadie puede cambiarse el rol a sí mismo, modificar a otro super-admin ni asignar `super_admin` desde el panel.

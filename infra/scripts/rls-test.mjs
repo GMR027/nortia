@@ -42,6 +42,7 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1):/.test(BASE)) {
 const createdUsers = []
 const createdVersions = []
 const createdLegalDocuments = []
+let activeLegalBeforeTest = []
 const uploadedObjects = []
 let currentVersionBeforeTest = null
 let passed = 0
@@ -275,6 +276,16 @@ async function cleanup() {
     })
   }
 
+  for (const id of activeLegalBeforeTest) {
+    await api(`/rest/v1/legal_documents?id=eq.${id}`, {
+      method: 'PATCH',
+      token: SERVICE,
+      key: SERVICE,
+      body: { is_active: true },
+      headers: { Prefer: 'return=minimal' },
+    })
+  }
+
   console.log('✅ Limpieza terminada.')
 }
 
@@ -286,6 +297,11 @@ async function run() {
   await promoteAdmin(admin)
   const superAdmin = await createUser('super-admin', 'es')
   await promoteAdmin(superAdmin, 'super_admin')
+  const activeLegal = await api(
+    '/rest/v1/legal_documents?is_active=eq.true&select=id',
+    { token: SERVICE, key: SERVICE },
+  )
+  activeLegalBeforeTest = (activeLegal.data ?? []).map((row) => row.id)
   console.log('▶ Cuentas temporales listas. Probando accesos…')
 
   const placeId = await insertRow(
@@ -1835,6 +1851,645 @@ async function run() {
     roleAudit.ok && roleAudit.data?.length === 2,
     'Cada cambio de rol queda en la auditoría',
   )
+
+  console.log('')
+  console.log('▶ Probando contenido, moderación, tickets y baneos…')
+
+  const normalNoticeInsert = await api('/rest/v1/notices', {
+    method: 'POST',
+    token: c.token,
+    key: ANON,
+    body: {
+      title_es: 'No debería entrar',
+      title_en: 'Should not insert',
+      body_es: 'Prueba',
+      body_en: 'Test',
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(
+    !normalNoticeInsert.ok,
+    'Una cuenta normal no puede crear avisos',
+  )
+
+  const createdNotice = await api('/rest/v1/notices?select=id', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: {
+      title_es: 'Aviso de prueba RLS',
+      title_en: 'RLS test notice',
+      body_es: 'Texto de prueba.',
+      body_en: 'Test text.',
+      severity: 'info',
+      starts_at: new Date().toISOString(),
+      is_active: false,
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(
+    createdNotice.ok && createdNotice.data?.[0]?.id,
+    'Un admin puede crear avisos',
+  )
+  const createdNoticeId = createdNotice.data?.[0]?.id
+
+  const noticeAudit = await api(
+    `/rest/v1/admin_audit_log?select=id&action=eq.notice_created&entity_id=eq.${createdNoticeId}`,
+    { token: admin.token, key: ANON },
+  )
+  assert(
+    noticeAudit.ok && noticeAudit.data?.length === 1,
+    'Crear un aviso queda en la auditoría',
+  )
+
+  await api(`/rest/v1/notices?id=eq.${createdNoticeId}`, {
+    method: 'DELETE',
+    token: admin.token,
+    key: ANON,
+    headers: { Prefer: 'return=minimal' },
+  })
+
+  const createdCategory = await api('/rest/v1/poi_categories?select=id', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: {
+      slug: `rls-category-${Date.now()}`,
+      name_es: 'Categoría de prueba',
+      name_en: 'Test category',
+      icon: 'map-pin',
+      sort_order: 999,
+      is_active: false,
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(
+    createdCategory.ok && createdCategory.data?.[0]?.id,
+    'Un admin puede crear categorías',
+  )
+  const createdCategoryId = createdCategory.data?.[0]?.id
+
+  const categoryAudit = await api(
+    `/rest/v1/admin_audit_log?select=id&action=eq.poi_category_created&entity_id=eq.${createdCategoryId}`,
+    { token: admin.token, key: ANON },
+  )
+  assert(
+    categoryAudit.ok && categoryAudit.data?.length === 1,
+    'Crear una categoría queda en la auditoría',
+  )
+
+  await api(`/rest/v1/poi_categories?id=eq.${createdCategoryId}`, {
+    method: 'DELETE',
+    token: admin.token,
+    key: ANON,
+    headers: { Prefer: 'return=minimal' },
+  })
+
+  const createdRegion = await api('/rest/v1/offline_regions?select=id', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: {
+      owner_id: null,
+      slug: `rls-region-${Date.now()}`,
+      name_es: 'Región de prueba',
+      name_en: 'Test region',
+      country_code: 'MX',
+      bounds:
+        'SRID=4326;POLYGON((-110.2 24.1, -110.1 24.1, -110.1 24.2, -110.2 24.2, -110.2 24.1))',
+      version: 'rls-1',
+      size_bytes: 1000,
+      min_zoom: 6,
+      max_zoom: 10,
+      is_active: false,
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(
+    createdRegion.ok && createdRegion.data?.[0]?.id,
+    'Un admin puede crear regiones offline desde el panel',
+  )
+  const createdRegionId = createdRegion.data?.[0]?.id
+
+  const regionAudit = await api(
+    `/rest/v1/admin_audit_log?select=id&action=eq.offline_region_created&entity_id=eq.${createdRegionId}`,
+    { token: admin.token, key: ANON },
+  )
+  assert(
+    regionAudit.ok && regionAudit.data?.length === 1,
+    'Crear una región queda en la auditoría',
+  )
+
+  await api(`/rest/v1/offline_regions?id=eq.${createdRegionId}`, {
+    method: 'DELETE',
+    token: admin.token,
+    key: ANON,
+    headers: { Prefer: 'return=minimal' },
+  })
+
+  const previousLegalNotice = await api(
+    '/rest/v1/legal_documents?type=eq.legal_notice&is_active=eq.true&select=id',
+    { token: SERVICE, key: SERVICE },
+  )
+  const legalNoticeVersion = `rls-legal-notice-${Date.now()}`
+  const createdLegal = await api('/rest/v1/legal_documents?select=id', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: {
+      type: 'legal_notice',
+      version: legalNoticeVersion,
+      title_es: 'Aviso legal de prueba',
+      title_en: 'Test legal notice',
+      content_es: '# Aviso legal de prueba',
+      content_en: '# Test legal notice',
+      effective_at: new Date().toISOString(),
+      is_active: true,
+      requires_reacceptance: false,
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(
+    createdLegal.ok && createdLegal.data?.[0]?.id,
+    'Un admin puede publicar documentos legales',
+  )
+  const createdLegalId = createdLegal.data?.[0]?.id
+  createdLegalDocuments.push(createdLegalId)
+
+  const activeLegalNotice = await api(
+    '/rest/v1/legal_documents?type=eq.legal_notice&is_active=eq.true&select=id',
+    { token: SERVICE, key: SERVICE },
+  )
+  assert(
+    activeLegalNotice.ok &&
+      activeLegalNotice.data?.length === 1 &&
+      activeLegalNotice.data[0].id === createdLegalId,
+    'Publicar una versión legal desactiva la anterior del mismo tipo',
+  )
+  assert(
+    previousLegalNotice.data?.every(
+      (row) => row.id !== activeLegalNotice.data?.[0]?.id,
+    ),
+    'La versión legal anterior deja de estar activa',
+  )
+
+  const legalAudit = await api(
+    `/rest/v1/admin_audit_log?select=id&action=eq.legal_document_created&entity_id=eq.${createdLegalId}`,
+    { token: admin.token, key: ANON },
+  )
+  assert(
+    legalAudit.ok && legalAudit.data?.length === 1,
+    'Publicar un documento legal queda en la auditoría',
+  )
+
+  const versionNumber = `9.9.8-rls-${Date.now()}`
+  const draftVersion = await api('/rest/v1/app_versions?select=id', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: {
+      version: versionNumber,
+      notes_es: 'Borrador de prueba',
+      notes_en: 'Test draft',
+      changelog_md: '## Borrador',
+      changelog_md_en: '## Draft',
+      is_stable: false,
+      released_at: new Date().toISOString(),
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(
+    draftVersion.ok && draftVersion.data?.[0]?.id,
+    'Un admin puede guardar un borrador de versión',
+  )
+  const draftVersionId = draftVersion.data?.[0]?.id
+  createdVersions.push(draftVersionId)
+
+  const publishVersion = await api(
+    `/rest/v1/app_versions?id=eq.${draftVersionId}`,
+    {
+      method: 'PATCH',
+      token: admin.token,
+      key: ANON,
+      body: { is_stable: true },
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(publishVersion.ok, 'Un admin puede publicar una versión')
+
+  const publishedCurrent = await api(
+    '/rest/v1/global_settings?key=eq.current_version&select=value',
+    { token: SERVICE, key: SERVICE },
+  )
+  assert(
+    publishedCurrent.data?.[0]?.value === versionNumber,
+    'Publicar desde el panel actualiza current_version',
+  )
+
+  const publishedNotification = await api(
+    `/rest/v1/notifications?select=id&user_id=eq.${a.id}&data->>version_id=eq.${draftVersionId}`,
+    { token: SERVICE, key: SERVICE },
+  )
+  assert(
+    publishedNotification.ok && publishedNotification.data?.length === 1,
+    'Publicar una versión desde el panel avisa a las cuentas',
+  )
+
+  const publishAudit = await api(
+    `/rest/v1/admin_audit_log?select=id&action=eq.app_version_published&entity_id=eq.${draftVersionId}`,
+    { token: admin.token, key: ANON },
+  )
+  assert(
+    publishAudit.ok && publishAudit.data?.length === 1,
+    'Publicar una versión queda en la auditoría',
+  )
+
+  const photoPath = `${a.id}/moderation-${Date.now()}.png`
+  const moderationPhotoId = await insertAsService('photos', {
+    user_id: a.id,
+    place_id: placeId,
+    bucket_name: 'place-photos',
+    object_path: photoPath,
+    mime_type: 'image/png',
+    size_bytes: 128,
+    status: 'pending',
+    visibility: 'public',
+  })
+
+  const normalModerate = await api('/rest/v1/rpc/admin_moderate_photo', {
+    method: 'POST',
+    token: c.token,
+    key: ANON,
+    body: {
+      p_photo_id: moderationPhotoId,
+      p_status: 'approved',
+      p_note: null,
+    },
+  })
+  assert(
+    !normalModerate.ok,
+    'Una cuenta normal no puede aprobar fotos',
+  )
+
+  const approvePhoto = await api('/rest/v1/rpc/admin_moderate_photo', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: {
+      p_photo_id: moderationPhotoId,
+      p_status: 'approved',
+      p_note: 'Revisada',
+    },
+  })
+  assert(
+    approvePhoto.ok && approvePhoto.data === 'approved',
+    'Un admin puede aprobar una foto',
+  )
+
+  const approvedPhoto = await api(
+    `/rest/v1/photos?id=eq.${moderationPhotoId}&select=status`,
+    { token: SERVICE, key: SERVICE },
+  )
+  assert(
+    approvedPhoto.data?.[0]?.status === 'approved',
+    'Aprobar una foto actualiza su estado de moderación',
+  )
+
+  const photoAudit = await api(
+    `/rest/v1/admin_audit_log?select=id&action=eq.photo_approved&entity_id=eq.${moderationPhotoId}`,
+    { token: admin.token, key: ANON },
+  )
+  assert(
+    photoAudit.ok && photoAudit.data?.length === 1,
+    'Aprobar una foto queda en la auditoría',
+  )
+
+  const flaggedPhotoPath = `${a.id}/reported-${Date.now()}.png`
+  const flaggedPhotoId = await insertAsService('photos', {
+    user_id: a.id,
+    place_id: placeId,
+    bucket_name: 'place-photos',
+    object_path: flaggedPhotoPath,
+    mime_type: 'image/png',
+    size_bytes: 128,
+    status: 'approved',
+    visibility: 'public',
+  })
+
+  const reportIds = []
+  for (const reporterId of [b.id, c.id, admin.id]) {
+    const report = await insertAsService('photo_reports', {
+      photo_id: flaggedPhotoId,
+      reporter_id: reporterId,
+      reason: 'spam',
+      source: 'user',
+    })
+    reportIds.push(report)
+  }
+
+  const flaggedStatus = await api(
+    `/rest/v1/photos?id=eq.${flaggedPhotoId}&select=status`,
+    { token: SERVICE, key: SERVICE },
+  )
+  assert(
+    flaggedStatus.data?.[0]?.status === 'flagged',
+    'Tres reportes marcan la foto como flagged',
+  )
+
+  const resolveReport = await api('/rest/v1/rpc/admin_resolve_report', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: { p_report_id: reportIds[0], p_resolution: 'resolved' },
+  })
+  assert(
+    resolveReport.ok && resolveReport.data === 'resolved',
+    'Un admin puede resolver un reporte',
+  )
+
+  const rejectedPhoto = await api(
+    `/rest/v1/photos?id=eq.${flaggedPhotoId}&select=status`,
+    { token: SERVICE, key: SERVICE },
+  )
+  assert(
+    rejectedPhoto.data?.[0]?.status === 'rejected',
+    'Resolver un reporte rechaza la foto',
+  )
+
+  const resolvedReports = await api(
+    `/rest/v1/photo_reports?photo_id=eq.${flaggedPhotoId}&select=status`,
+    { token: SERVICE, key: SERVICE },
+  )
+  assert(
+    resolvedReports.data?.every((row) => row.status === 'resolved'),
+    'Resolver un reporte cierra los demás reportes abiertos',
+  )
+
+  const reportAudit = await api(
+    `/rest/v1/admin_audit_log?select=id&action=eq.photo_report_resolved&entity_id=eq.${reportIds[0]}`,
+    { token: admin.token, key: ANON },
+  )
+  assert(
+    reportAudit.ok && reportAudit.data?.length === 1,
+    'Resolver un reporte queda en la auditoría',
+  )
+
+  const adminTicketId = await insertAsService('support_tickets', {
+    user_id: a.id,
+    subject: 'Ticket de prueba RLS',
+    description: 'Descripción de prueba.',
+    category: 'account',
+    priority: 'normal',
+  })
+
+  const ownerNotesRead = await api(
+    `/rest/v1/support_tickets?id=eq.${adminTicketId}&select=admin_notes`,
+    { token: a.token, key: ANON },
+  )
+  assert(
+    !ownerNotesRead.ok,
+    'La persona del ticket no puede leer las notas internas',
+  )
+
+  const normalReply = await api('/rest/v1/rpc/admin_reply_ticket', {
+    method: 'POST',
+    token: c.token,
+    key: ANON,
+    body: { p_ticket_id: adminTicketId, p_notes: 'No debería entrar' },
+  })
+  assert(
+    !normalReply.ok,
+    'Una cuenta normal no puede responder tickets',
+  )
+
+  const ticketReply = await api('/rest/v1/rpc/admin_reply_ticket', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: {
+      p_ticket_id: adminTicketId,
+      p_notes: 'Estamos revisando tu caso.',
+    },
+  })
+  assert(
+    ticketReply.ok &&
+      ticketReply.data?.status === 'in_progress' &&
+      ticketReply.data?.admin_notes === 'Estamos revisando tu caso.',
+    'Responder un ticket lo pasa a in_progress y guarda la nota',
+  )
+
+  const ticketAssign = await api('/rest/v1/rpc/admin_assign_ticket', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: { p_ticket_id: adminTicketId, p_admin_id: admin.id },
+  })
+  assert(
+    ticketAssign.ok && ticketAssign.data?.assigned_to === admin.id,
+    'Un admin puede asignarse un ticket',
+  )
+
+  const ticketStatus = await api('/rest/v1/rpc/admin_set_ticket_status', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: { p_ticket_id: adminTicketId, p_status: 'resolved' },
+  })
+  assert(
+    ticketStatus.ok && ticketStatus.data?.status === 'resolved',
+    'Un admin puede cambiar el estado de un ticket',
+  )
+
+  const ticketAudit = await api(
+    `/rest/v1/admin_audit_log?select=id&action=eq.ticket_replied&entity_id=eq.${adminTicketId}`,
+    { token: admin.token, key: ANON },
+  )
+  assert(
+    ticketAudit.ok && ticketAudit.data?.length === 1,
+    'Responder un ticket queda en la auditoría',
+  )
+
+  const normalBan = await api('/functions/v1/admin-ban-user', {
+    method: 'POST',
+    token: b.token,
+    key: ANON,
+    body: {
+      user_id: a.id,
+      action: 'ban',
+      duration_hours: 24,
+      reason: 'Prueba',
+    },
+  })
+  assert(
+    normalBan.status === 403,
+    'Una cuenta normal no puede banear cuentas',
+  )
+
+  const selfBan = await api('/functions/v1/admin-ban-user', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: {
+      user_id: admin.id,
+      action: 'ban',
+      duration_hours: 24,
+      reason: 'Prueba',
+    },
+  })
+  assert(
+    selfBan.status === 400,
+    'Un admin no puede banearse a sí mismo',
+  )
+
+  const adminTargetBan = await api('/functions/v1/admin-ban-user', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: {
+      user_id: superAdmin.id,
+      action: 'ban',
+      duration_hours: 24,
+      reason: 'Prueba',
+    },
+  })
+  assert(
+    adminTargetBan.status === 403,
+    'Un admin no puede banear a un super-admin',
+  )
+
+  const temporaryBan = await api('/functions/v1/admin-ban-user', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: {
+      user_id: c.id,
+      action: 'ban',
+      duration_hours: 24,
+      reason: 'Prueba temporal',
+    },
+  })
+  assert(
+    temporaryBan.ok && temporaryBan.data?.banned === true,
+    'Un admin puede aplicar un baneo temporal',
+  )
+
+  const bypassBan = await api(`/rest/v1/profiles?id=eq.${c.id}`, {
+    method: 'PATCH',
+    token: c.token,
+    key: ANON,
+    body: {
+      banned_at: null,
+      ban_expires_at: null,
+      ban_reason: null,
+      banned_by: null,
+    },
+    headers: { Prefer: 'return=minimal' },
+  })
+  assert(
+    !bypassBan.ok,
+    'Una cuenta no puede quitarse el baneo por REST',
+  )
+
+  const bannedLogin = await api('/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    token: ANON,
+    key: ANON,
+    body: { email: c.email, password: PASSWORD },
+  })
+  assert(
+    !bannedLogin.ok,
+    'Una cuenta baneada no puede iniciar sesión',
+  )
+
+  const bannedProfile = await api(
+    `/rest/v1/profiles?id=eq.${c.id}&select=banned_at,ban_expires_at`,
+    { token: SERVICE, key: SERVICE },
+  )
+  assert(
+    Boolean(bannedProfile.data?.[0]?.banned_at) &&
+      Boolean(bannedProfile.data?.[0]?.ban_expires_at),
+    'El baneo temporal guarda sus fechas',
+  )
+
+  const unban = await api('/functions/v1/admin-ban-user', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: { user_id: c.id, action: 'unban' },
+  })
+  assert(
+    unban.ok && unban.data?.unbanned === true,
+    'Un admin puede desbanear una cuenta',
+  )
+
+  const unbannedLogin = await api('/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    token: ANON,
+    key: ANON,
+    body: { email: c.email, password: PASSWORD },
+  })
+  assert(unbannedLogin.ok, 'Una cuenta desbaneada puede volver a entrar')
+
+  const permanentBan = await api('/functions/v1/admin-ban-user', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: {
+      user_id: c.id,
+      action: 'ban',
+      duration_hours: null,
+      reason: 'Prueba permanente',
+    },
+  })
+  assert(
+    permanentBan.ok && permanentBan.data?.permanent === true,
+    'Un admin puede aplicar un baneo permanente',
+  )
+
+  const permanentProfile = await api(
+    `/rest/v1/profiles?id=eq.${c.id}&select=ban_expires_at`,
+    { token: SERVICE, key: SERVICE },
+  )
+  assert(
+    permanentProfile.data?.[0]?.ban_expires_at === null,
+    'El baneo permanente no guarda fecha de fin',
+  )
+
+  const unbanPermanent = await api('/functions/v1/admin-ban-user', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: { user_id: c.id, action: 'unban' },
+  })
+  assert(unbanPermanent.ok, 'Un admin puede quitar un baneo permanente')
+
+  const banAudit = await api(
+    `/rest/v1/admin_audit_log?select=id&action=in.(user_banned,user_unbanned)&entity_id=eq.${c.id}`,
+    { token: admin.token, key: ANON },
+  )
+  assert(
+    banAudit.ok && banAudit.data?.length === 4,
+    'Los baneos y desbaneos quedan en la auditoría',
+  )
+
+  await api(`/rest/v1/support_tickets?id=eq.${adminTicketId}`, {
+    method: 'DELETE',
+    token: SERVICE,
+    key: SERVICE,
+    headers: { Prefer: 'return=minimal' },
+  })
+  await api(`/rest/v1/photos?id=eq.${moderationPhotoId}`, {
+    method: 'DELETE',
+    token: SERVICE,
+    key: SERVICE,
+    headers: { Prefer: 'return=minimal' },
+  })
+  await api(`/rest/v1/photos?id=eq.${flaggedPhotoId}`, {
+    method: 'DELETE',
+    token: SERVICE,
+    key: SERVICE,
+    headers: { Prefer: 'return=minimal' },
+  })
 
   console.log('')
   console.log(`🎉 ${passed} comprobaciones pasaron.`)

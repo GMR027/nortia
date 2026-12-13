@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocale } from '@nortia/shared/i18n'
-import { Eye, LoaderCircle, Search, Trash2 } from 'lucide-react'
+import { Ban, Eye, LoaderCircle, Search, Trash2, Undo2 } from 'lucide-react'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
@@ -13,6 +13,7 @@ import {
 } from '../../components/ui/dialog'
 import { Input } from '../../components/ui/input'
 import { Switch } from '../../components/ui/switch'
+import { Textarea } from '../../components/ui/textarea'
 import {
   Table,
   TableBody,
@@ -61,6 +62,10 @@ export function UsersPage() {
   const [detailId, setDetailId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AdminUserRow | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [banTarget, setBanTarget] = useState<AdminUserRow | null>(null)
+  const [banReason, setBanReason] = useState('')
+  const [banDuration, setBanDuration] = useState<'24' | '168' | '720' | 'permanent'>('24')
+  const [banBusy, setBanBusy] = useState(false)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -190,12 +195,58 @@ export function UsersPage() {
     await load()
   }
 
+  const submitBan = async () => {
+    if (!banTarget) return
+    const unban = banTarget.is_banned
+    if (!unban && banReason.trim().length < 4) return
+
+    setBanBusy(true)
+    setNotice(null)
+    setActionError(false)
+
+    const { data, error: functionError } = await supabase.functions.invoke<{
+      banned?: boolean
+      unbanned?: boolean
+      error?: string
+    }>('admin-ban-user', {
+      body: unban
+        ? { user_id: banTarget.user_id, action: 'unban' }
+        : {
+            user_id: banTarget.user_id,
+            action: 'ban',
+            duration_hours:
+              banDuration === 'permanent' ? null : Number(banDuration),
+            reason: banReason.trim(),
+          },
+    })
+
+    setBanBusy(false)
+
+    if (
+      functionError ||
+      data?.error ||
+      (unban ? !data?.unbanned : !data?.banned)
+    ) {
+      failAction()
+      return
+    }
+
+    setBanTarget(null)
+    setBanReason('')
+    setBanDuration('24')
+    notify(unban ? 'users.unbanned' : 'users.banned')
+    await load()
+  }
+
   const canDelete = (row: AdminUserRow) => {
     if (!profile || row.user_id === profile.id) return false
     if (row.role === 'super_admin') return false
     if (profile.role === 'admin' && row.role === 'admin') return false
     return true
   }
+
+  const canBan = (row: AdminUserRow) =>
+    profile !== null && row.user_id !== profile.id && row.role === 'user'
 
   const canToggleAdmin = (row: AdminUserRow) =>
     profile?.role === 'super_admin' &&
@@ -305,17 +356,22 @@ export function UsersPage() {
                         : t('admin:users.noUsername')}
                     </p>
                   </div>
-                  <Badge
-                    tone={
-                      row.role === 'super_admin'
-                        ? 'accent'
-                        : row.role === 'admin'
-                          ? 'success'
-                          : 'neutral'
-                    }
-                  >
-                    {roleLabel(row.role, t)}
-                  </Badge>
+                  <div className="flex flex-wrap justify-end gap-1">
+                    <Badge
+                      tone={
+                        row.role === 'super_admin'
+                          ? 'accent'
+                          : row.role === 'admin'
+                            ? 'success'
+                            : 'neutral'
+                      }
+                    >
+                      {roleLabel(row.role, t)}
+                    </Badge>
+                    {row.is_banned ? (
+                      <Badge tone="danger">{t('admin:users.bannedBadge')}</Badge>
+                    ) : null}
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-3">
@@ -379,6 +435,33 @@ export function UsersPage() {
                     <Eye aria-hidden="true" size={16} />
                     {t('admin:users.detail')}
                   </Button>
+                  {canBan(row) ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setBanTarget(row)
+                        setBanReason('')
+                        setBanDuration('24')
+                        setActionError(false)
+                      }}
+                      className={
+                        row.is_banned
+                          ? 'text-success hover:bg-success/10 hover:text-success'
+                          : 'text-warning hover:bg-warning/10 hover:text-warning'
+                      }
+                    >
+                      {row.is_banned ? (
+                        <Undo2 aria-hidden="true" size={16} />
+                      ) : (
+                        <Ban aria-hidden="true" size={16} />
+                      )}
+                      {row.is_banned
+                        ? t('admin:users.unban')
+                        : t('admin:users.ban')}
+                    </Button>
+                  ) : null}
                   {canDelete(row) ? (
                     <Button
                       type="button"
@@ -475,6 +558,14 @@ export function UsersPage() {
                         >
                           {roleLabel(row.role, t)}
                         </Badge>
+                        {row.is_banned ? (
+                          <Badge
+                            tone="danger"
+                            title={row.ban_reason ?? undefined}
+                          >
+                            {t('admin:users.bannedBadge')}
+                          </Badge>
+                        ) : null}
                         {canToggleAdmin(row) ? (
                           <Switch
                             checked={row.role === 'admin'}
@@ -506,6 +597,40 @@ export function UsersPage() {
                         >
                           <Eye aria-hidden="true" size={17} />
                         </Button>
+                        {canBan(row) ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={
+                              row.is_banned
+                                ? t('admin:users.unban')
+                                : t('admin:users.ban')
+                            }
+                            title={
+                              row.is_banned
+                                ? t('admin:users.unban')
+                                : t('admin:users.ban')
+                            }
+                            onClick={() => {
+                              setBanTarget(row)
+                              setBanReason('')
+                              setBanDuration('24')
+                              setActionError(false)
+                            }}
+                            className={
+                              row.is_banned
+                                ? 'text-success hover:bg-success/10 hover:text-success'
+                                : 'text-warning hover:bg-warning/10 hover:text-warning'
+                            }
+                          >
+                            {row.is_banned ? (
+                              <Undo2 aria-hidden="true" size={17} />
+                            ) : (
+                              <Ban aria-hidden="true" size={17} />
+                            )}
+                          </Button>
+                        ) : null}
                         {canDelete(row) ? (
                           <Button
                             type="button"
@@ -593,6 +718,138 @@ export function UsersPage() {
                 : t('admin:users.confirmDelete')}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(banTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setBanTarget(null)
+            setBanReason('')
+            setBanDuration('24')
+          }
+        }}
+      >
+        <DialogContent
+          title={
+            banTarget?.is_banned
+              ? t('admin:users.unbanTitle')
+              : t('admin:users.banTitle')
+          }
+          description={
+            banTarget?.is_banned
+              ? t('admin:users.unbanBody', {
+                  email: banTarget.email ?? banTarget.user_id,
+                })
+              : t('admin:users.banBody', {
+                  email: banTarget?.email ?? '',
+                })
+          }
+        >
+          {banTarget ? (
+            <div className="grid gap-4">
+              {banTarget.is_banned ? (
+                <div className="rounded-xl border border-map-border bg-map-primary p-4 text-sm">
+                  <p className="font-semibold">
+                    {t('admin:users.banReason')}: {banTarget.ban_reason ?? '—'}
+                  </p>
+                  <p className="mt-1 text-map-muted">
+                    {banTarget.ban_expires_at
+                      ? t('admin:users.banUntil', {
+                          date: formatDate(banTarget.ban_expires_at, locale),
+                        })
+                      : t('admin:users.banPermanent')}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <label className="grid gap-1.5">
+                    <span className="text-sm font-semibold">
+                      {t('admin:users.banReason')}
+                    </span>
+                    <Textarea
+                      value={banReason}
+                      onChange={(event) => setBanReason(event.target.value)}
+                      placeholder={t('admin:users.banReasonPlaceholder')}
+                      minLength={4}
+                      required
+                    />
+                  </label>
+                  <label className="grid gap-1.5">
+                    <span className="text-sm font-semibold">
+                      {t('admin:users.banDuration')}
+                    </span>
+                    <select
+                      value={banDuration}
+                      onChange={(event) =>
+                        setBanDuration(
+                          event.target.value as
+                            | '24'
+                            | '168'
+                            | '720'
+                            | 'permanent',
+                        )
+                      }
+                      className="min-h-11 rounded-lg border border-map-border bg-map-primary px-3 text-sm text-map-text"
+                    >
+                      <option value="24">
+                        {t('admin:users.banDurations.hours24')}
+                      </option>
+                      <option value="168">
+                        {t('admin:users.banDurations.days7')}
+                      </option>
+                      <option value="720">
+                        {t('admin:users.banDurations.days30')}
+                      </option>
+                      <option value="permanent">
+                        {t('admin:users.banDurations.permanent')}
+                      </option>
+                    </select>
+                  </label>
+                </>
+              )}
+
+              {actionError ? (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
+                >
+                  {t('admin:users.banError')}
+                </p>
+              ) : null}
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setBanTarget(null)
+                    setBanReason('')
+                    setBanDuration('24')
+                  }}
+                  disabled={banBusy}
+                >
+                  {t('common:cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  variant={banTarget.is_banned ? 'default' : 'danger'}
+                  onClick={() => void submitBan()}
+                  disabled={
+                    banBusy ||
+                    (!banTarget.is_banned && banReason.trim().length < 4)
+                  }
+                >
+                  {banBusy
+                    ? t('admin:users.banSaving')
+                    : banTarget.is_banned
+                      ? t('admin:users.unban')
+                      : t('admin:users.banConfirm')}
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : null}
         </DialogContent>
       </Dialog>
     </div>

@@ -3,8 +3,10 @@ export type Profile = {
   display_name: string | null
   username: string | null
   avatar_url: string | null
-  role: 'user' | 'admin'
+  role: 'user' | 'admin' | 'super_admin'
   onboarded_at: string | null
+  banned_at: string | null
+  ban_expires_at: string | null
 }
 
 export type TwoFactorMethod = 'none' | 'email' | 'totp'

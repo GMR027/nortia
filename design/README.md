@@ -58,6 +58,12 @@ En esta fase se añadieron **Acceso administración** (escritorio y móvil),
 móvil), **Admin · Detalle de usuario** (escritorio) y **Auditoría**
 (escritorio).
 
+En 15.2 se añadieron **Contenido · Legal** (escritorio y móvil), **Editor de
+documento legal** (escritorio), **Contenido · Versiones** (escritorio),
+**Moderación · Fotos** (escritorio y móvil), **Moderación · Reportes**
+(escritorio), **Tickets** (escritorio y móvil), **Detalle de ticket**
+(escritorio) y **Banear cuenta** (escritorio).
+
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.
 2. Pide la exportación **React + Vite + TypeScript** y guarda el código en `apps/web` o `apps/admin`, según la pantalla.

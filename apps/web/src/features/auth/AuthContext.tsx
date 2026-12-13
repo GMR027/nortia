@@ -126,7 +126,9 @@ const EMPTY_SECURITY: SecurityState = {
 async function fetchProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, display_name, username, avatar_url, role, onboarded_at')
+    .select(
+      'id, display_name, username, avatar_url, role, onboarded_at, banned_at, ban_expires_at',
+    )
     .eq('id', userId)
     .maybeSingle()
 
@@ -137,6 +139,12 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
   }
 
   return (data as Profile | null) ?? null
+}
+
+function hasActiveBan(profile: Profile | null): boolean {
+  if (!profile?.banned_at) return false
+  if (!profile.ban_expires_at) return true
+  return new Date(profile.ban_expires_at).getTime() > Date.now()
 }
 
 async function fetchSecurity(userId: string): Promise<SecurityState> {
@@ -248,6 +256,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ])
 
       if (!active) return null
+
+      if (hasActiveBan(nextProfile)) {
+        setProfile(null)
+        setSecurity(EMPTY_SECURITY)
+        try {
+          await supabase.auth.signOut()
+        } catch {
+          // Si no hay red, igual cerramos la sesión local.
+        }
+        clearStoredAuthSession()
+        return null
+      }
 
       setProfile(nextProfile)
       setSecurity(nextSecurity)
