@@ -4,7 +4,7 @@
 > Proyecto: `projects/12199248311642043325` · Sistema: `assets/14975675800963080260`
 > Pantallas: `projects/816058515176461134` · Sistema: `assets/a304e3be7aed44a4bde12ae51f5b3c34`
 
-**Versión:** 1.2
+**Versión:** 1.3
 
 ## 1. Dirección
 
@@ -343,7 +343,17 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - **Estados:** carga con texto e icono giratorio, vacío con explicación y error con botón **Reintentar**. Las acciones exitosas usan un aviso verde con texto; los fallos, un aviso rojo. Nunca se depende solo del color.
 - **Límites de rol:** el admin normal gestiona Premium y borra cuentas que no sean administradoras; el super-admin también promueve y degrada administradores. Nadie puede cambiarse el rol a sí mismo, modificar a otro super-admin ni asignar `super_admin` desde el panel.
 
-## 8. Accesibilidad
+## 8. Soporte
+
+- **Formulario `/support`:** enlace para volver al mapa, título con icono de salvavidas, asunto, categoría (Error, Sugerencia, Cuenta, Mapa u Otro), mensaje de hasta 2000 caracteres con contador y adjunto opcional. La zona de adjunto es una tarjeta punteada con icono; al elegir un archivo muestra nombre y tamaño y permite quitarlo. Botón ámbar **Enviar ticket**.
+- **Éxito:** tarjeta centrada con icono verde, título **Ticket enviado**, número `#000123`, enlaces **Ver mis tickets** y **Crear otro ticket**.
+- **Mis tickets `/support/tickets`:** lista de tarjetas con número monoespaciado ámbar, asunto, categoría, fecha, píldora de estado y descripción. La respuesta del equipo aparece en una caja con borde acero y etiqueta **Respuesta del equipo**. Los adjuntos se muestran con clip y enlace firmado.
+- **Estados:** Abierto en ámbar, En curso en azul, Resuelto en verde, Cerrado y Esperando información en gris. Siempre con texto además de color.
+- **Notificación:** al resolver o cerrar el ticket se crea un aviso de tipo `support` que enlaza a `/support/tickets?ticket=...`; la fila del ticket se resalta al abrirla.
+- **Admin:** el detalle muestra el número, la descripción, el adjunto, la asignación, el estado y el campo **Respuesta al usuario**, que es la respuesta visible en Mis tickets.
+- Los adjuntos viven en el bucket privado `_support`, con máximo 10 MB y tipos JPEG, PNG, WebP, PDF y texto. El dueño y el admin pueden leerlos; ninguna otra cuenta.
+
+## 9. Accesibilidad
 
 - Contraste mínimo AA: 4.5:1 para texto normal y 3:1 para texto grande.
 - Foco visible siempre: anillo de 2 px #9cc4ff y separación de 2 px.
@@ -353,19 +363,19 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Respetar prefers-reduced-motion; en gama baja, desactivar animaciones.
 - Mensajes amables: explicar qué pasó y qué puede hacer la persona; nunca mostrar códigos técnicos.
 
-## 9. Movimiento
+## 10. Movimiento
 
 - Cambios de estado: 150 ms ease-out.
 - Paneles y hojas: 250 ms ease-out.
 - Sin rebotes, sin giros, sin destellos.
 - En gama media o baja: solo fundidos de opacidad; en gama baja, sin animación.
 
-## 10. Sí y no
+## 11. Sí y no
 
 Sí: fondos profundos, un acento amarillo, texto grande, bordes finos, iconos con etiqueta, espacio en blanco.
 No: degradados llamativos, neón, sombras de color, más de dos acentos, iconos sin texto, letra pequeña, amarillo como fondo extenso.
 
-## 11. Implementación
+## 12. Implementación
 
 - Los valores viven en tokens CSS con prefijo `--nortia-`.
 - Tailwind expone clases semánticas: `bg-map-primary`, `bg-map-surface`, `text-map-text`, `text-mercedes-accent`, `border-map-border`, `ring-focus`.

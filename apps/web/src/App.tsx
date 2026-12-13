@@ -57,6 +57,8 @@ import { TracksPage } from './features/tracks/TracksPage'
 import { TrackRecordPage } from './features/tracks/TrackRecordPage'
 import { TrackImportPage } from './features/tracks/TrackImportPage'
 import { TrackDetailPage } from './features/tracks/TrackDetailPage'
+import { SupportPage } from './features/support/SupportPage'
+import { SupportTicketsPage } from './features/support/SupportTicketsPage'
 import { JunctionViewPreferencesProvider } from './features/navigation/JunctionViewPreferencesContext'
 import { UserPreferencesProvider } from './features/settings/UserPreferencesContext'
 
@@ -118,6 +120,26 @@ export default function App() {
                         <RequireAuth>
                           <OnboardingGuard>
                             <PlacesListPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/support"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <SupportPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/support/tickets"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <SupportTicketsPage />
                           </OnboardingGuard>
                         </RequireAuth>
                       }

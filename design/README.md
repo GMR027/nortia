@@ -64,6 +64,10 @@ documento legal** (escritorio), **Contenido · Versiones** (escritorio),
 (escritorio), **Tickets** (escritorio y móvil), **Detalle de ticket**
 (escritorio) y **Banear cuenta** (escritorio).
 
+En 16.2 se añadieron **Soporte** (escritorio y móvil), **Ticket enviado**,
+**Mis tickets** (escritorio y móvil), **Detalle de ticket con adjunto** y
+**Notificación de ticket resuelto**.
+
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.
 2. Pide la exportación **React + Vite + TypeScript** y guarda el código en `apps/web` o `apps/admin`, según la pantalla.

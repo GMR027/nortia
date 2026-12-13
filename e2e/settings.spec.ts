@@ -144,7 +144,10 @@ test('ajustes: shell, todas las secciones y menú móvil', async ({ page }) => {
       name: 'Secciones de ajustes',
     })
     await expect(sidebar).toBeVisible()
-    await expect(sidebar.getByRole('link')).toHaveCount(SECTIONS.length)
+    await expect(sidebar.getByRole('link')).toHaveCount(SECTIONS.length + 1)
+    await expect(
+      sidebar.getByRole('link', { name: 'Soporte', exact: true }),
+    ).toHaveAttribute('href', '/support')
 
     for (const [linkName, heading] of SECTIONS) {
       await sidebar.getByRole('link', { name: linkName, exact: true }).click()
@@ -163,6 +166,9 @@ test('ajustes: shell, todas las secciones y menú móvil', async ({ page }) => {
     await expect(
       page.getByRole('link', { name: 'soporte@nortia.local' }),
     ).toHaveAttribute('href', 'mailto:soporte@nortia.local')
+    await expect(
+      page.getByRole('link', { name: /Abrir soporte/ }),
+    ).toHaveAttribute('href', '/support')
 
     await page.goto('/settings/legal')
     await expect(

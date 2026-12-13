@@ -190,6 +190,7 @@ export type PhotoReportRow = {
 
 export type SupportTicketRow = {
   id: string
+  ticket_number: number
   user_id: string
   subject: string
   description: string
@@ -204,6 +205,11 @@ export type SupportTicketRow = {
   assigned_to: string | null
   admin_notes: string | null
   admin_notes_at: string | null
+  attachment_bucket: string | null
+  attachment_path: string | null
+  attachment_name: string | null
+  attachment_mime_type: string | null
+  attachment_size_bytes: number | null
   created_at: string
   updated_at: string
   closed_at: string | null

@@ -534,5 +534,8 @@
   "aboutLegalBody": "Términos, privacidad, cookies y aviso legal.",
   "aboutSupportTitle": "Soporte",
   "aboutSupportBody": "Escríbenos si algo no funciona o tienes una duda.",
-  "aboutSupportNote": "Este buzón es de la instalación local de Nortia."
+  "aboutSupportNote": "Este buzón es de la instalación local de Nortia.",
+  "navSupport": "Soporte",
+  "aboutSupportCta": "Abrir soporte",
+  "aboutSupportCtaBody": "Crea un ticket y sigue su estado sin salir de Nortia."
 }

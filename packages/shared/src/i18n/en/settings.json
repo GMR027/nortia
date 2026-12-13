@@ -534,5 +534,8 @@
   "aboutLegalBody": "Terms, privacy, cookies and legal notice.",
   "aboutSupportTitle": "Support",
   "aboutSupportBody": "Write to us if something is not working or you have a question.",
-  "aboutSupportNote": "This mailbox belongs to the local Nortia installation."
+  "aboutSupportNote": "This mailbox belongs to the local Nortia installation.",
+  "navSupport": "Support",
+  "aboutSupportCta": "Open support",
+  "aboutSupportCtaBody": "Create a ticket and follow its status without leaving Nortia."
 }

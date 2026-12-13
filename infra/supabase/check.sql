@@ -459,6 +459,41 @@ begin
 
   if (
     select count(*)
+    from pg_enum
+    where enumtypid = 'public.ticket_category'::regtype
+      and enumlabel in ('bug', 'feature')
+  ) < 2 then
+    raise exception 'Faltan las categorías bug y feature. Aplica la migración 0036.';
+  end if;
+
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'support_tickets'
+      and column_name in (
+        'ticket_number',
+        'attachment_bucket',
+        'attachment_path',
+        'attachment_name',
+        'attachment_mime_type',
+        'attachment_size_bytes'
+      )
+  ) < 6 then
+    raise exception 'Faltan el número y el adjunto de tickets. Aplica la migración 0037.';
+  end if;
+
+  if to_regprocedure('public.support_create_ticket(text,text,public.ticket_category,text,text,text,text,bigint)') is null
+     or to_regprocedure('public.support_my_tickets()') is null then
+    raise exception 'Faltan las funciones de soporte. Aplica la migración 0037.';
+  end if;
+
+  if has_table_privilege('authenticated', 'public.support_tickets', 'INSERT') then
+    raise exception 'El navegador todavía puede insertar tickets directamente. Aplica la migración 0037.';
+  end if;
+
+  if (
+    select count(*)
     from information_schema.columns
     where table_schema = 'public'
       and table_name = 'offline_regions'
@@ -817,7 +852,7 @@ begin
 
   select string_agg(b, ', ')
   into missing_buckets
-  from unnest(array['avatars', 'place-photos', 'track-exports', 'user-exports', 'markers']) as b
+  from unnest(array['avatars', 'place-photos', 'track-exports', 'user-exports', 'markers', '_support']) as b
   where not exists (
     select 1
     from storage.buckets
@@ -831,13 +866,14 @@ begin
   select string_agg(id, ', ')
   into wrong_buckets
   from storage.buckets
-  where id in ('avatars', 'place-photos', 'track-exports', 'user-exports', 'markers')
+  where id in ('avatars', 'place-photos', 'track-exports', 'user-exports', 'markers', '_support')
     and (
       (id = 'avatars' and (public is not true or file_size_limit <> 512000))
       or (id = 'place-photos' and (public is not false or file_size_limit <> 2097152))
       or (id = 'track-exports' and (public is not false or file_size_limit <> 10485760))
       or (id = 'user-exports' and (public is not false or file_size_limit <> 104857600))
       or (id = 'markers' and (public is not false or file_size_limit <> 2097152))
+      or (id = '_support' and (public is not false or file_size_limit <> 10485760))
     );
 
   if wrong_buckets is not null then
@@ -861,8 +897,8 @@ begin
     and tablename = 'objects'
     and policyname like 'nortia_%';
 
-  if storage_policy_count < 20 then
-    raise exception 'Faltan políticas de Storage: hay %, se esperan al menos 20.', storage_policy_count;
+  if storage_policy_count < 26 then
+    raise exception 'Faltan políticas de Storage: hay %, se esperan al menos 26.', storage_policy_count;
   end if;
 
   select count(*)
@@ -890,5 +926,5 @@ select
   (select count(*) from public.poi_categories) as categorias,
   (select count(*) from public.global_settings) as ajustes,
   (select count(*) from pg_tables where schemaname = 'public' and rowsecurity) as tablas_con_rls,
-  (select count(*) from storage.buckets where id in ('avatars', 'place-photos', 'track-exports', 'user-exports', 'markers')) as buckets,
+  (select count(*) from storage.buckets where id in ('avatars', 'place-photos', 'track-exports', 'user-exports', 'markers', '_support')) as buckets,
   (select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname like 'nortia_%') as storage_policies;

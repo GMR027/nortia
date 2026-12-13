@@ -11,6 +11,7 @@ import enNotifications from './en/notifications.json'
 import enPlaces from './en/places.json'
 import enRouting from './en/routing.json'
 import enSettings from './en/settings.json'
+import enSupport from './en/support.json'
 import enSync from './en/sync.json'
 import enTracks from './en/tracks.json'
 import esAdmin from './es/admin.json'
@@ -25,6 +26,7 @@ import esNotifications from './es/notifications.json'
 import esPlaces from './es/places.json'
 import esRouting from './es/routing.json'
 import esSettings from './es/settings.json'
+import esSupport from './es/support.json'
 import esSync from './es/sync.json'
 import esTracks from './es/tracks.json'
 
@@ -47,6 +49,7 @@ export const resources: Resource = {
     errors: esErrors,
     tracks: esTracks,
     sync: esSync,
+    support: esSupport,
     admin: esAdmin,
   },
   en: {
@@ -63,6 +66,7 @@ export const resources: Resource = {
     errors: enErrors,
     tracks: enTracks,
     sync: enSync,
+    support: enSupport,
     admin: enAdmin,
   },
 }

@@ -492,7 +492,7 @@ test('moderación, tickets, baneo y auditoría desde el panel', async ({
       .click()
     await expect(page.getByText('Ticket asignado.')).toBeVisible()
     await ticketDialog
-      .getByLabel('Respuesta interna')
+      .getByLabel('Respuesta al usuario')
       .fill('Estamos revisando el caso.')
     await ticketDialog
       .getByRole('button', { name: 'Guardar respuesta' })

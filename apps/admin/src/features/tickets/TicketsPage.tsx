@@ -29,7 +29,7 @@ const STATUSES: SupportTicketRow['status'][] = [
 // Las notas internas se piden aparte para que la persona del ticket no pueda
 // seleccionarlas desde la API pública.
 const TICKET_COLUMNS =
-  'id,user_id,subject,description,category,priority,status,assigned_to,created_at,updated_at,closed_at'
+  'id,ticket_number,user_id,subject,description,category,priority,status,assigned_to,attachment_bucket,attachment_path,attachment_name,attachment_mime_type,attachment_size_bytes,created_at,updated_at,closed_at'
 
 function statusTone(status: SupportTicketRow['status']) {
   if (status === 'open') return 'warning' as const
@@ -56,6 +56,7 @@ export function TicketsPage() {
   const [assignedTo, setAssignedTo] = useState('')
   const [status, setStatus] = useState<SupportTicketRow['status']>('open')
   const [adminNotesAt, setAdminNotesAt] = useState<string | null>(null)
+  const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const selected = rows.find((row) => row.id === selectedId) ?? null
@@ -123,6 +124,7 @@ export function TicketsPage() {
     if (!selectedId) {
       setReply('')
       setAdminNotesAt(null)
+      setAttachmentUrl(null)
       return
     }
 
@@ -133,6 +135,15 @@ export function TicketsPage() {
     const detail = data as SupportTicketRow
     setReply(detail.admin_notes ?? '')
     setAdminNotesAt(detail.admin_notes_at)
+
+    if (detail.attachment_bucket && detail.attachment_path) {
+      const { data: signed } = await supabase.storage
+        .from(detail.attachment_bucket)
+        .createSignedUrl(detail.attachment_path, 60 * 60)
+      setAttachmentUrl(signed?.signedUrl ?? null)
+    } else {
+      setAttachmentUrl(null)
+    }
   }, [selectedId])
 
   useEffect(() => {
@@ -301,7 +312,10 @@ export function TicketsPage() {
                 ) : filtered.map((row) => (
                   <tr key={row.id} className="transition-colors hover:bg-map-primary/40">
                     <td className="max-w-xs px-4 py-3 text-sm font-semibold">
-                      {row.subject}
+                      <span className="font-mono text-xs text-mercedes-accent">
+                        #{String(row.ticket_number).padStart(6, '0')}
+                      </span>
+                      <span className="mt-0.5 block">{row.subject}</span>
                       <span className="mt-0.5 block truncate text-xs font-normal text-map-muted">{row.description}</span>
                     </td>
                     <td className="px-4 py-3 text-sm text-map-muted">{profiles[row.user_id] ?? row.user_id.slice(0, 8)}</td>
@@ -330,6 +344,24 @@ export function TicketsPage() {
               <div className="rounded-xl border border-map-border bg-map-primary p-4 text-sm leading-relaxed text-map-muted">
                 {selected.description}
               </div>
+
+              {selected.attachment_name ? (
+                <div className="rounded-xl border border-map-border bg-map-primary p-4 text-sm">
+                  <p className="font-semibold">{t('tickets.attachment')}</p>
+                  {attachmentUrl ? (
+                    <a
+                      href={attachmentUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1 inline-flex min-h-11 items-center text-mercedes-accent underline underline-offset-4"
+                    >
+                      {selected.attachment_name}
+                    </a>
+                  ) : (
+                    <p className="mt-1 text-map-muted">{selected.attachment_name}</p>
+                  )}
+                </div>
+              ) : null}
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="grid gap-1.5">

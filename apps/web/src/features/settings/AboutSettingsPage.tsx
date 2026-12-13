@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink, Mail, Megaphone, Sparkles } from 'lucide-react'
+import { ExternalLink, LifeBuoy, Mail, Megaphone, Sparkles } from 'lucide-react'
 import { APP_VERSION } from '../../lib/version'
 import { LEGAL_TYPES, legalTypeToSlug } from '../legal/types'
 import { SettingsHeader, SettingsSection } from './SettingsUI'
@@ -88,6 +88,24 @@ export function AboutSettingsPage() {
             title={t('settings:aboutSupportTitle')}
             description={t('settings:aboutSupportBody')}
           >
+            <Link
+              to="/support"
+              className="mb-3 flex min-h-14 items-center gap-3 rounded-xl border border-mercedes-accent/50 bg-mercedes-accent/10 px-4 py-3 transition-colors hover:bg-mercedes-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <LifeBuoy
+                aria-hidden="true"
+                size={20}
+                className="shrink-0 text-mercedes-accent"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-body font-semibold">
+                  {t('settings:aboutSupportCta')}
+                </span>
+                <span className="mt-0.5 block text-sm text-map-muted">
+                  {t('settings:aboutSupportCtaBody')}
+                </span>
+              </span>
+            </Link>
             <a
               href={`mailto:${SUPPORT_EMAIL}`}
               className="inline-flex min-h-12 items-center gap-3 rounded-lg border border-map-border bg-map-primary px-4 text-base font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"

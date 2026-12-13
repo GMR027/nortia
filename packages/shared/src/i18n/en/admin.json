@@ -335,8 +335,8 @@
     "replied": "Reply saved; the ticket is in progress.",
     "saveAssignment": "Save assignment",
     "saveStatus": "Save status",
-    "reply": "Internal reply",
-    "replyPlaceholder": "Write a note for the team…",
+    "reply": "Reply to the user",
+    "replyPlaceholder": "Write the reply the person will see…",
     "sendReply": "Save reply",
     "saving": "Saving…",
     "lastReply": "Last reply: {{date}}",
@@ -351,7 +351,8 @@
       "waiting_user": "Waiting for the person",
       "resolved": "Resolved",
       "closed": "Closed"
-    }
+    },
+    "attachment": "Attachment"
   },
   "audit": {
     "title": "Audit",

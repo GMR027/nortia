@@ -10,6 +10,7 @@ import {
   Gauge,
   HardDrive,
   Info,
+  LifeBuoy,
   Lock,
   Map,
   MapPin,
@@ -82,6 +83,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     links: [
       { to: '/settings/privacy', key: 'navPrivacy', icon: Lock },
       { to: '/settings/legal', key: 'navLegal', icon: Scale },
+      { to: '/support', key: 'navSupport', icon: LifeBuoy },
       { to: '/settings/about', key: 'navAbout', icon: Info },
       {
         to: '/settings/danger-zone',

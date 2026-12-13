@@ -1280,16 +1280,93 @@ async function run() {
     'B no puede leer las aceptaciones legales de A',
   )
 
-  const ticketId = await insertRow(
-    'support_tickets',
-    {
+  const directTicketInsert = await api('/rest/v1/support_tickets', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
       user_id: a.id,
-      subject: 'Ticket de prueba',
-      description: 'Solo para A',
+      subject: 'Inserción directa',
+      description: 'No debería entrar',
     },
-    a,
+    headers: { Prefer: 'return=minimal' },
+  })
+  assert(
+    !directTicketInsert.ok,
+    'El navegador no puede insertar tickets directamente',
   )
+
+  const ticketResponse = await api('/rest/v1/rpc/support_create_ticket', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
+      p_subject: 'Ticket de prueba',
+      p_message: 'Solo para A',
+      p_category: 'other',
+    },
+  })
+  assert(
+    ticketResponse.ok &&
+      ticketResponse.data?.id &&
+      typeof ticketResponse.data?.ticket_number === 'number',
+    'A puede crear un ticket con número',
+  )
+  const ticketId = ticketResponse.data.id
   await expectNoRows('support_tickets', ticketId, b, 'Tickets')
+
+  const ownTicketList = await api('/rest/v1/rpc/support_my_tickets', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {},
+  })
+  assert(
+    ownTicketList.ok &&
+      ownTicketList.data?.some((ticket) => ticket.id === ticketId),
+    'A puede leer sus propios tickets',
+  )
+
+  const otherTicketList = await api('/rest/v1/rpc/support_my_tickets', {
+    method: 'POST',
+    token: b.token,
+    key: ANON,
+    body: {},
+  })
+  assert(
+    otherTicketList.ok &&
+      !otherTicketList.data?.some((ticket) => ticket.id === ticketId),
+    'B no puede leer el ticket de A',
+  )
+
+  const longTicket = await api('/rest/v1/rpc/support_create_ticket', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
+      p_subject: 'Ticket demasiado largo',
+      p_message: 'x'.repeat(2001),
+      p_category: 'bug',
+    },
+  })
+  assert(!longTicket.ok, 'El mensaje de un ticket no puede superar 2000 caracteres')
+
+  const badAttachment = await api('/rest/v1/rpc/support_create_ticket', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
+      p_subject: 'Adjunto ajeno',
+      p_message: 'Prueba',
+      p_category: 'other',
+      p_attachment_bucket: '_support',
+      p_attachment_path: `${b.id}/ajeno.png`,
+      p_attachment_name: 'ajeno.png',
+      p_attachment_mime_type: 'image/png',
+      p_attachment_size_bytes: 10,
+    },
+  })
+  assert(!badAttachment.ok, 'Un ticket no puede adjuntar archivos de otra persona')
 
   const exportId = await insertRow(
     'data_exports',
@@ -1562,6 +1639,29 @@ async function run() {
     Buffer.from('no debería entrar'),
   )
   assert(!markerText.ok, 'markers rechaza archivos que no son PNG o WebP')
+
+  const supportPath = `${a.id}/ticket-${Date.now()}.txt`
+  uploadedObjects.push({ bucket: '_support', path: supportPath })
+  const supportUpload = await upload(
+    '_support',
+    supportPath,
+    a,
+    'text/plain',
+    Buffer.from('Adjunto de soporte'),
+  )
+  assert(supportUpload.ok, 'A puede subir un adjunto de soporte')
+
+  const ownSupportDownload = await download('_support', supportPath, a)
+  assert(ownSupportDownload.ok, 'A puede leer su adjunto de soporte')
+
+  const adminSupportDownload = await download('_support', supportPath, admin)
+  assert(adminSupportDownload.ok, 'El admin puede leer un adjunto de soporte')
+
+  const crossSupportDownload = await download('_support', supportPath, b)
+  assert(
+    !crossSupportDownload.ok,
+    'B no puede leer el adjunto de soporte de A',
+  )
 
   const exportPath = `${a.id}/export.zip`
   uploadedObjects.push({ bucket: 'user-exports', path: exportPath })
@@ -2298,6 +2398,33 @@ async function run() {
   assert(
     ticketStatus.ok && ticketStatus.data?.status === 'resolved',
     'Un admin puede cambiar el estado de un ticket',
+  )
+
+  const visibleTicket = await api('/rest/v1/rpc/support_my_tickets', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {},
+  })
+  assert(
+    visibleTicket.ok &&
+      visibleTicket.data?.find((ticket) => ticket.id === adminTicketId)
+        ?.admin_notes === 'Estamos revisando tu caso.',
+    'La persona ve la respuesta del equipo en su ticket',
+  )
+
+  const resolvedNotification = await api(
+    `/rest/v1/notifications?select=type,category,link_url&user_id=eq.${a.id}&data->>ticket_id=eq.${adminTicketId}`,
+    { token: a.token, key: ANON },
+  )
+  assert(
+    resolvedNotification.ok &&
+      resolvedNotification.data?.some(
+        (notice) =>
+          notice.type === 'support' &&
+          notice.link_url.includes('/support/tickets?ticket='),
+      ),
+    'Resolver un ticket crea un aviso para la persona',
   )
 
   const ticketAudit = await api(

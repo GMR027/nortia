@@ -209,10 +209,16 @@ recuperación de contraseña. No se envía nada a Internet.
    documentos legales con Markdown y preview, avisos, versiones publicables,
    regiones offline y categorías. **Moderación** atiende fotos pendientes o
    reportadas, reportes abiertos y actualiza el estado al aprobar, rechazar u
-   ocultar. **Tickets** permite asignar, cambiar estado y responder con una nota
-   interna. **Usuarios** también puede banear cuentas normales de forma temporal
-   o permanente, con motivo. **Auditoría** muestra `admin_audit_log` con filtros
+   ocultar. **Tickets** permite asignar, cambiar estado y responder al usuario.
+   **Usuarios** también puede banear cuentas normales de forma temporal o
+   permanente, con motivo. **Auditoría** muestra `admin_audit_log` con filtros
    por acción, entidad y fecha.
+
+   **Soporte.** En `/support` puedes crear un ticket con asunto, categoría,
+   mensaje de hasta 2000 caracteres y un adjunto opcional de hasta 10 MB en el
+   bucket privado `_support`. Al enviarlo verás su número y podrás seguir su
+   estado y las respuestas del equipo en `/support/tickets`. Cuando el equipo
+   marca el ticket como resuelto o cerrado, recibes una notificación.
 
    **Notificaciones.** La campana del mapa muestra los avisos sin leer y se
    actualiza sola cuando llega uno nuevo. El panel agrupa por fecha y filtra
@@ -304,7 +310,7 @@ recuperación de contraseña. No se envía nada a Internet.
    ```
 
    `db:check` debe mostrar **22 tablas**, **12 categorías**, **4 ajustes**,
-   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **175
+   **6 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **187
    comprobaciones** de seguridad y Storage. En Studio → Table Editor deben
    aparecer todas las tablas.
 
@@ -459,7 +465,7 @@ pnpm db:check
 | `0005_triggers.sql` | `updated_at`, alta de perfil y preferencias. |
 | `0006_functions.sql` | `is_admin()`, `log_admin_action()` y protecciones. |
 | `0007_rls.sql` | Reglas de quién puede ver y cambiar cada fila. |
-| `0008_storage.sql` | 5 buckets, límites, tipos permitidos y políticas de Storage. |
+| `0008_storage.sql` | 5 buckets iniciales, límites, tipos permitidos y políticas de Storage. |
 | `0009_seed.sql` | 12 categorías de POI (incluida recarga EV) y 4 ajustes globales. |
 | `0010_onboarding.sql` | `profiles.onboarded_at`: cuándo terminó el onboarding cada persona. |
 | `0011_security.sql` | Método de 2FA en `user_settings` y función segura para listar sesiones. |
@@ -487,6 +493,8 @@ pnpm db:check
 | `0033_admin_dashboard.sql` | `is_premium`, `is_admin` generado, funciones seguras del panel, protección de rol/Premium y primer super-admin. |
 | `0034_admin_content_moderation.sql` | Respuestas de tickets, RPCs de moderación/tickets, versión legal única y auditoría del contenido. |
 | `0035_user_bans.sql` | Baneo temporal/permanente, motivo y campos de baneo en la lista y el detalle de usuarios. |
+| `0036_support_enums.sql` | Añade las categorías `bug` y `feature` a los tickets. |
+| `0037_support.sql` | Número de ticket, adjuntos `_support`, RPCs de soporte, lectura de respuestas y aviso al resolver. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -527,6 +535,7 @@ el bucket `place-photos` sigue privado.
 | `track-exports` | Privado; solo el dueño | 10 MB | GPX, GeoJSON, JSON, ZIP |
 | `user-exports` | Privado; solo el dueño, 24 h | 100 MB | JSON, CSV, ZIP |
 | `markers` | Privado; solo el dueño | 2 MB | PNG, WebP |
+| `_support` | Privado; dueño y admin | 10 MB | JPEG, PNG, WebP, PDF, texto |
 
 Las rutas dentro de los buckets empiezan por el ID de la persona:
 `<user_id>/...`. El bucket `user-exports` bloquea la descarga después de 24
@@ -540,7 +549,7 @@ pnpm db:rls-test
 ```
 
 `db:check` debe mostrar **22 tablas**, **RLS activo en las 22**, **12
-categorías**, **4 ajustes**, **5 buckets** y **20 políticas de Storage**. En
+categorías**, **4 ajustes**, **6 buckets** y **26 políticas de Storage**. En
 Studio → **Table Editor** deben aparecer las tablas. También verás
 `schema_migrations`: es la libreta interna del sistema de migraciones.
 
@@ -556,7 +565,7 @@ la escala del marcador está entre 0.5 y 2.0, que las zonas privadas de mapas
 solo las ve su dueño, que las descargas sin conexión están aisladas por
 usuario, que los avisos y preferencias son privados y que la función de push
 respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
-**175 comprobaciones**.
+**187 comprobaciones**.
 
 ---
 
@@ -1423,7 +1432,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   descarte y las ventanas de fechas; para versiones prueba la comparación
   numérica, las betas y el umbral de actualización; para legal prueba la
   selección de la versión vigente y los documentos pendientes de aceptar. Son
-  **168 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  **170 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
   encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
@@ -1493,7 +1502,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
   ebici avisa sin bloquear. También recorre el shell de Ajustes en escritorio y
   móvil, guarda rendimiento, accesibilidad y privacidad, y comprueba que el
-  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. También comprueba el acceso restringido del panel, las métricas, la búsqueda y el detalle de usuarios, Premium y roles, la auditoría con filtros, el borrado en cascada, la publicación legal con re-aceptación, el editor Markdown, la publicación de versiones, la cola de moderación, los tickets y el baneo temporal. Son **69 pruebas E2E**. Para
+  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. También comprueba el acceso restringido del panel, las métricas, la búsqueda y el detalle de usuarios, Premium y roles, la auditoría con filtros, el borrado en cascada, la publicación legal con re-aceptación, el editor Markdown, la publicación de versiones, la cola de moderación, los tickets, el baneo temporal y el formulario de soporte con adjunto. Son **70 pruebas E2E**. Para
   ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera
@@ -1549,9 +1558,11 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   versión actualiza `current_version` y avisa, que aprobar una foto cambia su
   estado, que resolver un reporte rechaza la foto y cierra los demás reportes,
   que responder un ticket lo pasa a `in_progress`, que un admin puede asignar y
-  cambiar el estado, que la persona del ticket no puede leer las notas internas, y que el baneo temporal o permanente bloquea el inicio de
-  sesión y se puede revertir. Son **175 comprobaciones**. Limpia todo al
-  terminar.
+  cambiar el estado, que la persona del ticket no puede leer `admin_notes` por
+  REST pero sí por la RPC de soporte, que el navegador no puede insertar tickets
+  directamente, que el bucket `_support` queda privado y que resolver un ticket
+  crea un aviso. También valida el baneo temporal o permanente y su reversión.
+  Son **187 comprobaciones**. Limpia todo al terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 
