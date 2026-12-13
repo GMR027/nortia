@@ -53,6 +53,11 @@ personalizada** (escritorio y móvil), **Grabar recorrido** (escritorio y móvil
 **Detalle de recorrido** (escritorio y móvil) e **Importar GPX** (escritorio y
 móvil).
 
+En esta fase se añadieron **Acceso administración** (escritorio y móvil),
+**Admin · Resumen** (escritorio y móvil), **Admin · Usuarios** (escritorio y
+móvil), **Admin · Detalle de usuario** (escritorio) y **Auditoría**
+(escritorio).
+
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.
 2. Pide la exportación **React + Vite + TypeScript** y guarda el código en `apps/web` o `apps/admin`, según la pantalla.

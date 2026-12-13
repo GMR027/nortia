@@ -199,6 +199,16 @@ recuperación de contraseña. No se envía nada a Internet.
    exportación a GPX. En `/tracks/import` puedes importar un `.gpx`, revisar sus
    estadísticas y guardarlo como recorrido.
 
+   **Panel de administración.** `pnpm dev:admin` abre el panel en el puerto
+   5174. Solo entran cuentas con `profiles.is_admin`; una cuenta normal se
+   desconecta y ve un aviso. El **Resumen** muestra usuarios totales, activos en
+   7 días, lugares, fotos, recorridos y tickets abiertos. **Usuarios** permite
+   buscar, ver el detalle con sus conteos, activar Premium y eliminar cuentas.
+   El **super-admin** puede además promover o degradar administradores; un admin
+   normal no puede cambiar roles ni borrar a otro admin. **Auditoría** muestra
+   `admin_audit_log` con filtros por acción, entidad y fecha. Contenido,
+   Moderación y Tickets quedan preparados para las siguientes fases.
+
    **Notificaciones.** La campana del mapa muestra los avisos sin leer y se
    actualiza sola cuando llega uno nuevo. El panel agrupa por fecha y filtra
    por categoría; cada aviso se puede leer y hay un botón para marcar todas
@@ -289,7 +299,7 @@ recuperación de contraseña. No se envía nada a Internet.
    ```
 
    `db:check` debe mostrar **22 tablas**, **12 categorías**, **4 ajustes**,
-   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **108
+   **5 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **131
    comprobaciones** de seguridad y Storage. En Studio → Table Editor deben
    aparecer todas las tablas.
 
@@ -319,7 +329,7 @@ pnpm db:migrate      # aplicar migraciones pendientes
 pnpm db:reset        # borrar y reconstruir solo las tablas de Nortia
 pnpm db:check        # revisar tablas, RLS, semillas y Storage
 pnpm db:rls-test     # probar RLS y Storage con usuarios temporales
-pnpm db:admin tu@correo.com # marcar una cuenta como administradora
+pnpm db:admin tu@correo.com # marcar una cuenta como administradora (la primera es super-admin)
 pnpm valhalla:up     # encender el motor de rutas
 pnpm valhalla:down   # apagar Valhalla (no borra los tiles)
 pnpm valhalla:status # ver la versión y la fecha de los tiles
@@ -407,7 +417,7 @@ correos y sirven la plantilla del código; usan 80 MB en total.
 | `kong` | Puerta de entrada. | 256 MB |
 | `rest` | API automática de la base. | 192 MB |
 | `meta` | Ayudante de Studio. | 192 MB |
-| `functions` | Exportación ZIP y borrado de cuenta. | 256 MB |
+| `functions` | Exportación ZIP, borrado de cuenta y borrado administrativo. | 256 MB |
 | `mailhog` | Recibe los correos de registro, recuperación y 2FA. | 64 MB |
 | `mail-templates` | Sirve la plantilla del código por correo. | 16 MB |
 
@@ -468,6 +478,8 @@ pnpm db:check
 | `0029_settings_shell.sql` | Accesibilidad (`a11y_*`), consentimiento de ubicación y visibilidad privada/pública del perfil. |
 | `0030_marker_limits_storage.sql` | Escala del marcador 0.5–2.0 y bucket `markers` de 2 MB. |
 | `0031_track_elevation.sql` | `tracks.ascent_m`, perfil de elevación y exportación actualizada. |
+| `0032_admin_roles.sql` | Añade el rol `super_admin` al enum de roles. |
+| `0033_admin_dashboard.sql` | `is_premium`, `is_admin` generado, funciones seguras del panel, protección de rol/Premium y primer super-admin. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -483,8 +495,11 @@ oficial no se usa porque el CLI no está instalado y podría levantar otro Supab
 pnpm db:admin tu@correo.com
 ```
 
-Eso cambia `profiles.role` a `admin`. Si haces un reset, los roles se pierden;
-las cuentas se conservan y basta con volver a ejecutar el comando.
+La primera cuenta marcada se convierte en **super-admin** y las siguientes en
+**admin**. El super-admin puede cambiar roles desde **Usuarios**; un admin
+normal puede gestionar Premium y borrar cuentas que no sean administradoras.
+Si haces un reset, los roles se pierden, las cuentas se conservan y basta con
+volver a ejecutar el comando.
 
 **RLS (seguridad por fila).** *En simple: son las reglas que deciden qué filas
 puede ver o cambiar cada persona.* Cada usuario ve sus perfiles, ajustes,
@@ -534,7 +549,7 @@ la escala del marcador está entre 0.5 y 2.0, que las zonas privadas de mapas
 solo las ve su dueño, que las descargas sin conexión están aisladas por
 usuario, que los avisos y preferencias son privados y que la función de push
 respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
-**108 comprobaciones**.
+**131 comprobaciones**.
 
 ---
 
@@ -655,6 +670,14 @@ El borrado:
   claro), la fecha de aceptación de ToS si existe y la fecha de borrado.
 - La clave para hashear vive en `DELETION_HASH_SECRET`; no se expone al
   navegador.
+
+El panel usa la Edge Function `admin-delete-user` para borrar cuentas ajenas:
+- Verifica el JWT y el rol real en `profiles`.
+- Impide borrarse a sí mismo, borrar a un super-admin y, a un admin normal,
+  borrar a otro admin.
+- Limpia Storage, registra `user_deleted` en `admin_audit_log` y elimina
+  `auth.users`; las claves foráneas borran perfil, lugares, fotos, recorridos,
+  tickets y ajustes en cascada.
 
 Si actualizas desde la parte 3.2, corre `pnpm run setup` para que se genere
 `DELETION_HASH_SECRET` en tu `.env`; el valor no se comparte con el navegador.
@@ -1267,6 +1290,9 @@ ejecutar:
 pnpm db:admin tu@correo.com
 ```
 
+Si no queda ningún super-admin, esa cuenta recupera ese rol; si ya hay uno, se
+queda como admin normal.
+
 **Una migración falla o quiero empezar limpio**
 
 ```bash
@@ -1452,7 +1478,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
   ebici avisa sin bloquear. También recorre el shell de Ajustes en escritorio y
   móvil, guarda rendimiento, accesibilidad y privacidad, y comprueba que el
-  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. Son **65 pruebas E2E**. Para
+  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. También comprueba el acceso restringido del panel, las métricas, la búsqueda y el detalle de usuarios, Premium y roles, la auditoría con filtros y el borrado en cascada. Son **67 pruebas E2E**. Para
   ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera
@@ -1477,7 +1503,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   que debe ser un objeto JSON, que los ajustes de vista de maniobra son privados,
   que la distancia debe estar entre 100 y 1000 m, que A puede guardar y
   descargar su marcador, que B no puede leerlo ni descargarlo, que la escala
-  debe estar entre 0.6 y 1.6, que A puede guardar sus ajustes de voz, que B no
+  debe estar entre 0.5 y 2.0, que A puede guardar sus ajustes de voz, que B no
   puede leerlos y que `voice_rate` debe estar entre 0.7 y 1.3. También comprueba
   que la accesibilidad y el consentimiento de ubicación son privados, que A
   puede guardar la visibilidad de su perfil y que solo admite `private` o
@@ -1497,8 +1523,12 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   restaura `current_version`. Para legal comprueba que los invitados pueden leer
   el historial, que el navegador no puede escribir aceptaciones, que
   `accept-legal` guarda un hash de IP, que una versión nueva conserva la
-  aceptación anterior y que B no lee las aceptaciones de A. Son **108
-  comprobaciones**. Limpia todo al terminar.
+  aceptación anterior y que B no lee las aceptaciones de A. Para el panel
+  comprueba que una cuenta normal no puede leer métricas, usuarios, detalle ni
+  auditoría, que un admin activa Premium y queda auditado, que no puede cambiar
+  roles ni por REST ni por RPC, que un super-admin promueve y degrada, que no
+  puede cambiarse el rol a sí mismo y que no se puede asignar `super_admin`
+  desde el panel. Son **131 comprobaciones**. Limpia todo al terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

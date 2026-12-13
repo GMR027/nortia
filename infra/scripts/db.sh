@@ -185,15 +185,29 @@ SQL
     fail "No encontré una cuenta con ese correo. Regístrate primero."
   fi
 
-  psql_as postgres -v email="$email" <<'SQL'
+  local role
+  role="$(psql_as postgres -v email="$email" -tA <<'SQL'
 update public.profiles p
-set role = 'admin'::public.user_role
+set role = case
+  when p.role = 'super_admin'::public.user_role then 'super_admin'::public.user_role
+  when exists (
+    select 1 from public.profiles
+    where role = 'super_admin'::public.user_role
+  ) then 'admin'::public.user_role
+  else 'super_admin'::public.user_role
+end
 from auth.users u
 where u.id = p.id
-  and lower(u.email) = lower(:'email');
+  and lower(u.email) = lower(:'email')
+returning p.role;
 SQL
+)"
 
-  say "✅ Listo. La cuenta ${email} ahora es administradora."
+  if [ "$role" = "super_admin" ]; then
+    say "✅ Listo. La cuenta ${email} ahora es super-administradora."
+  else
+    say "✅ Listo. La cuenta ${email} ahora es administradora."
+  fi
   say "   Vuelve a entrar o recarga la sesión para que la app lo note."
 }
 

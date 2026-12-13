@@ -18,6 +18,7 @@ export const NAMESPACES = [
   'errors',
   'tracks',
   'sync',
+  'admin',
 ] as const
 export type Namespace = (typeof NAMESPACES)[number]
 

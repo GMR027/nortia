@@ -1,53 +1,64 @@
-import { useEffect } from 'react'
-import { LocaleSwitcher } from '@nortia/shared/i18n'
-import { useTranslation } from 'react-i18next'
-
-const moduleKeys = ['notices', 'reports', 'tickets', 'exports'] as const
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { FileText, LifeBuoy, ShieldAlert } from 'lucide-react'
+import { AdminAuthProvider } from './features/auth/AdminAuthContext'
+import { AdminLoginPage } from './features/auth/AdminLoginPage'
+import { AdminLayout } from './features/layout/AdminLayout'
+import { OverviewPage } from './features/overview/OverviewPage'
+import { UsersPage } from './features/users/UsersPage'
+import { AuditPage } from './features/audit/AuditPage'
+import { PlaceholderPage } from './features/placeholders/PlaceholderPage'
 
 export default function App() {
-  const { t } = useTranslation('common')
-
-  useEffect(() => {
-    document.title = t('admin.documentTitle')
-  }, [t])
-
   return (
-    <main className="min-h-dvh bg-map-primary px-5 py-10 text-map-text sm:px-8">
-      <div className="mx-auto w-full max-w-3xl">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-base font-semibold uppercase tracking-[0.22em] text-mercedes-accent">
-              {t('admin.eyebrow')}
-            </p>
-            <h1 className="mt-3 text-headline font-semibold leading-tight sm:text-display">
-              {t('admin.title')}
-            </h1>
-          </div>
-          <LocaleSwitcher />
-        </header>
-
-        <p className="mt-3 max-w-xl text-body-lg leading-relaxed text-map-muted">
-          {t('admin.subtitle')}
-        </p>
-
-        <section className="mt-8 rounded-xl border border-map-border bg-map-elevated p-5 shadow-panel sm:p-6">
-          <h2 className="text-title font-semibold">{t('admin.modulesTitle')}</h2>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {moduleKeys.map((key) => (
-              <li
-                key={key}
-                className="rounded-lg border border-map-border/70 bg-map-primary-strong/40 px-4 py-3 text-body text-map-text/90"
-              >
-                {t(`admin.modules.${key}`)}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <p className="mt-8 text-body leading-relaxed text-map-muted">
-          {t('admin.footer')}
-        </p>
-      </div>
-    </main>
+    <BrowserRouter>
+      <AdminAuthProvider>
+        <Routes>
+          <Route path="/login" element={<AdminLoginPage />} />
+          <Route element={<AdminLayout />}>
+            <Route index element={<Navigate to="/overview" replace />} />
+            <Route path="/overview" element={<OverviewPage />} />
+            <Route path="/users" element={<UsersPage />} />
+            <Route
+              path="/content"
+              element={
+                <PlaceholderPage
+                  titleKey="content.title"
+                  subtitleKey="content.subtitle"
+                  emptyTitleKey="content.emptyTitle"
+                  emptyBodyKey="content.emptyBody"
+                  icon={FileText}
+                />
+              }
+            />
+            <Route
+              path="/moderation"
+              element={
+                <PlaceholderPage
+                  titleKey="moderation.title"
+                  subtitleKey="moderation.subtitle"
+                  emptyTitleKey="moderation.emptyTitle"
+                  emptyBodyKey="moderation.emptyBody"
+                  icon={ShieldAlert}
+                />
+              }
+            />
+            <Route
+              path="/tickets"
+              element={
+                <PlaceholderPage
+                  titleKey="tickets.title"
+                  subtitleKey="tickets.subtitle"
+                  emptyTitleKey="tickets.emptyTitle"
+                  emptyBodyKey="tickets.emptyBody"
+                  icon={LifeBuoy}
+                />
+              }
+            />
+            <Route path="/audit" element={<AuditPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/overview" replace />} />
+        </Routes>
+      </AdminAuthProvider>
+    </BrowserRouter>
   )
 }

@@ -207,12 +207,12 @@ async function removeObject(bucket, path) {
   }
 }
 
-async function promoteAdmin(user) {
+async function promoteAdmin(user, role = 'admin') {
   const response = await api(`/rest/v1/profiles?id=eq.${user.id}`, {
     method: 'PATCH',
     token: SERVICE,
     key: SERVICE,
-    body: { role: 'admin' },
+    body: { role },
     headers: { Prefer: 'return=representation' },
   })
 
@@ -284,6 +284,8 @@ async function run() {
   const c = await createUser('c', 'es')
   const admin = await createUser('admin', 'es')
   await promoteAdmin(admin)
+  const superAdmin = await createUser('super-admin', 'es')
+  await promoteAdmin(superAdmin, 'super_admin')
   console.log('▶ Cuentas temporales listas. Probando accesos…')
 
   const placeId = await insertRow(
@@ -1581,6 +1583,258 @@ async function run() {
 
   const exportAfter = await download('user-exports', exportPath, a)
   assert(!exportAfter.ok, 'user-exports bloquea la descarga después de 24 horas')
+
+  console.log('')
+  console.log('▶ Probando el panel de administración…')
+
+  const normalOverview = await api('/rest/v1/rpc/admin_overview', {
+    method: 'POST',
+    token: c.token,
+    key: ANON,
+    body: {},
+  })
+  assert(
+    !normalOverview.ok,
+    'Una cuenta normal no puede leer las métricas del panel',
+  )
+
+  const adminOverview = await api('/rest/v1/rpc/admin_overview', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: {},
+  })
+  assert(
+    adminOverview.ok && adminOverview.data?.total_users >= 5,
+    'Un admin puede leer las métricas del panel',
+  )
+
+  const normalUsers = await api('/rest/v1/rpc/admin_users', {
+    method: 'POST',
+    token: c.token,
+    key: ANON,
+    body: { p_search: null, p_limit: 10, p_offset: 0 },
+  })
+  assert(
+    !normalUsers.ok,
+    'Una cuenta normal no puede listar cuentas desde el panel',
+  )
+
+  const adminUsers = await api('/rest/v1/rpc/admin_users', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: { p_search: b.email, p_limit: 10, p_offset: 0 },
+  })
+  assert(
+    adminUsers.ok &&
+      adminUsers.data?.length === 1 &&
+      adminUsers.data[0].user_id === b.id,
+    'Un admin busca cuentas por correo desde el panel',
+  )
+
+  const normalDetail = await api('/rest/v1/rpc/admin_user_detail', {
+    method: 'POST',
+    token: c.token,
+    key: ANON,
+    body: { p_user_id: a.id },
+  })
+  assert(
+    !normalDetail.ok,
+    'Una cuenta normal no puede ver el detalle de otra cuenta',
+  )
+
+  const adminDetail = await api('/rest/v1/rpc/admin_user_detail', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: { p_user_id: a.id },
+  })
+  assert(
+    adminDetail.ok &&
+      adminDetail.data?.id === a.id &&
+      adminDetail.data?.places === 1,
+    'Un admin ve el detalle y los conteos de una cuenta',
+  )
+
+  const normalAudit = await api(
+    '/rest/v1/admin_audit_log?select=id&limit=1',
+    { token: c.token, key: ANON },
+  )
+  assert(
+    normalAudit.ok && normalAudit.data?.length === 0,
+    'Una cuenta normal no puede leer la auditoría',
+  )
+
+  const premium = await api('/rest/v1/rpc/admin_set_premium', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: { p_user_id: c.id, p_value: true },
+  })
+  assert(
+    premium.ok && premium.data === true,
+    'Un admin puede activar Premium en una cuenta',
+  )
+
+  const premiumRead = await api(
+    `/rest/v1/profiles?id=eq.${c.id}&select=is_premium`,
+    { token: c.token, key: ANON },
+  )
+  assert(
+    premiumRead.data?.[0]?.is_premium === true,
+    'La cuenta ve su Premium activado',
+  )
+
+  const premiumAudit = await api(
+    `/rest/v1/admin_audit_log?select=id&action=eq.user_premium_toggled&entity_id=eq.${c.id}`,
+    { token: admin.token, key: ANON },
+  )
+  assert(
+    premiumAudit.ok && premiumAudit.data?.length === 1,
+    'El cambio de Premium queda en la auditoría',
+  )
+
+  const selfPremium = await api(`/rest/v1/profiles?id=eq.${c.id}`, {
+    method: 'PATCH',
+    token: c.token,
+    key: ANON,
+    body: { is_premium: false },
+    headers: { Prefer: 'return=minimal' },
+  })
+  assert(
+    !selfPremium.ok,
+    'Una cuenta no puede darse Premium a sí misma por REST',
+  )
+
+  const adminRolePatch = await api(`/rest/v1/profiles?id=eq.${c.id}`, {
+    method: 'PATCH',
+    token: admin.token,
+    key: ANON,
+    body: { role: 'admin' },
+    headers: { Prefer: 'return=minimal' },
+  })
+  assert(
+    !adminRolePatch.ok,
+    'Un admin normal no puede cambiar roles por REST',
+  )
+
+  const adminSetRole = await api('/rest/v1/rpc/admin_set_role', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: { p_user_id: c.id, p_role: 'admin' },
+  })
+  assert(
+    !adminSetRole.ok,
+    'Un admin normal tampoco puede cambiar roles por la función del panel',
+  )
+
+  const promoted = await api('/rest/v1/rpc/admin_set_role', {
+    method: 'POST',
+    token: superAdmin.token,
+    key: ANON,
+    body: { p_user_id: c.id, p_role: 'admin' },
+  })
+  assert(
+    promoted.ok && promoted.data === 'admin',
+    'Un super-admin puede promover a admin',
+  )
+
+  const cRole = await api(`/rest/v1/profiles?id=eq.${c.id}&select=role`, {
+    token: c.token,
+    key: ANON,
+  })
+  assert(
+    cRole.data?.[0]?.role === 'admin',
+    'La cuenta promovida ya tiene el rol admin',
+  )
+
+  const adminDeleteAdmin = await api('/functions/v1/admin-delete-user', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: { user_id: c.id },
+  })
+  assert(
+    adminDeleteAdmin.status === 403,
+    'Un admin normal no puede borrar a otro admin',
+  )
+
+  const adminDeleteSelf = await api('/functions/v1/admin-delete-user', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: { user_id: admin.id },
+  })
+  assert(
+    adminDeleteSelf.status === 400,
+    'Un admin no puede borrarse a sí mismo',
+  )
+
+  const adminDeleteSuper = await api('/functions/v1/admin-delete-user', {
+    method: 'POST',
+    token: admin.token,
+    key: ANON,
+    body: { user_id: superAdmin.id },
+  })
+  assert(
+    adminDeleteSuper.status === 403,
+    'Un admin normal no puede borrar a un super-admin',
+  )
+
+  const normalDelete = await api('/functions/v1/admin-delete-user', {
+    method: 'POST',
+    token: b.token,
+    key: ANON,
+    body: { user_id: a.id },
+  })
+  assert(
+    normalDelete.status === 403,
+    'Una cuenta normal no puede borrar cuentas',
+  )
+
+  const demoted = await api('/rest/v1/rpc/admin_set_role', {
+    method: 'POST',
+    token: superAdmin.token,
+    key: ANON,
+    body: { p_user_id: c.id, p_role: 'user' },
+  })
+  assert(
+    demoted.ok && demoted.data === 'user',
+    'Un super-admin puede degradar a una cuenta',
+  )
+
+  const selfDemote = await api('/rest/v1/rpc/admin_set_role', {
+    method: 'POST',
+    token: superAdmin.token,
+    key: ANON,
+    body: { p_user_id: superAdmin.id, p_role: 'admin' },
+  })
+  assert(
+    !selfDemote.ok,
+    'Un super-admin no puede cambiarse el rol a sí mismo',
+  )
+
+  const grantSuper = await api('/rest/v1/rpc/admin_set_role', {
+    method: 'POST',
+    token: superAdmin.token,
+    key: ANON,
+    body: { p_user_id: c.id, p_role: 'super_admin' },
+  })
+  assert(
+    !grantSuper.ok,
+    'El panel no permite asignar el rol super_admin',
+  )
+
+  const roleAudit = await api(
+    `/rest/v1/admin_audit_log?select=id&action=eq.user_role_changed&entity_id=eq.${c.id}`,
+    { token: admin.token, key: ANON },
+  )
+  assert(
+    roleAudit.ok && roleAudit.data?.length === 2,
+    'Cada cambio de rol queda en la auditoría',
+  )
 
   console.log('')
   console.log(`🎉 ${passed} comprobaciones pasaron.`)

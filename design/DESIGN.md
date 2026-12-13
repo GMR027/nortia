@@ -4,7 +4,7 @@
 > Proyecto: `projects/12199248311642043325` · Sistema: `assets/14975675800963080260`
 > Pantallas: `projects/816058515176461134` · Sistema: `assets/a304e3be7aed44a4bde12ae51f5b3c34`
 
-**Versión:** 1.0
+**Versión:** 1.1
 
 ## 1. Dirección
 
@@ -327,7 +327,19 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - El round-trip conserva puntos, altitudes, horas, nombre y modo; la distancia y el ascenso se recalculan con las mismas funciones. La importación offline queda pendiente y se sincroniza después.
 - Estados con texto además del color, botones de 44 px, foco visible y mensajes amables.
 
-## 7. Accesibilidad
+## 7. Panel de administración
+
+- Vive en `apps/admin` y usa el mismo sistema Nortia: navy, grafito, acero, papel y ámbar.
+- **Acceso:** pantalla centrada con marca, selector de idioma, tarjeta de 420 px, campos de correo y contraseña, botón ámbar **Entrar** y enlace **Volver al mapa**. Solo entran cuentas con `profiles.is_admin`; una cuenta normal se desconecta y ve un aviso.
+- **Shell:** barra lateral fija de 256 px con la marca, las secciones **Resumen**, **Usuarios**, **Contenido**, **Moderación**, **Tickets** y **Auditoría**, y al pie el perfil, una píldora **Super-admin** o **Admin**, el selector de idioma y **Cerrar sesión**. La sección activa se rellena de ámbar con texto navy. En móvil la barra desaparece y la navegación se abre como tarjeta desde la cabecera.
+- **Resumen:** seis tarjetas con icono lineal y cifra grande: usuarios totales, activos en 7 días, lugares, fotos, recorridos y tickets abiertos. En móvil se apilan en una columna.
+- **Usuarios:** búsqueda con retardo de 300 ms y tabla paginada con correo, usuario, Premium, rol, alta, último acceso y acciones. En móvil la tabla se sustituye por tarjetas apiladas con los mismos datos. Los interruptores miden 44 px; el de rol solo aparece para el super-admin y nunca sobre su propia cuenta ni sobre otro super-admin.
+- **Detalle:** diálogo con identidad, píldoras de rol y Premium, fechas y cuatro conteos (lugares, fotos, recorridos, tickets abiertos). El borrado pide confirmación y explica que se eliminarán perfil, lugares, fotos, recorridos y sesiones.
+- **Auditoría:** tabla paginada de `admin_audit_log` con filtros por acción, entidad y rango de fechas. Los detalles JSON se muestran truncados en una caja monoespaciada.
+- **Estados:** carga con texto e icono giratorio, vacío con explicación y error con botón **Reintentar**. Las acciones exitosas usan un aviso verde con texto; los fallos, un aviso rojo. Nunca se depende solo del color.
+- **Límites de rol:** el admin normal gestiona Premium y borra cuentas que no sean administradoras; el super-admin también promueve y degrada administradores. Nadie puede cambiarse el rol a sí mismo, modificar a otro super-admin ni asignar `super_admin` desde el panel.
+
+## 8. Accesibilidad
 
 - Contraste mínimo AA: 4.5:1 para texto normal y 3:1 para texto grande.
 - Foco visible siempre: anillo de 2 px #9cc4ff y separación de 2 px.
@@ -337,19 +349,19 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Respetar prefers-reduced-motion; en gama baja, desactivar animaciones.
 - Mensajes amables: explicar qué pasó y qué puede hacer la persona; nunca mostrar códigos técnicos.
 
-## 8. Movimiento
+## 9. Movimiento
 
 - Cambios de estado: 150 ms ease-out.
 - Paneles y hojas: 250 ms ease-out.
 - Sin rebotes, sin giros, sin destellos.
 - En gama media o baja: solo fundidos de opacidad; en gama baja, sin animación.
 
-## 9. Sí y no
+## 10. Sí y no
 
 Sí: fondos profundos, un acento amarillo, texto grande, bordes finos, iconos con etiqueta, espacio en blanco.
 No: degradados llamativos, neón, sombras de color, más de dos acentos, iconos sin texto, letra pequeña, amarillo como fondo extenso.
 
-## 10. Implementación
+## 11. Implementación
 
 - Los valores viven en tokens CSS con prefijo `--nortia-`.
 - Tailwind expone clases semánticas: `bg-map-primary`, `bg-map-surface`, `text-map-text`, `text-mercedes-accent`, `border-map-border`, `ring-focus`.

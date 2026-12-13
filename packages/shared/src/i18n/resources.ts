@@ -1,4 +1,5 @@
 import type { Resource } from 'i18next'
+import enAdmin from './en/admin.json'
 import enAnnouncements from './en/announcements.json'
 import enAuth from './en/auth.json'
 import enCommon from './en/common.json'
@@ -12,6 +13,7 @@ import enRouting from './en/routing.json'
 import enSettings from './en/settings.json'
 import enSync from './en/sync.json'
 import enTracks from './en/tracks.json'
+import esAdmin from './es/admin.json'
 import esAnnouncements from './es/announcements.json'
 import esAuth from './es/auth.json'
 import esCommon from './es/common.json'
@@ -45,6 +47,7 @@ export const resources: Resource = {
     errors: esErrors,
     tracks: esTracks,
     sync: esSync,
+    admin: esAdmin,
   },
   en: {
     common: enCommon,
@@ -60,5 +63,6 @@ export const resources: Resource = {
     errors: enErrors,
     tracks: enTracks,
     sync: enSync,
+    admin: enAdmin,
   },
 }

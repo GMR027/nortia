@@ -331,6 +331,58 @@ begin
     raise exception 'Falta el enum profile_visibility. Aplica la migración 0029.';
   end if;
 
+  if not exists (
+    select 1
+    from pg_enum
+    where enumtypid = 'public.user_role'::regtype
+      and enumlabel = 'super_admin'
+  ) then
+    raise exception 'Falta el rol super_admin. Aplica la migración 0032.';
+  end if;
+
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'profiles'
+      and column_name in ('is_admin', 'is_premium')
+  ) < 2 then
+    raise exception 'Faltan profiles.is_admin e is_premium. Aplica la migración 0033.';
+  end if;
+
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'profiles'
+      and column_name = 'is_admin'
+      and is_generated = 'ALWAYS'
+  ) then
+    raise exception 'profiles.is_admin debe ser una columna generada. Aplica la migración 0033.';
+  end if;
+
+  if (
+    select count(*)
+    from pg_trigger
+    where tgrelid = 'public.profiles'::regclass
+      and tgname in ('profiles_protect_role', 'profiles_protect_premium')
+      and not tgisinternal
+  ) < 2 then
+    raise exception 'Falta la protección de rol y Premium. Aplica la migración 0033.';
+  end if;
+
+  if to_regprocedure('public.is_super_admin()') is null then
+    raise exception 'Falta public.is_super_admin(). Aplica la migración 0033.';
+  end if;
+
+  if to_regprocedure('public.admin_overview()') is null
+     or to_regprocedure('public.admin_users(text,integer,integer)') is null
+     or to_regprocedure('public.admin_user_detail(uuid)') is null
+     or to_regprocedure('public.admin_set_premium(uuid,boolean)') is null
+     or to_regprocedure('public.admin_set_role(uuid,public.user_role)') is null then
+    raise exception 'Faltan las funciones del panel de administración. Aplica la migración 0033.';
+  end if;
+
   if (
     select count(*)
     from information_schema.columns

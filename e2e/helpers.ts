@@ -233,6 +233,37 @@ export async function getLegalAcceptances(userId: string): Promise<
   }>
 }
 
+export async function promoteAdmin(
+  userId: string,
+  role: 'admin' | 'super_admin' = 'super_admin',
+): Promise<void> {
+  const env = readEnv()
+  const baseUrl = env.SUPABASE_URL
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SERVICE_ROLE_KEY
+
+  if (!baseUrl || !serviceKey) {
+    throw new Error('Faltan SUPABASE_URL o SERVICE_ROLE_KEY en .env')
+  }
+
+  const response = await fetch(
+    `${baseUrl}/rest/v1/profiles?id=eq.${userId}`,
+    {
+      method: 'PATCH',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({ role }),
+    },
+  )
+
+  if (!response.ok) {
+    throw new Error(`No pudimos promover la cuenta: ${response.status}`)
+  }
+}
+
 export async function setPerformanceMode(
   userId: string,
   mode: 'auto' | 'fast' | 'detailed',
