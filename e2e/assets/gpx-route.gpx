@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Nortia E2E" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <name>Ruta GPX de prueba</name>
+    <time>2026-12-12T10:00:00Z</time>
+  </metadata>
+  <trk>
+    <name>Ruta GPX de prueba</name>
+    <type>walking</type>
+    <trkseg>
+      <trkpt lat="24.1426" lon="-110.3128">
+        <ele>100</ele>
+        <time>2026-12-12T10:00:00Z</time>
+      </trkpt>
+      <trkpt lat="24.1432" lon="-110.3118">
+        <ele>105</ele>
+        <time>2026-12-12T10:01:00Z</time>
+      </trkpt>
+      <trkpt lat="24.1438" lon="-110.3108">
+        <ele>108</ele>
+        <time>2026-12-12T10:02:00Z</time>
+      </trkpt>
+      <trkpt lat="24.1444" lon="-110.3098">
+        <ele>112</ele>
+        <time>2026-12-12T10:03:00Z</time>
+      </trkpt>
+    </trkseg>
+  </trk>
+</gpx>

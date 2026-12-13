@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Nortia E2E" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <name>Solo un punto</name>
+  </metadata>
+  <wpt lat="24.1426" lon="-110.3128">
+    <name>Un punto</name>
+  </wpt>
+</gpx>

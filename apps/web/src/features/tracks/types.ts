@@ -5,6 +5,7 @@ export type TrackElevationPoint = {
   lat: number
   ele: number | null
   d: number
+  t?: string | null
 }
 
 export type LocalTrackStatus = 'pending' | 'syncing' | 'failed'

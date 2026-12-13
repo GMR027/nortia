@@ -160,6 +160,7 @@ export function useTrackRecorder() {
         lat: current.lat,
         ele: altitude,
         distanceM: distanceRef.current,
+        t: new Date(position.timestamp || Date.now()).toISOString(),
       },
     ]
 

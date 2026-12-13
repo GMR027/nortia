@@ -195,7 +195,9 @@ recuperación de contraseña. No se envía nada a Internet.
    batería. Si no hay internet, el recorrido se guarda en el dispositivo y se
    sincroniza al reconectar. La lista muestra distancia, duración, ascenso,
    fecha y estado **Pendiente / Sincronizado**. El detalle `/tracks/:id`
-   incluye el trazado coloreado por pendiente y un gráfico de elevación.
+   incluye el trazado coloreado por pendiente, un gráfico de elevación y la
+   exportación a GPX. En `/tracks/import` puedes importar un `.gpx`, revisar sus
+   estadísticas y guardarlo como recorrido.
 
    **Notificaciones.** La campana del mapa muestra los avisos sin leer y se
    actualiza sola cuando llega uno nuevo. El panel agrupa por fecha y filtra
@@ -553,7 +555,8 @@ respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
 | `/places/:id/edit` | Dueño del lugar | Editar los datos del lugar. |
 | `/tracks` | Cuenta verificada | Lista de recorridos locales y sincronizados. |
 | `/tracks/record` | Cuenta verificada | Grabar con pausa, reanudación, elevación y ahorro de batería. |
-| `/tracks/:id` | Cuenta verificada | Detalle con polyline por pendiente y perfil de elevación. |
+| `/tracks/import` | Cuenta verificada | Importar GPX con validación, resumen y guardado offline. |
+| `/tracks/:id` | Cuenta verificada | Detalle con polyline por pendiente, perfil de elevación y exportación GPX. |
 | `/register` | Sin cuenta | Crear cuenta con correo y contraseña. |
 | `/verify` | Sin verificar | Explica el correo, reenvía el enlace y recibe la confirmación. |
 | `/login` | Sin cuenta | Entrar. |
@@ -1046,7 +1049,8 @@ privacidad de escritorio, privacidad móvil, acerca de escritorio, acerca de
 móvil, vista de maniobra con preview de escritorio, vista de maniobra con
 preview móvil, ajustes del marcador de escritorio, ajustes del marcador móvil,
 grabar recorrido de escritorio, grabar recorrido móvil, detalle de recorrido de
-escritorio y detalle de recorrido móvil.
+escritorio, detalle de recorrido móvil, importar GPX de escritorio y importar
+GPX móvil.
 
 La clave de Stitch **no se usa dentro de la app**. Vive en la configuración del
 servidor MCP de tu editor. En `.env` guardamos una copia de referencia:
@@ -1368,7 +1372,8 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   `idb-keyval`, los borradores migrados, las fotos solo locales, la cola de
   tracks, la agregación del indicador y el filtro de persistencia de consultas.
   Para tracks prueba la geometría Turf, el ascenso con histéresis, los niveles
-  de pendiente, el perfil de elevación y la normalización del trazado.
+  de pendiente, el perfil de elevación, la normalización del trazado y el
+  round-trip GPX con metadata, elevación y tiempos.
   Para los estilos prueba la jerarquía amarilla, las capas de etiquetas, el
   cielo/luz, los edificios y el halo de ruta. Para notificaciones prueba la
   agrupación por fecha, el contador sin leer, el filtrado por categorías
@@ -1377,7 +1382,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   descarte y las ventanas de fechas; para versiones prueba la comparación
   numérica, las betas y el umbral de actualización; para legal prueba la
   selección de la versión vigente y los documentos pendientes de aceptar. Son
-  **162 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  **168 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
   encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
@@ -1424,7 +1429,9 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   comprueba que una foto añadida sin red se encola, que el indicador muestra el
   pendiente, que se sube al reconectar, que una foto **Solo local** no se sube,
   que recargar sin internet mantiene los lugares persistidos y que un recorrido
-  grabado sin red se sincroniza después. Para notificaciones inserta avisos con
+  grabado sin red se sincroniza después. También importa y exporta GPX, revisa
+  archivos inválidos y comprueba que el mismo GPX conserva puntos y
+  estadísticas. Para notificaciones inserta avisos con
   la llave de servicio y comprueba que el badge sube sin recargar, que se puede
   filtrar por categoría, que marcar todas actualiza `read_at`, que desactivar
   una categoría la oculta de la bandeja y del contador, y que el push se
@@ -1445,7 +1452,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
   ebici avisa sin bloquear. También recorre el shell de Ajustes en escritorio y
   móvil, guarda rendimiento, accesibilidad y privacidad, y comprueba que el
-  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico. Son **64 pruebas E2E**. Para
+  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. Son **65 pruebas E2E**. Para
   ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera

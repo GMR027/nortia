@@ -49,8 +49,9 @@ móvil con menú abierto**, **Ajustes · Rendimiento** (escritorio y móvil),
 (escritorio y móvil), **Ajustes · Privacidad** (escritorio y móvil) y
 **Ajustes · Acerca de** (escritorio y móvil), **Ajustes · Vista de maniobra
 con preview** (escritorio y móvil), **Ajustes · Marcador con imagen
-personalizada** (escritorio y móvil), **Grabar recorrido** (escritorio y móvil)
-y **Detalle de recorrido** (escritorio y móvil).
+personalizada** (escritorio y móvil), **Grabar recorrido** (escritorio y móvil),
+**Detalle de recorrido** (escritorio y móvil) e **Importar GPX** (escritorio y
+móvil).
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.

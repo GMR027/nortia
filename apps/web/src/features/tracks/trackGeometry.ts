@@ -7,6 +7,7 @@ export type ElevationSample = {
   lat: number
   ele: number | null
   distanceM: number
+  t?: string | null
 }
 
 export type SlopeLevel = 'flat' | 'moderate' | 'steep' | 'unknown'
@@ -17,15 +18,20 @@ const ASCENT_THRESHOLD_M = 2
 export function buildElevationProfile(
   samples: ElevationSample[],
 ): TrackElevationPoint[] {
-  return samples.map((sample) => ({
-    lng: sample.lng,
-    lat: sample.lat,
-    ele:
-      sample.ele !== null && Number.isFinite(sample.ele)
-        ? Math.round(sample.ele * 10) / 10
-        : null,
-    d: Math.max(0, Math.round(sample.distanceM * 10) / 10),
-  }))
+  return samples.map((sample) => {
+    const point: TrackElevationPoint = {
+      lng: sample.lng,
+      lat: sample.lat,
+      ele:
+        sample.ele !== null && Number.isFinite(sample.ele)
+          ? Math.round(sample.ele * 10) / 10
+          : null,
+      d: Math.max(0, Math.round(sample.distanceM * 10) / 10),
+    }
+
+    if (sample.t) point.t = sample.t
+    return point
+  })
 }
 
 export function parseElevationProfile(value: unknown): TrackElevationPoint[] {
@@ -41,6 +47,11 @@ export function parseElevationProfile(value: unknown): TrackElevationPoint[] {
       const d = Number(row.d)
       const ele =
         row.ele === null || row.ele === undefined ? null : Number(row.ele)
+      const t =
+        typeof row.t === 'string' &&
+        !Number.isNaN(new Date(row.t).getTime())
+          ? row.t
+          : null
 
       if (
         !Number.isFinite(lng) ||
@@ -51,12 +62,14 @@ export function parseElevationProfile(value: unknown): TrackElevationPoint[] {
         return null
       }
 
-      return {
+      const point: TrackElevationPoint = {
         lng,
         lat,
         ele,
         d: Math.max(0, d),
       }
+      if (t) point.t = t
+      return point
     })
     .filter((item): item is TrackElevationPoint => item !== null)
 }

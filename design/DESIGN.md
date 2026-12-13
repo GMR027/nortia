@@ -322,6 +322,9 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Pantalla encendida: la persona puede activar **Mantener pantalla encendida** (Wake Lock). Si lo desactiva, cambia de app o el sistema duerme la página, la grabación se pausa y se reanuda al volver. Una PWA no puede garantizar GPS con la pantalla apagada.
 - `/tracks/:id` muestra el trazado en un mini-mapa Mercedes. Cada segmento se colorea por pendiente: verde llano, ámbar moderado y rojo pronunciado, con leyenda textual. El gráfico de elevación usa Recharts y carga de forma diferida.
 - Si no hay red, el track queda **Pendiente** en IndexedDB y se sincroniza al reconectar; luego aparece **Sincronizado**.
+- **Exportar GPX** está en el detalle. Genera `<nombre>.gpx` con metadata, `<trk>`, `<trkseg>` y `<trkpt>` con `<ele>` y `<time>`. Los tracks antiguos sin hora por punto usan horas interpoladas.
+- **Importar GPX** vive en `/tracks/import`: acepta `.gpx`, drag & drop, parsea con `gpx-parser-builder`, rechaza archivos sin `<trk>` o con más de **100 000 puntos** y muestra un resumen editable antes de guardar.
+- El round-trip conserva puntos, altitudes, horas, nombre y modo; la distancia y el ascenso se recalculan con las mismas funciones. La importación offline queda pendiente y se sincroniza después.
 - Estados con texto además del color, botones de 44 px, foco visible y mensajes amables.
 
 ## 7. Accesibilidad

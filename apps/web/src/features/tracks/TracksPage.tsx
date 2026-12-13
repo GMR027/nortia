@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Clock3,
+  FileUp,
   MapPin,
   Mountain,
   Navigation,
@@ -170,10 +171,14 @@ export function TracksPage() {
           </p>
         ) : null}
 
-        <div className="mt-6">
+        <div className="mt-6 flex flex-wrap gap-3">
           <Link to="/tracks/record" className={primaryButtonClass}>
             <Navigation aria-hidden="true" size={19} />
             {t('tracks:recordTitle')}
+          </Link>
+          <Link to="/tracks/import" className={secondaryButtonClass}>
+            <FileUp aria-hidden="true" size={18} />
+            {t('tracks:importTitle')}
           </Link>
         </div>
 

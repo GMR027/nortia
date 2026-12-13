@@ -1,9 +1,10 @@
-import { lazy, Suspense, useMemo } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   ArrowLeft,
   Clock3,
+  Download,
   MapPin,
   Mountain,
   TrendingUp,
@@ -13,6 +14,12 @@ import { FullPageLoading } from '../../components/FullPageLoading'
 import { useOfflinePlaces } from '../places/OfflinePlacesContext'
 import { formatDistance, formatDuration } from '../routing/format'
 import { useTracks } from './api'
+import {
+  GpxError,
+  downloadGpx,
+  exportGpx,
+  gpxFileName,
+} from './gpx'
 import { parseElevationProfile } from './trackGeometry'
 import { TrackPolyline } from './TrackPolyline'
 import type { TrackElevationPoint, TrackMode } from './types'
@@ -44,6 +51,7 @@ export function TrackDetailPage() {
   const local = localTracks.find((track) => track.id === id)
   const server = (tracksQuery.data ?? []).find((track) => track.id === id)
   const track = local ?? server
+  const [exportError, setExportError] = useState<string | null>(null)
 
   const profile: TrackElevationPoint[] = useMemo(() => {
     if (local) return local.elevationProfile ?? []
@@ -93,6 +101,31 @@ export function TrackDetailPage() {
         : t('tracks:pending')
     : t('tracks:synced')
   const hasElevation = profile.some((point) => point.ele !== null)
+  const endedAt =
+    'endedAt' in track ? track.endedAt : track.ended_at
+
+  const handleExportGpx = () => {
+    setExportError(null)
+
+    try {
+      const content = exportGpx({
+        name,
+        mode,
+        startedAt,
+        endedAt,
+        distanceM: distance,
+        durationS: duration,
+        elevationProfile: profile,
+      })
+      downloadGpx(content, gpxFileName(name))
+    } catch (error) {
+      setExportError(
+        error instanceof GpxError && error.code === 'gpxNoPoints'
+          ? 'gpxExportNoData'
+          : 'gpxExportError',
+      )
+    }
+  }
 
   return (
     <main className="min-h-dvh bg-map-primary px-4 py-6 text-map-text sm:px-6">
@@ -118,16 +151,36 @@ export function TrackDetailPage() {
               {trackDate(startedAt, locale)}
             </p>
           </div>
-          <span
-            className={`rounded-full border px-3 py-1 text-sm font-semibold ${
-              local
-                ? 'border-warning/50 bg-warning/10 text-warning'
-                : 'border-success/40 bg-success/10 text-success'
-            }`}
-          >
-            {status}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="export-gpx"
+              onClick={handleExportGpx}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border bg-map-primary px-3 text-sm font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <Download aria-hidden="true" size={17} />
+              {t('tracks:exportGpx')}
+            </button>
+            <span
+              className={`rounded-full border px-3 py-1 text-sm font-semibold ${
+                local
+                  ? 'border-warning/50 bg-warning/10 text-warning'
+                  : 'border-success/40 bg-success/10 text-success'
+              }`}
+            >
+              {status}
+            </span>
+          </div>
         </header>
+
+        {exportError ? (
+          <p
+            role="alert"
+            className="mt-4 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-base leading-snug text-danger"
+          >
+            {t(`tracks:${exportError}`)}
+          </p>
+        ) : null}
 
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-map-border bg-map-elevated p-4 shadow-panel">

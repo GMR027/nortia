@@ -55,6 +55,7 @@ import { WhatsNewPage } from './features/versions/WhatsNewPage'
 import { UpdateRequiredModal } from './features/versions/UpdateRequiredModal'
 import { TracksPage } from './features/tracks/TracksPage'
 import { TrackRecordPage } from './features/tracks/TrackRecordPage'
+import { TrackImportPage } from './features/tracks/TrackImportPage'
 import { TrackDetailPage } from './features/tracks/TrackDetailPage'
 import { JunctionViewPreferencesProvider } from './features/navigation/JunctionViewPreferencesContext'
 import { UserPreferencesProvider } from './features/settings/UserPreferencesContext'
@@ -137,6 +138,16 @@ export default function App() {
                         <RequireAuth>
                           <OnboardingGuard>
                             <TrackRecordPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/tracks/import"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <TrackImportPage />
                           </OnboardingGuard>
                         </RequireAuth>
                       }
