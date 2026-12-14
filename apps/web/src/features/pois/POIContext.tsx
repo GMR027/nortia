@@ -4,10 +4,10 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { useMap } from '../map/MapContext'
 import { useMapPreferences } from '../map/MapPreferencesContext'
 import { usePerformanceProfile } from '../performance/usePerformanceProfile'
@@ -18,6 +18,15 @@ import {
   usePOICategories,
 } from './categories'
 import { fetchPOIs } from './overpass'
+import {
+  bboxKey,
+  cachedPoisForBounds,
+  hasFreshCoverage,
+  loadPoiCache,
+  padBBox,
+  savePoiCacheEntry,
+  shiftBBox,
+} from './poiCache'
 import type { BBox, POI, POICategory } from './types'
 
 type POIContextValue = {
@@ -56,22 +65,56 @@ export function POIProvider({ children }: { children: ReactNode }) {
 
   const categories = categoriesQuery.data ?? FALLBACK_POI_CATEGORIES
   const activeCategorySlugs = useMemo(
-    () => activeLayers.filter((slug) => categories.some((item) => item.slug === slug)),
+    () =>
+      activeLayers.filter((slug) =>
+        categories.some((item) => item.slug === slug),
+      ),
     [activeLayers, categories],
   )
   const activeCategories = useMemo(
-    () => categories.filter((category) => activeCategorySlugs.includes(category.slug)),
+    () =>
+      categories.filter((category) =>
+        activeCategorySlugs.includes(category.slug),
+      ),
     [categories, activeCategorySlugs],
   )
 
-  const [bbox, setBbox] = useState<BBox | null>(null)
+  const [viewport, setViewport] = useState<BBox | null>(null)
   const [zoom, setZoom] = useState(0)
+  const [pois, setPois] = useState<POI[]>(EMPTY_POIS)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(false)
+  const [cacheReady, setCacheReady] = useState(false)
+  const [reloadToken, setReloadToken] = useState(0)
   const [selectedPOI, setSelectedPOI] = useState<POI | null>(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
 
+  const lastCenterRef = useRef<{ lng: number; lat: number } | null>(null)
+  const panDirectionRef = useRef<'north' | 'south' | 'east' | 'west' | null>(
+    null,
+  )
+  const fetchControllerRef = useRef<AbortController | null>(null)
+  const prefetchControllerRef = useRef<AbortController | null>(null)
+  const prefetchTimerRef = useRef<number | null>(null)
+  const forceRefreshRef = useRef(false)
+  const lastSlugKeyRef = useRef('')
+
+  const limit = profile === 'high' ? 150 : 50
+  const fetchLimit = Math.min(500, limit * 3)
+  const slugKey = useMemo(
+    () => [...activeCategorySlugs].sort().join(','),
+    [activeCategorySlugs],
+  )
+  const viewportKey = viewport ? bboxKey(viewport) : ''
+  const queryEnabled =
+    Boolean(map) &&
+    Boolean(viewport) &&
+    zoom >= 10 &&
+    activeCategories.length > 0
+
   useEffect(() => {
     if (!map) {
-      setBbox(null)
+      setViewport(null)
       setZoom(0)
       return
     }
@@ -80,7 +123,24 @@ export function POIProvider({ children }: { children: ReactNode }) {
 
     const update = () => {
       const bounds = map.getBounds()
-      setBbox([
+      const center = map.getCenter()
+      const previous = lastCenterRef.current
+
+      if (previous) {
+        const deltaLng = center.lng - previous.lng
+        const deltaLat = center.lat - previous.lat
+        if (
+          Math.abs(deltaLng) > Math.abs(deltaLat) &&
+          Math.abs(deltaLng) > 0.00001
+        ) {
+          panDirectionRef.current = deltaLng > 0 ? 'east' : 'west'
+        } else if (Math.abs(deltaLat) > 0.00001) {
+          panDirectionRef.current = deltaLat > 0 ? 'north' : 'south'
+        }
+      }
+
+      lastCenterRef.current = { lng: center.lng, lat: center.lat }
+      setViewport([
         roundCoordinate(bounds.getWest()),
         roundCoordinate(bounds.getSouth()),
         roundCoordinate(bounds.getEast()),
@@ -91,7 +151,7 @@ export function POIProvider({ children }: { children: ReactNode }) {
 
     const schedule = () => {
       if (timer !== null) window.clearTimeout(timer)
-      timer = window.setTimeout(update, 500)
+      timer = window.setTimeout(update, 250)
     }
 
     update()
@@ -105,37 +165,162 @@ export function POIProvider({ children }: { children: ReactNode }) {
     }
   }, [map])
 
-  const limit = profile === 'high' ? 150 : 50
-  const queryEnabled =
-    Boolean(map) &&
-    Boolean(bbox) &&
-    zoom >= 10 &&
-    activeCategories.length > 0 &&
-    limit > 0
+  useEffect(() => {
+    let active = true
+    void loadPoiCache().then(() => {
+      if (active) setCacheReady(true)
+    })
 
-  const bboxKey = bbox ? bbox.join(',') : ''
-  const slugKey = [...activeCategorySlugs].sort().join(',')
+    return () => {
+      active = false
+    }
+  }, [])
 
-  const poisQuery = useQuery({
-    queryKey: ['pois', bboxKey, slugKey, limit],
-    queryFn: ({ signal }) =>
-      fetchPOIs(bbox as BBox, activeCategories, signal, limit),
-    enabled: queryEnabled,
-    staleTime: 5 * 60_000,
-    gcTime: 15 * 60_000,
-    retry: 2,
-    retryDelay: (attempt) => Math.min(1_000 * 2 ** attempt, 8_000),
-    refetchOnWindowFocus: false,
-  })
+  useEffect(() => {
+    if (!cacheReady || !queryEnabled || !viewport) {
+      fetchControllerRef.current?.abort()
+      if (prefetchTimerRef.current !== null) {
+        window.clearTimeout(prefetchTimerRef.current)
+        prefetchTimerRef.current = null
+      }
+      setLoading(false)
+      setError(false)
+      setPois(EMPTY_POIS)
+      return
+    }
 
-  const pois = useMemo(
-    () => (queryEnabled ? (poisQuery.data?.pois ?? EMPTY_POIS) : EMPTY_POIS),
-    [queryEnabled, poisQuery.data],
+    const currentViewport = viewport
+    const padded = padBBox(currentViewport, 0.25)
+    const cached = cachedPoisForBounds(currentViewport, slugKey, limit)
+    const force = forceRefreshRef.current
+    forceRefreshRef.current = false
+
+    if (lastSlugKeyRef.current !== slugKey) {
+      lastSlugKeyRef.current = slugKey
+      if (cached.length === 0) setPois(EMPTY_POIS)
+    }
+
+    if (hasFreshCoverage(padded, slugKey, limit) && !force) {
+      fetchControllerRef.current?.abort()
+      setPois(cached)
+      setLoading(false)
+      setError(false)
+      return
+    }
+
+    if (cached.length > 0) {
+      setPois(cached)
+    }
+
+    fetchControllerRef.current?.abort()
+    const controller = new AbortController()
+    fetchControllerRef.current = controller
+    setLoading(true)
+    setError(false)
+
+    void (async () => {
+      try {
+        const result = await fetchPOIs(
+          padded,
+          activeCategories,
+          controller.signal,
+          fetchLimit,
+        )
+        if (controller.signal.aborted) return
+
+        await savePoiCacheEntry({
+          bbox: padded,
+          categoryKey: slugKey,
+          limit,
+          pois: result.pois,
+        })
+        if (controller.signal.aborted) return
+
+        setPois(cachedPoisForBounds(currentViewport, slugKey, limit))
+        setLoading(false)
+        setError(false)
+
+        if (
+          profile !== 'low' &&
+          typeof navigator !== 'undefined' &&
+          navigator.onLine
+        ) {
+          prefetchTimerRef.current = window.setTimeout(() => {
+            const neighbor = shiftBBox(
+              padded,
+              panDirectionRef.current ?? 'east',
+              0.65,
+            )
+            if (hasFreshCoverage(neighbor, slugKey, limit)) return
+            if (prefetchControllerRef.current) return
+
+            const prefetchController = new AbortController()
+            prefetchControllerRef.current = prefetchController
+            void fetchPOIs(
+              neighbor,
+              activeCategories,
+              prefetchController.signal,
+              fetchLimit,
+            )
+              .then((prefetched) =>
+                savePoiCacheEntry({
+                  bbox: neighbor,
+                  categoryKey: slugKey,
+                  limit,
+                  pois: prefetched.pois,
+                }),
+              )
+              .catch(() => {
+                // La precarga es best-effort; la vista actual ya está resuelta.
+              })
+              .finally(() => {
+                prefetchControllerRef.current = null
+              })
+          }, 1_200)
+        }
+      } catch {
+        if (controller.signal.aborted) return
+        setError(true)
+        setLoading(false)
+      }
+    })()
+
+    return () => {
+      controller.abort()
+      prefetchControllerRef.current?.abort()
+      prefetchControllerRef.current = null
+      if (prefetchTimerRef.current !== null) {
+        window.clearTimeout(prefetchTimerRef.current)
+        prefetchTimerRef.current = null
+      }
+    }
+  }, [
+    activeCategories,
+    cacheReady,
+    fetchLimit,
+    limit,
+    profile,
+    queryEnabled,
+    reloadToken,
+    slugKey,
+    viewportKey,
+  ])
+
+  useEffect(
+    () => () => {
+      fetchControllerRef.current?.abort()
+      prefetchControllerRef.current?.abort()
+      if (prefetchTimerRef.current !== null) {
+        window.clearTimeout(prefetchTimerRef.current)
+      }
+    },
+    [],
   )
 
   const retry = useCallback(() => {
-    void poisQuery.refetch()
-  }, [poisQuery.refetch])
+    forceRefreshRef.current = true
+    setReloadToken((current) => current + 1)
+  }, [])
 
   useEffect(() => {
     if (!selectedPOI) return
@@ -179,8 +364,8 @@ export function POIProvider({ children }: { children: ReactNode }) {
       resetFilters,
       pois,
       count: pois.length,
-      loading: queryEnabled && poisQuery.isFetching,
-      error: queryEnabled && poisQuery.isError,
+      loading: queryEnabled && loading,
+      error: queryEnabled && error,
       retry,
       zoomTooFar: Boolean(map) && zoom > 0 && zoom < 10,
       profile,
@@ -197,10 +382,10 @@ export function POIProvider({ children }: { children: ReactNode }) {
       toggleLayer,
       clearFilters,
       resetFilters,
-      queryEnabled,
       pois,
-      poisQuery.isFetching,
-      poisQuery.isError,
+      queryEnabled,
+      loading,
+      error,
       retry,
       map,
       zoom,

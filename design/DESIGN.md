@@ -325,6 +325,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - **Exportar GPX** está en el detalle. Genera `<nombre>.gpx` con metadata, `<trk>`, `<trkseg>` y `<trkpt>` con `<ele>` y `<time>`. Los tracks antiguos sin hora por punto usan horas interpoladas.
 - **Importar GPX** vive en `/tracks/import`: acepta `.gpx`, drag & drop, parsea con `gpx-parser-builder`, rechaza archivos sin `<trk>` o con más de **100 000 puntos** y muestra un resumen editable antes de guardar.
 - El round-trip conserva puntos, altitudes, horas, nombre y modo; la distancia y el ascenso se recalculan con las mismas funciones. La importación offline queda pendiente y se sincroniza después.
+- **Lugares casi instantáneos:** los POIs se guardan en una caché espacial de IndexedDB durante 24 h. Al mover el mapa, los marcadores de la zona cacheada aparecen de inmediato y Overpass actualiza en segundo plano; una zona vecina se precarga cuando el mapa queda quieto. Los perfiles siguen mostrando como máximo 50 o 150 marcadores.
 - Estados con texto además del color, botones de 44 px, foco visible y mensajes amables.
 
 ## 7. Panel de administración

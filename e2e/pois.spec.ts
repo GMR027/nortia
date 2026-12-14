@@ -281,6 +281,9 @@ test('lugares: los grupos se abren al acercarse y el mapa se actualiza', async (
     )
     .toBeGreaterThan(zoomBefore + 2)
 
+  // Esperamos a que termine la precarga de la zona vecina y comprobamos que
+  // un desplazamiento pequeño se resuelve desde la caché espacial.
+  await page.waitForTimeout(2_000)
   const requestsBeforeDrag = requests.length
   const canvas = await page.locator('.maplibregl-canvas').boundingBox()
   expect(canvas).not.toBeNull()
@@ -289,12 +292,12 @@ test('lugares: los grupos se abren al acercarse y el mapa se actualiza', async (
   const centerY = (canvas?.y ?? 0) + (canvas?.height ?? 0) / 2
   await page.mouse.move(centerX, centerY)
   await page.mouse.down()
-  await page.mouse.move(centerX + 140, centerY + 90, { steps: 6 })
+  await page.mouse.move(centerX + 80, centerY + 50, { steps: 6 })
   await page.mouse.up()
 
-  await expect
-    .poll(() => requests.length, { timeout: 20_000 })
-    .toBeGreaterThan(requestsBeforeDrag)
+  await page.waitForTimeout(1_500)
+  expect(requests).toHaveLength(requestsBeforeDrag)
+  await expect(placesButton).toContainText('3')
 })
 
 test('lugares: el perfil rápido limita a 50 y el detallado llega a 60', async ({ page }) => {
@@ -303,8 +306,8 @@ test('lugares: el perfil rápido limita a 50 y el detallado llega a 60', async (
   const elements: OverpassElement[] = Array.from({ length: 60 }, (_, index) => ({
     type: 'node' as const,
     id: 100 + index,
-    lat: 24.06 + (index % 10) * 0.015,
-    lon: -110.35 + Math.floor(index / 10) * 0.014,
+    lat: 24.13 + (index % 10) * 0.0015,
+    lon: -110.32 + Math.floor(index / 10) * 0.0014,
     tags: { amenity: 'fuel', name: `Gasolinera ${index + 1}` },
   }))
   const requests = await mockOverpass(page, elements)
@@ -315,7 +318,7 @@ test('lugares: el perfil rápido limita a 50 y el detallado llega a 60', async (
     name: 'Abrir filtros de lugares',
   })
   await expect(placesButton).toContainText('50', { timeout: 20_000 })
-  expect(requests.some((body) => body.includes('out center tags 50'))).toBe(true)
+  expect(requests.some((body) => body.includes('out center tags 150'))).toBe(true)
 
   await page.evaluate(() => {
     localStorage.setItem('nortia.performance.mode', 'detailed')
@@ -325,7 +328,7 @@ test('lugares: el perfil rápido limita a 50 y el detallado llega a 60', async (
   await expect(placesButton).toContainText('60', { timeout: 20_000 })
   await expect
     .poll(
-      () => requests.some((body) => body.includes('out center tags 150')),
+      () => requests.some((body) => body.includes('out center tags 450')),
       { timeout: 20_000 },
     )
     .toBe(true)

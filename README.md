@@ -955,13 +955,16 @@ activa el relieve; el estilo y el relieve se guardan en `user_settings`, y los
 invitados los recuerdan solo en su navegador.
 
 **Lugares.** `fetchPOIs()` construye una consulta Overpass con
-`poi_categories.osm_tags` y pide solo las categorías activas. Los resultados se
-guardan 5 minutos con TanStack Query, se agrupan con radio 50 hasta el zoom 15 y
-se limitan a **150** en perfil alto y **50** en medio/bajo. El panel de filtros
-usa `user_settings.active_layers` para las cuentas y
-`nortia.map.preferences` para invitados. La ficha del lugar muestra nombre,
-categoría, dirección y el botón **Guardar lugar**; los invitados ven el aviso
-para crear cuenta y las cuentas verificadas pasan al formulario de lugar.
+`poi_categories.osm_tags` y pide las categorías activas de un área ampliada un
+50 % alrededor del viewport. Los resultados se guardan en una **caché espacial
+en IndexedDB** durante 24 horas y se muestran al instante si la zona ya está
+cacheada; después se actualizan en segundo plano. La app precarga una zona
+vecina cuando el mapa queda quieto. Los marcadores se agrupan con radio 50 hasta
+el zoom 15 y se muestran como máximo **150** en perfil alto y **50** en
+medio/bajo. El panel de filtros usa `user_settings.active_layers` para las
+cuentas y `nortia.map.preferences` para invitados. La ficha del lugar muestra
+nombre, categoría, dirección y el botón **Guardar lugar**; los invitados ven el
+aviso para crear cuenta y las cuentas verificadas pasan al formulario de lugar.
 
 **Lugares guardados y fotos.** La ruta `/places` lista los lugares de la cuenta
 con sus favoritos, etiquetas y fotos. El formulario usa un mini-mapa para elegir
@@ -1442,7 +1445,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   descarte y las ventanas de fechas; para versiones prueba la comparación
   numérica, las betas y el umbral de actualización; para legal prueba la
   selección de la versión vigente y los documentos pendientes de aceptar. Son
-  **172 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  **174 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
   encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
