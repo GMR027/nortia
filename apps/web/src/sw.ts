@@ -1,20 +1,26 @@
-// Service worker mínimo de Nortia.
-// Guarda el shell de la app para poder recargar sin internet. Las teselas del
-// mapa viven en Cache API y se leen con el protocolo nortia://, no aquí.
-const SHELL_VERSION = 'v1'
-const SHELL_CACHE = `nortia-shell-${SHELL_VERSION}`
+/// <reference lib="webworker" />
+
+import {
+  cleanupOutdatedCaches,
+  createHandlerBoundToURL,
+  precacheAndRoute,
+} from 'workbox-precaching'
+import { NavigationRoute, registerRoute } from 'workbox-routing'
+
+declare const self: ServiceWorkerGlobalScope & {
+  __WB_MANIFEST: Array<unknown>
+}
+
+const DEV = import.meta.env.DEV
+const SHELL_CACHE = 'nortia-shell-v2'
 const SHELL_URLS = ['/', '/index.html', '/favicon.svg']
 const MAX_SHELL_URLS = 400
-// El mismo service worker sirve para dos cosas: guardar el shell (cache=1) y
-// recibir push (cache=0). El modo push no intercepta la red ni cachea Vite.
-const CACHE_ENABLED =
-  new URL(self.location.href).searchParams.get('cache') !== '0'
 
-function isSameOrigin(url) {
+function isSameOrigin(url: URL): boolean {
   return url.origin === self.location.origin
 }
 
-function isPrivateApi(pathname) {
+function isPrivateApi(pathname: string): boolean {
   return (
     pathname.startsWith('/valhalla') ||
     pathname.startsWith('/rest/') ||
@@ -25,12 +31,12 @@ function isPrivateApi(pathname) {
   )
 }
 
-function isPiper(pathname) {
+function isPiper(pathname: string): boolean {
   return pathname.startsWith('/piper/')
 }
 
-async function cacheUrls(urls) {
-  if (!CACHE_ENABLED) return
+async function cacheUrls(urls: string[]): Promise<void> {
+  if (!DEV) return
 
   const cache = await caches.open(SHELL_CACHE)
   const unique = [...new Set(urls)]
@@ -43,11 +49,13 @@ async function cacheUrls(urls) {
       }
     })
     .filter(
-      (url) =>
-        url &&
-        isSameOrigin(url) &&
-        !isPiper(url.pathname) &&
-        !isPrivateApi(url.pathname),
+      (url): url is URL =>
+        Boolean(
+          url &&
+            isSameOrigin(url) &&
+            !isPiper(url.pathname) &&
+            !isPrivateApi(url.pathname),
+        ),
     )
     .slice(0, MAX_SHELL_URLS)
 
@@ -63,19 +71,40 @@ async function cacheUrls(urls) {
   )
 }
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    (async () => {
-      await cacheUrls(SHELL_URLS)
-      await self.skipWaiting()
-    })(),
+if (!DEV) {
+  precacheAndRoute(self.__WB_MANIFEST as never)
+  cleanupOutdatedCaches()
+  registerRoute(
+    new NavigationRoute(createHandlerBoundToURL('/index.html'), {
+      denylist: [
+        /^\/rest\//,
+        /^\/auth\//,
+        /^\/storage\//,
+        /^\/realtime/,
+        /^\/functions\//,
+        /^\/valhalla/,
+      ],
+    }),
   )
+}
+
+self.addEventListener('install', (event) => {
+  if (DEV) {
+    event.waitUntil(
+      (async () => {
+        await cacheUrls(SHELL_URLS)
+        await self.skipWaiting()
+      })(),
+    )
+  } else {
+    event.waitUntil(self.skipWaiting())
+  }
 })
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      if (CACHE_ENABLED) {
+      if (DEV) {
         const keys = await caches.keys()
         await Promise.all(
           keys
@@ -92,25 +121,29 @@ self.addEventListener('activate', (event) => {
 })
 
 self.addEventListener('message', (event) => {
-  if (!CACHE_ENABLED) return
+  if (!DEV) return
   if (event.data?.type !== 'cache-shell') return
   const urls = Array.isArray(event.data.urls) ? event.data.urls : []
   event.waitUntil(cacheUrls(urls))
 })
 
 self.addEventListener('fetch', (event) => {
-  if (!CACHE_ENABLED) return
+  if (!DEV) return
   const request = event.request
   if (request.method !== 'GET') return
 
-  let url
+  let url: URL
   try {
     url = new URL(request.url)
   } catch {
     return
   }
 
-  if (!isSameOrigin(url) || isPiper(url.pathname) || isPrivateApi(url.pathname)) {
+  if (
+    !isSameOrigin(url) ||
+    isPiper(url.pathname) ||
+    isPrivateApi(url.pathname)
+  ) {
     return
   }
 
@@ -160,13 +193,30 @@ self.addEventListener('fetch', (event) => {
 // Notificaciones push
 // ─────────────────────────────────────────────────────────────
 
+type PushPayload = {
+  title?: unknown
+  body?: unknown
+  action_url?: unknown
+  url?: unknown
+  tag?: unknown
+  notificationId?: unknown
+}
+
+type PushEventLike = Event & {
+  data?: {
+    json: () => unknown
+    text: () => string
+  }
+}
+
 self.addEventListener('push', (event) => {
-  let payload = {}
+  const pushEvent = event as PushEventLike
+  let payload: PushPayload = {}
 
   try {
-    payload = event.data?.json() ?? {}
+    payload = (pushEvent.data?.json() ?? {}) as PushPayload
   } catch {
-    payload = { body: event.data?.text() ?? '' }
+    payload = { body: pushEvent.data?.text() ?? '' }
   }
 
   const title = typeof payload.title === 'string' ? payload.title : 'Nortia'
@@ -178,8 +228,8 @@ self.addEventListener('push', (event) => {
         : '/map'
   const options = {
     body: typeof payload.body === 'string' ? payload.body : '',
-    icon: '/favicon.svg',
-    badge: '/favicon.svg',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
     tag: typeof payload.tag === 'string' ? payload.tag : 'nortia',
     data: {
       url: actionUrl,
@@ -193,9 +243,12 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
 
-  let target
+  let target: URL
   try {
-    target = new URL(event.notification.data?.url || '/map', self.location.origin)
+    target = new URL(
+      event.notification.data?.url || '/map',
+      self.location.origin,
+    )
   } catch {
     target = new URL('/map', self.location.origin)
   }
@@ -216,8 +269,7 @@ self.addEventListener('notificationclick', (event) => {
           try {
             if ('focus' in client) await client.focus()
           } catch {
-            // Algunos navegadores no dejan enfocar sin un gesto real; la
-            // navegación a la ruta sigue siendo lo importante.
+            // Algunos navegadores no dejan enfocar sin un gesto real.
           }
           if ('navigate' in client) {
             await client.navigate(target.href)

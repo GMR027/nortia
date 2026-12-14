@@ -537,5 +537,22 @@
   "aboutSupportNote": "Este buzón es de la instalación local de Nortia.",
   "navSupport": "Soporte",
   "aboutSupportCta": "Abrir soporte",
-  "aboutSupportCtaBody": "Crea un ticket y sigue su estado sin salir de Nortia."
+  "aboutSupportCtaBody": "Crea un ticket y sigue su estado sin salir de Nortia.",
+  "aboutInstallTitle": "Instalar aplicación",
+  "aboutInstallBody": "Lleva Nortia a tu pantalla de inicio y úsala como una app.",
+  "aboutInstallInstalledTitle": "Nortia está instalada",
+  "aboutInstallInstalledBody": "Ya puedes abrirla desde tu pantalla de inicio o menú de aplicaciones.",
+  "aboutInstallAvailableTitle": "Instala Nortia",
+  "aboutInstallAvailableMobile": "Accede al mapa con un toque desde tu pantalla de inicio.",
+  "aboutInstallAvailableDesktop": "Abre Nortia en su propia ventana, sin la barra del navegador.",
+  "aboutInstallButton": "Instalar Nortia",
+  "aboutInstallDismissed": "Puedes instalarla cuando quieras desde este mismo botón.",
+  "aboutInstallIosTitle": "Instalar en iPhone o iPad",
+  "aboutInstallIosStep1": "Abre esta página en Safari.",
+  "aboutInstallIosStep2": "Toca el botón Compartir.",
+  "aboutInstallIosStep3": "Elige «Añadir a pantalla de inicio».",
+  "aboutInstallHintMobileTitle": "Añádela a tu pantalla de inicio",
+  "aboutInstallHintMobileBody": "Abre el menú de tu navegador y busca «Instalar aplicación» o «Añadir a pantalla de inicio».",
+  "aboutInstallHintDesktopTitle": "Instálala desde Chrome o Edge",
+  "aboutInstallHintDesktopBody": "Busca el icono de instalar en la barra de direcciones o en el menú del navegador."
 }

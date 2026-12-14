@@ -3,6 +3,7 @@ import {
   registerPushSubscription,
 } from './api'
 import { base64UrlToUint8Array } from './pushCodec'
+import { ensureServiceWorker } from '../offline/serviceWorker'
 
 export type PushStatus = {
   supported: boolean
@@ -39,8 +40,9 @@ async function ensurePushServiceWorker(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration()
   if (existing) return existing
 
-  await navigator.serviceWorker.register('/sw.js?cache=0')
-  return navigator.serviceWorker.ready
+  const registration = await ensureServiceWorker()
+  if (!registration) throw new Error('push_unsupported')
+  return registration
 }
 
 export async function getPushStatus(): Promise<PushStatus> {

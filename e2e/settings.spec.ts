@@ -359,3 +359,42 @@ test('ajustes: almacenamiento usa fotos y descargas reales', async ({ page }) =>
     if (userId) await deleteUser(userId)
   }
 })
+
+test('pwa: el botón de instalar aparece y cambia al estado instalado', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const email = `settings-pwa-${Date.now()}@nortia.local`
+  let userId: string | null = null
+
+  try {
+    userId = await createConfirmedUser(email, PASSWORD)
+    await login(page, email)
+    await page.goto('/settings/about')
+
+    const card = page.getByTestId('install-card')
+    await expect(card).toBeVisible()
+
+    await page.evaluate(() => {
+      const event = new Event('beforeinstallprompt', {
+        cancelable: true,
+      }) as Event & {
+        prompt?: () => Promise<void>
+        userChoice?: Promise<{ outcome: 'accepted'; platform: string }>
+      }
+      event.prompt = async () => {}
+      event.userChoice = Promise.resolve({
+        outcome: 'accepted',
+        platform: 'web',
+      })
+      window.dispatchEvent(event)
+    })
+
+    await expect(card).toHaveAttribute('data-install-state', 'available')
+    await page.getByRole('button', { name: 'Instalar Nortia' }).click()
+    await expect(card).toHaveAttribute('data-install-state', 'installed')
+    await expect(page.getByText('Nortia está instalada')).toBeVisible()
+  } finally {
+    if (userId) await deleteUser(userId)
+  }
+})

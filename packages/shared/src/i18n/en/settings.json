@@ -537,5 +537,22 @@
   "aboutSupportNote": "This mailbox belongs to the local Nortia installation.",
   "navSupport": "Support",
   "aboutSupportCta": "Open support",
-  "aboutSupportCtaBody": "Create a ticket and follow its status without leaving Nortia."
+  "aboutSupportCtaBody": "Create a ticket and follow its status without leaving Nortia.",
+  "aboutInstallTitle": "Install app",
+  "aboutInstallBody": "Add Nortia to your home screen and use it like an app.",
+  "aboutInstallInstalledTitle": "Nortia is installed",
+  "aboutInstallInstalledBody": "Open it from your home screen or app menu.",
+  "aboutInstallAvailableTitle": "Install Nortia",
+  "aboutInstallAvailableMobile": "Reach the map in one tap from your home screen.",
+  "aboutInstallAvailableDesktop": "Open Nortia in its own window, without the browser bar.",
+  "aboutInstallButton": "Install Nortia",
+  "aboutInstallDismissed": "You can install it whenever you want from this button.",
+  "aboutInstallIosTitle": "Install on iPhone or iPad",
+  "aboutInstallIosStep1": "Open this page in Safari.",
+  "aboutInstallIosStep2": "Tap the Share button.",
+  "aboutInstallIosStep3": "Choose “Add to Home Screen”.",
+  "aboutInstallHintMobileTitle": "Add it to your home screen",
+  "aboutInstallHintMobileBody": "Open your browser menu and look for “Install app” or “Add to Home Screen”.",
+  "aboutInstallHintDesktopTitle": "Install it from Chrome or Edge",
+  "aboutInstallHintDesktopBody": "Look for the install icon in the address bar or the browser menu."
 }

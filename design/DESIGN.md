@@ -4,7 +4,7 @@
 > Proyecto: `projects/12199248311642043325` · Sistema: `assets/14975675800963080260`
 > Pantallas: `projects/816058515176461134` · Sistema: `assets/a304e3be7aed44a4bde12ae51f5b3c34`
 
-**Versión:** 1.3
+**Versión:** 1.4
 
 ## 1. Dirección
 
@@ -353,7 +353,18 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - **Admin:** el detalle muestra el número, la descripción, el adjunto, la asignación, el estado y el campo **Respuesta al usuario**, que es la respuesta visible en Mis tickets.
 - Los adjuntos viven en el bucket privado `_support`, con máximo 10 MB y tipos JPEG, PNG, WebP, PDF y texto. El dueño y el admin pueden leerlos; ninguna otra cuenta.
 
-## 9. Accesibilidad
+## 9. PWA e instalación
+
+- **Icono:** cuadrado navy con rosa de los vientos ámbar; la aguja norte integra una N. Versión normal 192/512 y maskable 512 con zona segura. Apple touch icon 180.
+- **Manifest:** nombre **Nortia · Mapas y navegación**, nombre corto **Nortia**, `start_url` `/map`, `display` standalone, fondo y tema navy, accesos directos a Mapa y Soporte.
+- **Acerca de · Instalar aplicación:** tarjeta con icono de 64 px, título, descripción y botón ámbar **Instalar Nortia** cuando `beforeinstallprompt` está disponible.
+- **Estado instalado:** tarjeta verde con check y texto **Nortia está instalada**; no se ofrece instalar de nuevo.
+- **iPhone/iPad:** en lugar del botón, tres pasos numerados con el icono Compartir y la instrucción **Añadir a pantalla de inicio**.
+- **Navegadores sin prompt:** texto que indica abrir el menú del navegador y buscar **Instalar aplicación** o **Añadir a pantalla de inicio**.
+- **Service worker:** precache Workbox del shell, fallback SPA y conservación de push y notificaciones. En desarrollo solo se registra con `?sw=1`.
+- **Actualizaciones:** `autoUpdate`; los recursos antiguos se limpian y la app toma el control al activarse.
+
+## 10. Accesibilidad
 
 - Contraste mínimo AA: 4.5:1 para texto normal y 3:1 para texto grande.
 - Foco visible siempre: anillo de 2 px #9cc4ff y separación de 2 px.
@@ -363,19 +374,19 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Respetar prefers-reduced-motion; en gama baja, desactivar animaciones.
 - Mensajes amables: explicar qué pasó y qué puede hacer la persona; nunca mostrar códigos técnicos.
 
-## 10. Movimiento
+## 11. Movimiento
 
 - Cambios de estado: 150 ms ease-out.
 - Paneles y hojas: 250 ms ease-out.
 - Sin rebotes, sin giros, sin destellos.
 - En gama media o baja: solo fundidos de opacidad; en gama baja, sin animación.
 
-## 11. Sí y no
+## 12. Sí y no
 
 Sí: fondos profundos, un acento amarillo, texto grande, bordes finos, iconos con etiqueta, espacio en blanco.
 No: degradados llamativos, neón, sombras de color, más de dos acentos, iconos sin texto, letra pequeña, amarillo como fondo extenso.
 
-## 12. Implementación
+## 13. Implementación
 
 - Los valores viven en tokens CSS con prefijo `--nortia-`.
 - Tailwind expone clases semánticas: `bg-map-primary`, `bg-map-surface`, `text-map-text`, `text-mercedes-accent`, `border-map-border`, `ring-focus`.

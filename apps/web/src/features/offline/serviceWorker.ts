@@ -1,3 +1,14 @@
+import { registerSW } from 'virtual:pwa-register'
+
+let registrationPromise: Promise<ServiceWorkerRegistration | null> | null =
+  null
+
+function supported(): boolean {
+  return (
+    typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+  )
+}
+
 function shellUrls(): string[] {
   const resources = performance
     .getEntriesByType('resource')
@@ -12,10 +23,44 @@ function shellUrls(): string[] {
   ]
 }
 
+async function sendShellUrls(
+  registration: ServiceWorkerRegistration | null,
+): Promise<void> {
+  if (!registration || !import.meta.env.DEV) return
+
+  await navigator.serviceWorker.ready
+  const target =
+    registration.active ?? navigator.serviceWorker.controller
+  target?.postMessage({
+    type: 'cache-shell',
+    urls: shellUrls(),
+  })
+}
+
 /**
- * El shell solo se registra en producción. En desarrollo se activa con
- * `?sw=1` para la prueba E2E de recarga sin internet.
+ * Registra el service worker de la PWA. En producción se hace en cuanto carga
+ * la app; en desarrollo solo si la URL lleva ?sw=1, para no interferir con HMR.
  */
+export function ensureServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  if (!supported()) return Promise.resolve(null)
+
+  if (!registrationPromise) {
+    registrationPromise = new Promise((resolve) => {
+      registerSW({
+        immediate: true,
+        onRegisteredSW(_url, registration) {
+          resolve(registration ?? null)
+        },
+        onRegisterError() {
+          resolve(null)
+        },
+      })
+    })
+  }
+
+  return registrationPromise
+}
+
 export function registerOfflineServiceWorker(): void {
   if (
     typeof navigator === 'undefined' ||
@@ -31,29 +76,27 @@ export function registerOfflineServiceWorker(): void {
 
   if (!enabled) return
 
-  window.addEventListener('load', () => {
+  const start = () => {
     void (async () => {
       try {
-        const registration = await navigator.serviceWorker.register(
-          import.meta.env.PROD ? '/sw.js' : '/sw.js?cache=1',
-        )
-        await navigator.serviceWorker.ready
+        const registration = await ensureServiceWorker()
+        await sendShellUrls(registration)
 
-        const send = () => {
-          const target =
-            registration.active ?? navigator.serviceWorker.controller
-          target?.postMessage({
-            type: 'cache-shell',
-            urls: shellUrls(),
-          })
+        if (import.meta.env.DEV && registration) {
+          const send = () => {
+            void sendShellUrls(registration)
+          }
+          navigator.serviceWorker.addEventListener('controllerchange', send)
         }
-
-        send()
-        window.addEventListener('load', send)
-        navigator.serviceWorker.addEventListener('controllerchange', send)
       } catch {
         // Sin service worker el mapa sigue funcionando con la app abierta.
       }
     })()
-  })
+  }
+
+  if (document.readyState === 'complete') {
+    start()
+  } else {
+    window.addEventListener('load', start, { once: true })
+  }
 }

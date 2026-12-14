@@ -7,9 +7,11 @@ import './index.css'
 import App from './App'
 import { registerOfflineProtocol } from './features/offline/protocol'
 import { registerOfflineServiceWorker } from './features/offline/serviceWorker'
+import { initInstallPrompt } from './features/pwa/useInstallPrompt'
 
 registerOfflineProtocol()
 registerOfflineServiceWorker()
+initInstallPrompt()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -175,8 +175,8 @@ recuperación de contraseña. No se envía nada a Internet.
    dispositivo. La cuota es de **200 MB** en perfil rápido, **500 MB** en
    equilibrado y **1 GB** en detallado; una región no puede superar **500 MB**.
    Sin internet, el mapa cambia solo al modo offline y muestra el banner
-   **“Modo offline activo”**. Al recargar, un service worker mínimo abre la app
-   y el mapa desde la caché.
+   **“Modo offline activo”**. Al recargar, el service worker de la PWA abre la
+   app y el mapa desde la caché.
 
    **Datos sin conexión.** Los lugares creados sin internet se guardan en el
    dispositivo y se suben al reconectar. Las fotos añadidas a un lugar existente
@@ -219,6 +219,15 @@ recuperación de contraseña. No se envía nada a Internet.
    bucket privado `_support`. Al enviarlo verás su número y podrás seguir su
    estado y las respuestas del equipo en `/support/tickets`. Cuando el equipo
    marca el ticket como resuelto o cerrado, recibes una notificación.
+
+   **PWA instalable.** Nortia incluye manifest, iconos, service worker Workbox
+   y `autoUpdate`. En **Ajustes → Acerca de** aparece **Instalar Nortia** cuando
+   Chrome o Edge ofrecen `beforeinstallprompt`; en iPhone/iPad se muestran los
+   pasos para **Añadir a pantalla de inicio**. Instalada abre en ventana
+   standalone y el shell sigue disponible sin conexión. La app detecta
+   `isPWA`, `isMobile` e `isDesktop` para adaptar el aviso. Para probarla como
+   instalación real, ejecuta `pnpm build` y abre el preview de `@nortia/web`
+   en Chrome o Edge.
 
    **Notificaciones.** La campana del mapa muestra los avisos sin leer y se
    actualiza sola cuando llega uno nuevo. El panel agrupa por fecha y filtra
@@ -834,9 +843,10 @@ al mapa.
 - La descarga incluye vector z6–14, satélite z6–13, relieve z6–14 y glifos. Se
   muestra el tamaño estimado y se bloquea si supera **500 MB** o la cuota del
   perfil (200/500/1000 MB). Un fallo limpia la caché parcial.
-- Un **service worker mínimo** guarda el shell de la app para recargar sin
-  internet. No cachea Supabase, Valhalla, Overpass ni `/piper/`. La app abre con
-  los datos locales aunque las consultas de perfil tarden o fallen.
+- El **service worker de la PWA** precarga con Workbox el shell de la app para
+  recargar sin internet. No cachea Supabase, Valhalla, Overpass ni `/piper/`; el
+  mapa offline sigue usando su propia Cache API. La app abre con los datos
+  locales aunque las consultas de perfil tarden o fallen.
 - Sin conexión, el mapa cambia al estilo offline y muestra el banner
   **“Modo offline activo”**; al volver la red, recupera el estilo normal.
 - Los borradores de lugar guardan solo ids de fotos; los blobs viven en una cola
@@ -1432,7 +1442,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   descarte y las ventanas de fechas; para versiones prueba la comparación
   numérica, las betas y el umbral de actualización; para legal prueba la
   selección de la versión vigente y los documentos pendientes de aceptar. Son
-  **170 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  **172 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
   encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
@@ -1502,7 +1512,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
   ebici avisa sin bloquear. También recorre el shell de Ajustes en escritorio y
   móvil, guarda rendimiento, accesibilidad y privacidad, y comprueba que el
-  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. También comprueba el acceso restringido del panel, las métricas, la búsqueda y el detalle de usuarios, Premium y roles, la auditoría con filtros, el borrado en cascada, la publicación legal con re-aceptación, el editor Markdown, la publicación de versiones, la cola de moderación, los tickets, el baneo temporal y el formulario de soporte con adjunto. Son **70 pruebas E2E**. Para
+  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. También comprueba el acceso restringido del panel, las métricas, la búsqueda y el detalle de usuarios, Premium y roles, la auditoría con filtros, el borrado en cascada, la publicación legal con re-aceptación, el editor Markdown, la publicación de versiones, la cola de moderación, los tickets, el baneo temporal, el formulario de soporte con adjunto y el prompt de instalación PWA. Son **71 pruebas E2E**. Para
   ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera

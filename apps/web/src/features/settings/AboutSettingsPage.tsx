@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ExternalLink, LifeBuoy, Mail, Megaphone, Sparkles } from 'lucide-react'
 import { APP_VERSION } from '../../lib/version'
 import { LEGAL_TYPES, legalTypeToSlug } from '../legal/types'
+import { InstallPromptCard } from '../pwa/InstallPromptCard'
 import { SettingsHeader, SettingsSection } from './SettingsUI'
 
 const SUPPORT_EMAIL = 'soporte@nortia.local'
@@ -63,6 +64,13 @@ export function AboutSettingsPage() {
                 className="shrink-0 text-map-muted"
               />
             </Link>
+          </SettingsSection>
+
+          <SettingsSection
+            title={t('settings:aboutInstallTitle')}
+            description={t('settings:aboutInstallBody')}
+          >
+            <InstallPromptCard />
           </SettingsSection>
 
           <SettingsSection
