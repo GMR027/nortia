@@ -112,10 +112,11 @@ recuperación de contraseña. No se envía nada a Internet.
 
    **Lugares cercanos.** El botón **Lugares** abre los filtros. Al inicio se
    muestran gasolineras y hospitales; al mover el mapa se buscan lugares de las
-   categorías activas. Toca un marcador para ver su ficha, la dirección y el
-   botón **Guardar lugar**. Los grupos amarillos con número se abren al
-   acercarte. Los filtros quedan en tu cuenta o, si eres invitado, en este
-   navegador.
+   categorías activas. Toca un marcador para ver su ficha, la dirección y los
+   botones **Calcular ruta** y **Guardar lugar**. Si tocas un punto sin marcador,
+   aparece **Punto seleccionado** con su propia acción **Calcular ruta**. Los
+   grupos amarillos con número se abren al acercarte. Los filtros quedan en tu
+   cuenta o, si eres invitado, en este navegador.
 
    **Mis lugares.** Con una cuenta verificada, el enlace **Mis lugares** del
    mapa abre la lista. **Nuevo lugar** permite elegir el punto en un mini-mapa,
@@ -1515,7 +1516,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
   ebici avisa sin bloquear. También recorre el shell de Ajustes en escritorio y
   móvil, guarda rendimiento, accesibilidad y privacidad, y comprueba que el
-  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. También comprueba el acceso restringido del panel, las métricas, la búsqueda y el detalle de usuarios, Premium y roles, la auditoría con filtros, el borrado en cascada, la publicación legal con re-aceptación, el editor Markdown, la publicación de versiones, la cola de moderación, los tickets, el baneo temporal, el formulario de soporte con adjunto y el prompt de instalación PWA. Son **71 pruebas E2E**. Para
+  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. También comprueba el acceso restringido del panel, las métricas, la búsqueda y el detalle de usuarios, Premium y roles, la auditoría con filtros, el borrado en cascada, la publicación legal con re-aceptación, el editor Markdown, la publicación de versiones, la cola de moderación, los tickets, el baneo temporal, el formulario de soporte con adjunto y el prompt de instalación PWA y los accesos a ruta desde un lugar o un punto marcado. Son **72 pruebas E2E**. Para
   ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera

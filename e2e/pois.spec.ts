@@ -390,3 +390,44 @@ test('lugares: la cuenta guarda los filtros en active_layers', async ({ page }) 
     await clearMailFor(email)
   }
 })
+
+test('lugares: calcula ruta desde la ficha de un lugar y desde un punto marcado', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+
+  await mockOverpass(page, baseElements)
+  await prepareGuest(page)
+
+  await page.goto('/map')
+  const placesButton = page.getByRole('button', {
+    name: 'Abrir filtros de lugares',
+  })
+  await expect(placesButton).toContainText('2', { timeout: 20_000 })
+
+  const canvas = await page.locator('.maplibregl-canvas').boundingBox()
+  expect(canvas).not.toBeNull()
+  const centerX = (canvas?.x ?? 0) + (canvas?.width ?? 0) / 2
+  const centerY = (canvas?.y ?? 0) + (canvas?.height ?? 0) / 2
+
+  await page.mouse.click(centerX, centerY)
+  await expect(
+    page.getByRole('heading', { name: 'Gasolinera Centro' }),
+  ).toBeVisible()
+
+  await page.getByRole('button', { name: 'Calcular ruta', exact: true }).click()
+  const planner = page.getByRole('dialog', { name: 'Planifica tu ruta' })
+  await expect(planner).toBeVisible()
+  await expect(planner.getByRole('combobox', { name: 'Buscar Destino' })).toHaveValue('Gasolinera Centro')
+  await planner.getByRole('button', { name: 'Cerrar planificador' }).click()
+  await expect(planner).toBeHidden()
+
+  await page.mouse.click(
+    (canvas?.x ?? 0) + (canvas?.width ?? 0) * 0.72,
+    (canvas?.y ?? 0) + (canvas?.height ?? 0) * 0.72,
+  )
+  await expect(page.getByText('Punto seleccionado')).toBeVisible()
+  await page.getByRole('button', { name: 'Calcular ruta', exact: true }).click()
+  await expect(planner).toBeVisible()
+  await expect(planner.getByRole('combobox', { name: 'Buscar Destino' })).toHaveValue('Punto seleccionado')
+})

@@ -62,5 +62,6 @@
   "offlineBannerNoRegions": "Sin conexión y sin mapas descargados",
   "offlineBannerHelp": "Descarga una zona para ver el mapa sin internet.",
   "offlineBannerManage": "Gestionar",
-  "offlineBannerAction": "Descargar mapa"
+  "offlineBannerAction": "Descargar mapa",
+  "poiRoute": "Calcular ruta"
 }

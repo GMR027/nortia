@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LoaderCircle, MapPinned, Route } from 'lucide-react'
+import { LoaderCircle, MapPinned, Navigation, Route } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { INITIAL_CITY } from '@nortia/shared'
 import { LocaleSwitcher } from '@nortia/shared/i18n'
@@ -28,6 +28,7 @@ import { SavePlacePrompt, type SavePromptMode } from './SavePlacePrompt'
 function SelectionCard() {
   const { t } = useTranslation('map')
   const { selectedPoint, setSelectedPoint } = useMap()
+  const { openRouteTo } = useRoutePlanner()
 
   if (!selectedPoint) return null
 
@@ -54,6 +55,26 @@ function SelectionCard() {
           {t('selectionClose')}
         </button>
       </div>
+      <button
+        type="button"
+        onClick={() => {
+          openRouteTo({
+            id: `map-${selectedPoint.latitude.toFixed(5)}-${selectedPoint.longitude.toFixed(5)}`,
+            label: t('selectionTitle'),
+            detail: t('selectionCoordinates', {
+              lat: selectedPoint.latitude.toFixed(5),
+              lng: selectedPoint.longitude.toFixed(5),
+            }),
+            lat: selectedPoint.latitude,
+            lng: selectedPoint.longitude,
+          })
+          setSelectedPoint(null)
+        }}
+        className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-mercedes-accent px-5 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        <Navigation aria-hidden="true" size={19} />
+        {t('poiRoute')}
+      </button>
     </div>
   )
 }

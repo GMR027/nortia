@@ -4,7 +4,7 @@
 > Proyecto: `projects/12199248311642043325` · Sistema: `assets/14975675800963080260`
 > Pantallas: `projects/816058515176461134` · Sistema: `assets/a304e3be7aed44a4bde12ae51f5b3c34`
 
-**Versión:** 1.4
+**Versión:** 1.5
 
 ## 1. Dirección
 
@@ -168,7 +168,8 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Grupo (cluster): círculo amber `#f2c200` de 16–25 px según cantidad, número navy-deep, borde navy-deep de 2 px. Radio de agrupación 50 y apertura al zoom 15.
 - Límites: 150 lugares en perfil alto; 50 en medio y bajo.
 - Panel de filtros: hoja inferior en móvil (máximo 82 % de la pantalla) y panel lateral de 24 rem en escritorio; fondo `#16222e`, borde steel, filas de 48 px y casillas de 24 px con acento amber.
-- Ficha de lugar: tarjeta flotante inferior, icono de 48 px sobre amber, nombre en title, categoría en chip, dirección en texto secundario y botón principal **Guardar lugar**.
+- Ficha de lugar: tarjeta flotante inferior, icono de 48 px sobre amber, nombre en title, categoría en chip, dirección en texto secundario y dos acciones: **Calcular ruta** en amber y **Guardar lugar** con borde. En móvil se apilan.
+- Punto seleccionado: tarjeta con coordenadas, acción **Cerrar punto** y botón amber **Calcular ruta**.
 - El texto de los lugares nunca sustituye al crédito de OpenStreetMap.
 
 **Lugares guardados y fotos:**

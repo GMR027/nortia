@@ -1,15 +1,17 @@
-import { Bookmark, MapPin, X } from 'lucide-react'
+import { Bookmark, MapPin, Navigation, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useLocale } from '@nortia/shared/i18n'
 import { categoryName } from './categories'
 import { poiAddress, poiName } from './format'
 import { getPOIIcon } from './icons'
 import { usePOI } from './POIContext'
+import { useRoutePlanner } from '../routing/RoutePlannerContext'
 
 export function POICard({ onSave }: { onSave: () => void }) {
   const { t } = useTranslation('map')
   const { locale } = useLocale()
   const { selectedPOI, setSelectedPOI, categories, profile } = usePOI()
+  const { openRouteTo } = useRoutePlanner()
 
   if (!selectedPOI) return null
 
@@ -69,14 +71,33 @@ export function POICard({ onSave }: { onSave: () => void }) {
         <span>{address ?? t('poiAddressUnavailable')}</span>
       </p>
 
-      <button
-        type="button"
-        onClick={onSave}
-        className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-mercedes-accent px-5 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
-        <Bookmark aria-hidden="true" size={20} />
-        {t('poiSave')}
-      </button>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => {
+            openRouteTo({
+              id: selectedPOI.id,
+              label: name,
+              ...(address ? { detail: address } : {}),
+              lat: selectedPOI.latitude,
+              lng: selectedPOI.longitude,
+            })
+            setSelectedPOI(null)
+          }}
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-mercedes-accent px-4 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <Navigation aria-hidden="true" size={19} />
+          {t('poiRoute')}
+        </button>
+        <button
+          type="button"
+          onClick={onSave}
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-map-border bg-map-primary px-4 text-base font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <Bookmark aria-hidden="true" size={19} />
+          {t('poiSave')}
+        </button>
+      </div>
 
       <p className="mt-3 text-center text-sm leading-snug text-map-muted">
         {t('poiSource')}

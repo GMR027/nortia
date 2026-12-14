@@ -50,6 +50,7 @@ import type {
 type RoutePlannerContextValue = {
   open: boolean
   openPlanner: () => void
+  openRouteTo: (point: PlannerStop) => void
   closePlanner: () => void
   slots: StopSlot[]
   points: PlannerStop[]
@@ -494,6 +495,29 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   ])
 
   const openPlanner = useCallback(() => setOpen(true), [])
+
+  const openRouteTo = useCallback((point: PlannerStop) => {
+    requestIdRef.current += 1
+    controllerRef.current?.abort()
+    hasRouteRef.current = false
+    setSlots([
+      { id: makeId(), role: 'origin', query: '', point: null },
+      {
+        id: makeId(),
+        role: 'destination',
+        query: point.label,
+        point,
+      },
+    ])
+    setPickingStopId(null)
+    setCandidates([])
+    setSelectedIndex(0)
+    setStatus('idle')
+    setError(null)
+    setOptimized(false)
+    setOpen(true)
+  }, [])
+
   const closePlanner = useCallback(() => {
     setPickingStopId(null)
     setOpen(false)
@@ -509,6 +533,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const value: RoutePlannerContextValue = {
     open,
     openPlanner,
+    openRouteTo,
     closePlanner,
     slots,
     points,
