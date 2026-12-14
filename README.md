@@ -126,7 +126,10 @@ recuperación de contraseña. No se envía nada a Internet.
 
    **Rutas.** El botón **Ruta** abre el planificador. Busca un origen y un
    destino con autocompletado, o pulsa el **pin** de cada campo y **marca el
-   punto directamente en el mapa**. Elige **Caminar**, **Bici**, **Auto**,
+   punto directamente en el mapa**. Si llegas desde **Calcular ruta** en la
+   ficha de un lugar o en un punto marcado, el origen se rellena con **Mi
+   ubicación** y la ruta se calcula sola; si el GPS no está disponible, puedes
+   escribir el origen o marcarlo en el mapa. Elige **Caminar**, **Bici**, **Auto**,
    **Camión** o **Ebici**, añade hasta 3 paradas intermedias y pulsa **Calcular
    ruta**. La línea se dibuja en verde (caminar), azul claro (bici), azul oscuro
    (auto), ámbar oscuro (camión) o verde azulado (ebici). En auto y camión puedes
@@ -1516,7 +1519,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
   ebici avisa sin bloquear. También recorre el shell de Ajustes en escritorio y
   móvil, guarda rendimiento, accesibilidad y privacidad, y comprueba que el
-  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. También comprueba el acceso restringido del panel, las métricas, la búsqueda y el detalle de usuarios, Premium y roles, la auditoría con filtros, el borrado en cascada, la publicación legal con re-aceptación, el editor Markdown, la publicación de versiones, la cola de moderación, los tickets, el baneo temporal, el formulario de soporte con adjunto y el prompt de instalación PWA y los accesos a ruta desde un lugar o un punto marcado. Son **72 pruebas E2E**. Para
+  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. También comprueba el acceso restringido del panel, las métricas, la búsqueda y el detalle de usuarios, Premium y roles, la auditoría con filtros, el borrado en cascada, la publicación legal con re-aceptación, el editor Markdown, la publicación de versiones, la cola de moderación, los tickets, el baneo temporal, el formulario de soporte con adjunto y el prompt de instalación PWA y los accesos a ruta desde un lugar o un punto marcado, con el origen en la ubicación actual. Son **73 pruebas E2E**. Para
   ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera

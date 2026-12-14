@@ -41,6 +41,7 @@ export function RoutePlanner() {
     error,
     optimized,
     canCalculate,
+    locatingOriginId,
     vehicleProfile,
     truckConfigured,
     ebikeWarning,
@@ -180,6 +181,8 @@ export function RoutePlanner() {
                       onQueryChange={(query) => setStopQuery(slot.id, query)}
                       onSelect={(point) => selectStop(slot.id, point)}
                       autoFocus={slot.role === 'origin'}
+                      busy={slot.id === locatingOriginId}
+                      busyLabel={t('locating')}
                     />
                   </div>
 

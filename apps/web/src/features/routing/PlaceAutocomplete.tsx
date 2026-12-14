@@ -25,6 +25,8 @@ type PlaceAutocompleteProps = {
   onQueryChange: (query: string) => void
   onSelect: (point: PlannerStop) => void
   autoFocus?: boolean
+  busy?: boolean
+  busyLabel?: string
 }
 
 export function PlaceAutocomplete({
@@ -36,6 +38,8 @@ export function PlaceAutocomplete({
   onQueryChange,
   onSelect,
   autoFocus = false,
+  busy = false,
+  busyLabel,
 }: PlaceAutocompleteProps) {
   const { t } = useTranslation('routing')
   const { locale } = useLocale()
@@ -51,6 +55,14 @@ export function PlaceAutocomplete({
   useEffect(() => {
     const text = query.trim()
     setHighlighted(-1)
+
+    if (busy) {
+      setResults([])
+      setOpen(false)
+      setLoading(false)
+      setError(null)
+      return
+    }
 
     if (value && text === value.label) {
       setResults([])
@@ -113,7 +125,7 @@ export function PlaceAutocomplete({
       clearTimeout(timer)
       controller.abort()
     }
-  }, [locale, map, query, value])
+  }, [busy, locale, map, query, value])
 
   const choose = (result: GeocodeResult) => {
     onSelect({
@@ -171,13 +183,22 @@ export function PlaceAutocomplete({
       </label>
 
       <div className="mt-1 flex min-h-12 items-center gap-2 rounded-lg border border-map-border bg-map-primary px-3 transition-colors focus-within:border-mercedes-blue-gray">
-        <Search aria-hidden="true" size={18} className="shrink-0 text-map-muted" />
+        {busy ? (
+          <LoaderCircle
+            aria-hidden="true"
+            size={18}
+            className="shrink-0 animate-spin text-mercedes-accent"
+          />
+        ) : (
+          <Search aria-hidden="true" size={18} className="shrink-0 text-map-muted" />
+        )}
 
         <input
           ref={inputRef}
           id={id}
           type="text"
           role="combobox"
+          aria-busy={busy || undefined}
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"
@@ -221,7 +242,11 @@ export function PlaceAutocomplete({
         ) : null}
       </div>
 
-      {showHint ? (
+      {busy && busyLabel ? (
+        <p role="status" className="mt-1 text-sm leading-snug text-map-muted">
+          {busyLabel}
+        </p>
+      ) : showHint ? (
         <p className="mt-1 text-sm leading-snug text-map-muted">
           {t('searchHint')}
         </p>

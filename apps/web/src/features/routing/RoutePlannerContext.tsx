@@ -31,6 +31,7 @@ import {
 } from './constants'
 import { reversePlace } from './nominatim'
 import { saveNavigationSession } from '../navigation/session'
+import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { useVehicleProfile } from '../vehicle/useVehicleProfile'
 import {
   ebikeRangeWarning,
@@ -55,6 +56,7 @@ type RoutePlannerContextValue = {
   slots: StopSlot[]
   points: PlannerStop[]
   canCalculate: boolean
+  locatingOriginId: string | null
   addStop: () => void
   removeStop: (id: string) => void
   setStopQuery: (id: string, query: string) => void
@@ -111,8 +113,10 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     profile: vehicleProfile,
     loading: vehicleProfileLoading,
   } = useVehicleProfile()
+  const { preferences, updatePreferences } = useUserPreferences()
   const [open, setOpen] = useState(false)
   const [slots, setSlots] = useState<StopSlot[]>(createInitialSlots)
+  const [locatingOriginId, setLocatingOriginId] = useState<string | null>(null)
   const [mode, setMode] = useState<ActiveTravelMode>('walk')
   const [avoidTolls, setAvoidTolls] = useState(false)
   const [avoidHighways, setAvoidHighways] = useState(false)
@@ -128,6 +132,9 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const controllerRef = useRef<AbortController | null>(null)
   const hasRouteRef = useRef(false)
   const pendingCalculationRef = useRef(false)
+  const pendingAutoCalculateRef = useRef(false)
+  const locatingOriginRef = useRef<string | null>(null)
+  const locationRequestRef = useRef(0)
   const vehicleProfileLoadingRef = useRef(vehicleProfileLoading)
   vehicleProfileLoadingRef.current = vehicleProfileLoading
 
@@ -379,9 +386,19 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     vehicleProfile,
   ])
 
+  // Al abrir una ruta desde un lugar, esperamos a que el origen esté listo
+  // (ubicación actual o punto elegido) y calculamos sin pedir otro toque.
+  useEffect(() => {
+    if (!pendingAutoCalculateRef.current || !canCalculate) return
+
+    pendingAutoCalculateRef.current = false
+    calculateRef.current()
+  }, [canCalculate, pointSignature])
+
   useEffect(
     () => () => {
       controllerRef.current?.abort()
+      locationRequestRef.current += 1
     },
     [],
   )
@@ -399,6 +416,12 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const cancelLocating = useCallback(() => {
+    locationRequestRef.current += 1
+    locatingOriginRef.current = null
+    setLocatingOriginId(null)
+  }, [])
+
   const removeStop = useCallback((id: string) => {
     setSlots((current) =>
       current.filter((slot) => slot.id !== id || slot.role !== 'stop'),
@@ -406,22 +429,29 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     setPickingStopId((current) => (current === id ? null : current))
   }, [])
 
-  const setStopQuery = useCallback((id: string, query: string) => {
-    setSlots((current) =>
-      current.map((slot) =>
-        slot.id === id
-          ? {
-              ...slot,
-              query,
-              point: slot.point?.label === query ? slot.point : null,
-            }
-          : slot,
-      ),
-    )
-  }, [])
+  const setStopQuery = useCallback(
+    (id: string, query: string) => {
+      if (id === locatingOriginRef.current) cancelLocating()
+
+      setSlots((current) =>
+        current.map((slot) =>
+          slot.id === id
+            ? {
+                ...slot,
+                query,
+                point: slot.point?.label === query ? slot.point : null,
+              }
+            : slot,
+        ),
+      )
+    },
+    [cancelLocating],
+  )
 
   const selectStop = useCallback(
     (id: string, point: PlannerStop) => {
+      if (id === locatingOriginRef.current) cancelLocating()
+
       setSlots((current) =>
         current.map((slot) =>
           slot.id === id ? { ...slot, point, query: point.label } : slot,
@@ -436,7 +466,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
         })
       }
     },
-    [map],
+    [cancelLocating, map],
   )
 
   const selectCandidate = useCallback(
@@ -452,6 +482,8 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const clear = useCallback(() => {
     requestIdRef.current += 1
     controllerRef.current?.abort()
+    cancelLocating()
+    pendingAutoCalculateRef.current = false
     setSlots(createInitialSlots())
     setPickingStopId(null)
     setCandidates([])
@@ -460,11 +492,15 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     setError(null)
     setOptimized(false)
     hasRouteRef.current = false
-  }, [])
+  }, [cancelLocating])
 
-  const pickOnMap = useCallback((id: string) => {
-    setPickingStopId(id)
-  }, [])
+  const pickOnMap = useCallback(
+    (id: string) => {
+      if (id === locatingOriginRef.current) cancelLocating()
+      setPickingStopId(id)
+    },
+    [cancelLocating],
+  )
 
   const cancelPicking = useCallback(() => {
     setPickingStopId(null)
@@ -496,32 +532,110 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
 
   const openPlanner = useCallback(() => setOpen(true), [])
 
-  const openRouteTo = useCallback((point: PlannerStop) => {
-    requestIdRef.current += 1
-    controllerRef.current?.abort()
-    hasRouteRef.current = false
-    setSlots([
-      { id: makeId(), role: 'origin', query: '', point: null },
-      {
-        id: makeId(),
-        role: 'destination',
-        query: point.label,
-        point,
-      },
-    ])
-    setPickingStopId(null)
-    setCandidates([])
-    setSelectedIndex(0)
-    setStatus('idle')
-    setError(null)
-    setOptimized(false)
-    setOpen(true)
-  }, [])
+  /**
+   * Rellena el origen con la ubicación actual. Se lanza dentro del gesto del
+   * usuario (al pulsar Calcular ruta) para que el navegador permita el GPS.
+   * Si falla, el origen queda libre para escribirlo o marcarlo en el mapa.
+   */
+  const locateOrigin = useCallback(
+    (slotId: string) => {
+      locationRequestRef.current += 1
+      const requestId = locationRequestRef.current
+      locatingOriginRef.current = slotId
+      setLocatingOriginId(slotId)
+
+      const stop = () => {
+        if (requestId !== locationRequestRef.current) return
+        locatingOriginRef.current = null
+        setLocatingOriginId(null)
+      }
+
+      if (!preferences.locationConsent) {
+        stop()
+        return
+      }
+
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        stop()
+        return
+      }
+
+      try {
+        navigator.geolocation.getCurrentPosition(
+          (result) => {
+            if (requestId !== locationRequestRef.current) return
+
+            const { latitude, longitude } = result.coords
+            const origin: PlannerStop = {
+              id: `current-${latitude.toFixed(5)}-${longitude.toFixed(5)}`,
+              label: t('myLocation'),
+              detail: `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
+              lat: latitude,
+              lng: longitude,
+            }
+
+            setSlots((current) =>
+              current.map((slot) =>
+                slot.id === slotId && slot.point === null
+                  ? { ...slot, point: origin, query: origin.label }
+                  : slot,
+              ),
+            )
+            locatingOriginRef.current = null
+            setLocatingOriginId(null)
+          },
+          (problem) => {
+            if (requestId !== locationRequestRef.current) return
+
+            stop()
+            if (problem.code === problem.PERMISSION_DENIED) {
+              void updatePreferences({ locationConsent: false })
+            }
+          },
+          { enableHighAccuracy: false, maximumAge: 60_000, timeout: 8_000 },
+        )
+      } catch {
+        stop()
+      }
+    },
+    [preferences.locationConsent, t, updatePreferences],
+  )
+
+  const openRouteTo = useCallback(
+    (point: PlannerStop) => {
+      requestIdRef.current += 1
+      controllerRef.current?.abort()
+      hasRouteRef.current = false
+
+      const originId = makeId()
+      setSlots([
+        { id: originId, role: 'origin', query: '', point: null },
+        {
+          id: makeId(),
+          role: 'destination',
+          query: point.label,
+          point,
+        },
+      ])
+      setPickingStopId(null)
+      setCandidates([])
+      setSelectedIndex(0)
+      setStatus('idle')
+      setError(null)
+      setOptimized(false)
+      pendingAutoCalculateRef.current = true
+      setOpen(true)
+      locateOrigin(originId)
+    },
+    [locateOrigin],
+  )
 
   const closePlanner = useCallback(() => {
+    cancelLocating()
+    pendingAutoCalculateRef.current = false
     setPickingStopId(null)
     setOpen(false)
-  }, [])
+  }, [cancelLocating])
 
   const selectedTrip =
     candidates[selectedIndex]?.trip ?? candidates[0]?.trip ?? null
@@ -538,6 +652,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     slots,
     points,
     canCalculate,
+    locatingOriginId,
     addStop,
     removeStop,
     setStopQuery,

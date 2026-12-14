@@ -52,6 +52,9 @@ async function prepareGuest(
   }, options.performanceMode)
 }
 
+const WALK_SHAPE =
+  "ypp`m@lv}kqEaEuEmMaNsGoGsIgIoToQ_VwRgXuSuZiU{Z_VsXcTe[}U{[uUut@{j@g^mXiTsOox@om@sw@gm@yY}To\\wVup@}f@yu@ok@gs@aj@gu@}k@ch@xw@u\\uX}t@mm@iu@cj@qh@fz@gh@xy@yh@tz@yg@by@kh@|y@mh@`z@eh@vy@kHjL"
+
 const baseElements: OverpassElement[] = [
   {
     type: 'node',
@@ -430,4 +433,87 @@ test('lugares: calcula ruta desde la ficha de un lugar y desde un punto marcado'
   await page.getByRole('button', { name: 'Calcular ruta', exact: true }).click()
   await expect(planner).toBeVisible()
   await expect(planner.getByRole('combobox', { name: 'Buscar Destino' })).toHaveValue('Punto seleccionado')
+})
+
+test('lugares: al calcular ruta usa la ubicación actual como origen', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+
+  await mockOverpass(page, baseElements)
+  await prepareGuest(page)
+
+  const routeRequests: Array<Record<string, unknown>> = []
+  await page.route('**/valhalla/route**', async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}') as Record<
+      string,
+      unknown
+    >
+    routeRequests.push(body)
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        trip: {
+          locations: [
+            { lat: 24.15, lon: -110.3 },
+            { lat: 24.1426, lon: -110.3128 },
+          ],
+          legs: [
+            {
+              shape: WALK_SHAPE,
+              summary: { length: 1.2, time: 900 },
+            },
+          ],
+          summary: { length: 1.2, time: 900 },
+        },
+      }),
+    })
+  })
+
+  await page.context().grantPermissions(['geolocation'])
+  await page.context().setGeolocation({
+    latitude: 24.15,
+    longitude: -110.3,
+    accuracy: 8,
+  })
+
+  await page.goto('/map')
+  const placesButton = page.getByRole('button', {
+    name: 'Abrir filtros de lugares',
+  })
+  await expect(placesButton).toContainText('2', { timeout: 20_000 })
+
+  const canvas = await page.locator('.maplibregl-canvas').boundingBox()
+  expect(canvas).not.toBeNull()
+  await page.mouse.click(
+    (canvas?.x ?? 0) + (canvas?.width ?? 0) / 2,
+    (canvas?.y ?? 0) + (canvas?.height ?? 0) / 2,
+  )
+  await expect(
+    page.getByRole('heading', { name: 'Gasolinera Centro' }),
+  ).toBeVisible()
+
+  await page.getByRole('button', { name: 'Calcular ruta', exact: true }).click()
+  const planner = page.getByRole('dialog', { name: 'Planifica tu ruta' })
+  await expect(planner).toBeVisible()
+  await expect(
+    planner.getByRole('combobox', { name: 'Buscar Origen' }),
+  ).toHaveValue('Mi ubicación')
+  await expect(
+    planner.getByRole('combobox', { name: 'Buscar Destino' }),
+  ).toHaveValue('Gasolinera Centro')
+
+  await expect(planner.getByText('15 min')).toBeVisible({ timeout: 15_000 })
+
+  expect(routeRequests).toHaveLength(1)
+  const locations = routeRequests[0]?.locations as Array<{
+    lat: number
+    lon: number
+  }>
+  expect(locations[0].lat).toBeCloseTo(24.15, 3)
+  expect(locations[0].lon).toBeCloseTo(-110.3, 3)
+  expect(locations[1].lat).toBeCloseTo(24.1426, 3)
+  expect(locations[1].lon).toBeCloseTo(-110.3128, 3)
 })

@@ -74,7 +74,8 @@ Instalar aplicación** (escritorio y móvil), **Instalar en iPhone o iPad** y
 
 En esta ronda se actualizaron **Ficha de lugar OSM · El Tesoro** (escritorio y
 móvil) y **Punto seleccionado en el mapa**, ambos con la acción **Calcular
-ruta**.
+ruta**. El planificador añade el estado **Obteniendo tu ubicación…**, rellena
+**Mi ubicación** como origen y calcula la ruta automáticamente.
 
 1. Para una pantalla nueva, abre **Nortia · Pantallas** (o crea un proyecto),
    describe la pantalla en español y usa el sistema de Nortia para generarla.

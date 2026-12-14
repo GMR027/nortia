@@ -17,6 +17,8 @@
   "pickOnMapHint": "Tap the map to choose {{label}}.",
   "cancel": "Cancel",
   "mapPoint": "Point on the map",
+  "myLocation": "My location",
+  "locating": "Getting your location…",
   "searchHint": "Type at least 3 letters.",
   "searchNoResults": "We couldn't find places with that name.",
   "searchError": "We couldn't search for places. Try again.",

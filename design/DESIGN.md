@@ -197,6 +197,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Entrada: botón **Ruta** en la cabecera del mapa.
 - Panel lateral derecho de 26 rem en escritorio; hoja inferior de hasta 88 % en móvil. Fondo `#16222e`, borde steel, tarjetas de 16 px y tipografía Noto Sans.
 - Campos de origen, destino y hasta 3 paradas intermedias. Autocompletado con mínimo 3 letras, estados de carga, sin resultados y error.
+- Al abrir desde **Calcular ruta** (ficha de lugar o punto marcado), el origen muestra un spinner y **“Obteniendo tu ubicación…”**; al resolver se rellena como **Mi ubicación** y la ruta se calcula automáticamente. Si el GPS falla o está desactivado, el origen queda libre y no se bloquea el planificador.
 - Cada campo tiene un botón de **pin** para marcar el punto en el mapa. El panel se aparta y un aviso inferior pide tocar el mapa; al elegir, el punto se completa con búsqueda inversa de Nominatim.
 - Selector de modo en cinco botones compactos de 56 px: **Caminar** verde `#2f9e6f`, **Bici** azul claro `#38bdf8`, **Auto** azul `#1d4ed8`, **Camión** ámbar oscuro `#b45309` y **Ebici** verde azulado `#0f766e`. El activo se rellena con el color del modo; bici usa texto navy por contraste.
 - Toggles de peajes/autopistas en auto y camión; interruptor **Mantener orden** cuando hay 3 o más puntos, salvo en camión, que siempre respeta el orden.
