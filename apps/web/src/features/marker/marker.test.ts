@@ -84,6 +84,26 @@ describe('ajustes del marcador', () => {
     })
   })
 
+  it('acepta los presets de autos recortados', () => {
+    for (const preset of [
+      'car_top',
+      'suv_top',
+      'car_blue_coupe',
+      'car_red_coupe',
+      'suv_blue',
+      'bike_top',
+      'bike_basket',
+      'bike_green',
+      'bike_black',
+      'moto_top',
+      'moto_white',
+      'scooter_yellow',
+      'scooter_blue',
+    ]) {
+      expect(parseMarkerSettings({ preset }).preset).toBe(preset)
+    }
+  })
+
   it('identifica el PNG personalizado y los tipos permitidos', () => {
     expect(markerHasCustomImage(DEFAULT_MARKER_SETTINGS)).toBe(false)
     expect(

@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { LocateFixed, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import {
-  Map as MapLibreMap,
-  NavigationControl,
-  type GeoJSONSource,
-} from 'maplibre-gl'
+import { Map as MapLibreMap, NavigationControl } from 'maplibre-gl'
 import { INITIAL_VIEW } from '../../map/config'
 import { BASE_STYLES } from '../offline/styles'
 import { estimateRegionBytes } from '../offline/tiles'
@@ -22,58 +18,9 @@ type CustomRegionPickerProps = {
 
 const MIN_ZOOM = 6
 const MAX_ZOOM = 14
-const SOURCE_ID = 'nortia-offline-selection'
-
-function rectangleGeoJson(
-  start: [number, number] | null,
-  end: [number, number] | null,
-) {
-  if (!start || !end) {
-    return {
-      type: 'FeatureCollection' as const,
-      features: [],
-    }
-  }
-
-  const minLng = Math.min(start[0], end[0])
-  const maxLng = Math.max(start[0], end[0])
-  const minLat = Math.min(start[1], end[1])
-  const maxLat = Math.max(start[1], end[1])
-
-  return {
-    type: 'FeatureCollection' as const,
-    features: [
-      {
-        type: 'Feature' as const,
-        geometry: {
-          type: 'Polygon' as const,
-          coordinates: [
-            [
-              [minLng, minLat],
-              [maxLng, minLat],
-              [maxLng, maxLat],
-              [minLng, maxLat],
-              [minLng, minLat],
-            ],
-          ],
-        },
-        properties: {},
-      },
-    ],
-  }
-}
-
-function boundsFromPoints(
-  start: [number, number],
-  end: [number, number],
-): Bounds {
-  return {
-    minLng: Math.min(start[0], end[0]),
-    maxLng: Math.max(start[0], end[0]),
-    minLat: Math.min(start[1], end[1]),
-    maxLat: Math.max(start[1], end[1]),
-  }
-}
+const DEFAULT_PICKER_ZOOM = 11
+const FRAME_INSET_X = 0.14
+const FRAME_INSET_Y = 0.18
 
 export function CustomRegionPicker({
   remainingBytes,
@@ -83,10 +30,6 @@ export function CustomRegionPicker({
   const { t } = useTranslation(['settings', 'legal'])
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
-  const startRef = useRef<[number, number] | null>(null)
-  const endRef = useRef<[number, number] | null>(null)
-  const [start, setStart] = useState<[number, number] | null>(null)
-  const [end, setEnd] = useState<[number, number] | null>(null)
   const [bounds, setBounds] = useState<Bounds | null>(null)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -100,88 +43,67 @@ export function CustomRegionPicker({
       container,
       style: BASE_STYLES.mercedes,
       center: INITIAL_VIEW.center,
-      zoom: 10,
+      zoom: DEFAULT_PICKER_ZOOM,
       attributionControl: false,
       dragRotate: false,
     })
     mapRef.current = map
-    map.getCanvas().style.cursor = 'crosshair'
+    map.touchZoomRotate.disableRotation()
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
 
-    const updateSelection = (
-      nextStart: [number, number] | null,
-      nextEnd: [number, number] | null,
-    ) => {
-      const source = map.getSource(SOURCE_ID) as GeoJSONSource | undefined
-      source?.setData(rectangleGeoJson(nextStart, nextEnd))
+    let frameRequest: number | null = null
+
+    const updateBounds = () => {
+      const width = container.clientWidth
+      const height = container.clientHeight
+      if (!width || !height) return
+
+      const northWest = map.unproject([
+        width * FRAME_INSET_X,
+        height * FRAME_INSET_Y,
+      ])
+      const southEast = map.unproject([
+        width * (1 - FRAME_INSET_X),
+        height * (1 - FRAME_INSET_Y),
+      ])
+
+      setBounds({
+        minLng: Math.min(northWest.lng, southEast.lng),
+        maxLng: Math.max(northWest.lng, southEast.lng),
+        minLat: Math.min(northWest.lat, southEast.lat),
+        maxLat: Math.max(northWest.lat, southEast.lat),
+      })
     }
 
-    map.on('load', () => {
-      map.addSource(SOURCE_ID, {
-        type: 'geojson',
-        data: rectangleGeoJson(startRef.current, endRef.current),
+    const scheduleUpdate = () => {
+      if (frameRequest !== null) return
+      frameRequest = window.requestAnimationFrame(() => {
+        frameRequest = null
+        updateBounds()
       })
-      map.addLayer({
-        id: `${SOURCE_ID}-fill`,
-        type: 'fill',
-        source: SOURCE_ID,
-        paint: {
-          'fill-color': '#f2c200',
-          'fill-opacity': 0.22,
-        },
-      })
-      map.addLayer({
-        id: `${SOURCE_ID}-line`,
-        type: 'line',
-        source: SOURCE_ID,
-        paint: {
-          'line-color': '#f2c200',
-          'line-width': 2,
-        },
-      })
-    })
-
-    const onClick = (event: { lngLat: { lng: number; lat: number } }) => {
-      const point: [number, number] = [event.lngLat.lng, event.lngLat.lat]
-
-      if (!startRef.current || endRef.current) {
-        startRef.current = point
-        endRef.current = null
-        setStart(point)
-        setEnd(null)
-        setBounds(null)
-        updateSelection(point, null)
-        return
-      }
-
-      endRef.current = point
-      setEnd(point)
-      const next = boundsFromPoints(startRef.current, point)
-      setBounds(next)
-      updateSelection(startRef.current, point)
-      map.fitBounds(
-        [
-          [next.minLng, next.minLat],
-          [next.maxLng, next.maxLat],
-        ],
-        { padding: 48, duration: 450, maxZoom: 15 },
-      )
     }
 
-    map.on('click', onClick)
+    map.on('load', scheduleUpdate)
+    map.on('move', scheduleUpdate)
+    map.on('resize', scheduleUpdate)
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(scheduleUpdate)
+        : null
+    resizeObserver?.observe(container)
+    scheduleUpdate()
 
     return () => {
-      map.off('click', onClick)
+      if (frameRequest !== null) window.cancelAnimationFrame(frameRequest)
+      resizeObserver?.disconnect()
+      map.off('load', scheduleUpdate)
+      map.off('move', scheduleUpdate)
+      map.off('resize', scheduleUpdate)
       mapRef.current = null
       map.remove()
     }
   }, [])
-
-  useEffect(() => {
-    const map = mapRef.current
-    const source = map?.getSource(SOURCE_ID) as GeoJSONSource | undefined
-    source?.setData(rectangleGeoJson(start, end))
-  }, [end, start])
 
   const estimate = bounds
     ? estimateRegionBytes({
@@ -198,15 +120,13 @@ export function CustomRegionPicker({
   const canCreate =
     Boolean(bounds) && name.trim().length > 0 && !tooLarge && !overQuota && !busy
 
-  const reset = () => {
-    startRef.current = null
-    endRef.current = null
-    setStart(null)
-    setEnd(null)
-    setBounds(null)
-    const map = mapRef.current
-    const source = map?.getSource(SOURCE_ID) as GeoJSONSource | undefined
-    source?.setData(rectangleGeoJson(null, null))
+  const centerMap = () => {
+    setError(null)
+    mapRef.current?.easeTo({
+      center: INITIAL_VIEW.center,
+      zoom: DEFAULT_PICKER_ZOOM,
+      duration: 450,
+    })
   }
 
   const handleCreate = async () => {
@@ -262,19 +182,38 @@ export function CustomRegionPicker({
           </button>
         </div>
 
-        <p className="mt-3 text-base leading-snug text-map-muted">
-          {bounds
-            ? t('settings:offlineCustomInstruction')
-            : t('settings:offlineCustomStart')}
+        <p className="mt-3 rounded-lg border border-map-border bg-map-elevated px-3 py-2 text-sm leading-snug text-map-muted">
+          {t('settings:offlineCustomInstruction')}
         </p>
 
-        <div className="relative mt-3 overflow-hidden rounded-xl border border-map-border">
-          <div ref={containerRef} className="h-[42dvh] min-h-[16rem] w-full" />
+        <div className="relative mt-3 overflow-hidden rounded-xl border border-map-border bg-map-primary-strong">
+          <div
+            ref={containerRef}
+            className="h-[46dvh] min-h-[18rem] w-full sm:h-[26rem]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-[1]"
+          >
+            <div
+              className="absolute rounded-lg border-2 border-mercedes-accent bg-mercedes-accent/10 shadow-[0_0_0_9999px_rgba(4,12,20,0.55)]"
+              style={{
+                left: `${FRAME_INSET_X * 100}%`,
+                right: `${FRAME_INSET_X * 100}%`,
+                top: `${FRAME_INSET_Y * 100}%`,
+                bottom: `${FRAME_INSET_Y * 100}%`,
+              }}
+            >
+              <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-mercedes-accent px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-accent-contrast">
+                {t('settings:offlineCustomFrameLabel')}
+              </span>
+            </div>
+          </div>
           <a
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
             rel="noreferrer noopener"
-            className="absolute bottom-2 right-2 rounded-md border border-map-border bg-map-primary-strong/90 px-2 py-1 text-xs text-map-text underline decoration-map-muted/40 underline-offset-4"
+            className="absolute bottom-2 right-2 z-10 rounded-md border border-map-border bg-map-primary-strong/90 px-2 py-1 text-xs text-map-text underline decoration-map-muted/40 underline-offset-4"
           >
             {t('legal:osmCredit')}
           </a>
@@ -296,15 +235,20 @@ export function CustomRegionPicker({
           </label>
           <button
             type="button"
-            onClick={reset}
-            className="min-h-12 rounded-lg border border-map-border bg-map-primary px-4 text-base font-semibold text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            onClick={centerMap}
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-map-border bg-map-primary px-4 text-base font-semibold text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
+            <LocateFixed aria-hidden="true" size={18} />
             {t('settings:offlineCustomReset')}
           </button>
         </div>
 
         {bounds ? (
-          <p className="mt-3 text-base font-semibold text-map-text">
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-3 text-base font-semibold text-map-text"
+          >
             {t('settings:offlineCustomEstimate', {
               size: formatBytes(estimate),
             })}

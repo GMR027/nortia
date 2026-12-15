@@ -1,6 +1,7 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FullPageLoading } from '../../components/FullPageLoading'
+import { BrandLogo } from '../../components/BrandLogo'
 import { FALLBACK_POI_CATEGORIES, usePOICategories } from '../pois/categories'
 import { SavedPlaceForm } from './SavedPlaceForm'
 import { useSavedPlace } from './hooks'
@@ -74,9 +75,7 @@ export function PlaceFormPage() {
         </Link>
 
         <header className="mt-4">
-          <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-            Nortia
-          </p>
+          <BrandLogo size={28} />
           <h1 className="mt-2 text-title font-semibold leading-tight sm:text-headline">
             {isEdit ? t('form.editTitle') : t('form.newTitle')}
           </h1>

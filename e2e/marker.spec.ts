@@ -217,6 +217,24 @@ test('marcador: el cambio de preset se ve al instante y persiste', async ({
         .getByTestId('marker-preview')
         .getByTestId('user-marker'),
     ).toHaveAttribute('data-preset', 'car_top')
+
+    await page.getByRole('radio', { name: 'Cupé azul' }).click()
+    await expect(preview).toHaveAttribute('data-preset', 'car_blue_coupe')
+    await page.getByRole('button', { name: 'Guardar marcador' }).click()
+    await expect(
+      page.getByText('Listo. Tu marcador quedó guardado.'),
+    ).toBeVisible()
+
+    await page.reload()
+    await openMarkerSettings(page)
+    await expect(
+      page.getByRole('radio', { name: 'Cupé azul' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await expect(
+      page
+        .getByTestId('marker-preview')
+        .getByTestId('user-marker'),
+    ).toHaveAttribute('data-preset', 'car_blue_coupe')
   } finally {
     if (userId) await deleteUser(userId)
   }
@@ -346,7 +364,9 @@ test('marcador: imagen personalizada, validaciones y caché offline', async ({
     await expect(page.getByText('Sin transparencia', { exact: true })).toBeVisible()
 
     await input.setInputFiles(TRANSPARENT_MARKER)
-    await expect(page.getByText('Con transparencia')).toBeVisible()
+    await expect(
+      page.getByText('Con transparencia', { exact: true }),
+    ).toBeVisible()
     await expect(
       page.getByText(
         'Esta imagen no tiene transparencia: se verá como un cuadrado sobre el mapa. Puedes guardarla igualmente.',

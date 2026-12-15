@@ -13,6 +13,8 @@ import { useOnlineStatus } from '../offline/useOnlineStatus'
 import { SAVED_PLACE_LAYER_ID } from '../places/mapIcons'
 import { POI_CLICKABLE_LAYERS } from '../pois/layerIds'
 import { useMap } from './MapContext'
+import { applyImmersive3DStyle } from './immersiveStyle'
+import { useImmersive3D } from './useImmersive3D'
 import {
   useMapPreferences,
   type MapPreferences,
@@ -29,18 +31,24 @@ const styles: Record<MapStyleName, StyleSpecification> = {
 
 type VisualPreferences = Pick<
   MapPreferences,
-  'mapStyle' | 'hillshade' | 'is3D'
+  'mapStyle' | 'hillshade' | 'is3D' | 'immersive3D'
 >
 
 function applyPreferences(map: MapLibreMap, preferences: VisualPreferences) {
   try {
     map.easeTo({
-      pitch: preferences.is3D ? 55 : 0,
+      pitch: preferences.is3D
+        ? preferences.immersive3D
+          ? 58
+          : 55
+        : 0,
       duration: 550,
     })
   } catch {
     // La cámara puede estar inicializándose.
   }
+
+  applyImmersive3DStyle(map, preferences.mapStyle, preferences.immersive3D)
 
   try {
     if (map.getLayer('topographic-hillshade')) {
@@ -56,9 +64,16 @@ function applyPreferences(map: MapLibreMap, preferences: VisualPreferences) {
 
   try {
     if (map.getSource('terrain')) {
+      // El satélite no tiene capa vectorial de agua que cubra los bordes del
+      // DEM; con terreno, la costa se levanta como muros grises sobre el mar.
+      const terrainEnabled =
+        preferences.is3D && preferences.mapStyle !== 'satellite'
       map.setTerrain(
-        preferences.is3D
-          ? { source: 'terrain', exaggeration: 1.15 }
+        terrainEnabled
+          ? {
+              source: 'terrain',
+              exaggeration: preferences.immersive3D ? 1.3 : 1.15,
+            }
           : null,
       )
     }
@@ -78,9 +93,10 @@ export function MapView() {
   const { setMap, selectedPoint, setSelectedPoint, clickInterceptorRef } =
     useMap()
   const { mapStyle, hillshade, is3D } = useMapPreferences()
+  const { enabled: immersive3D } = useImmersive3D()
   const { t } = useTranslation('map')
 
-  preferencesRef.current = { mapStyle, hillshade, is3D }
+  preferencesRef.current = { mapStyle, hillshade, is3D, immersive3D }
   onlineRef.current = online
 
   useEffect(() => {
@@ -91,6 +107,7 @@ export function MapView() {
       mapStyle: 'mercedes' as MapStyleName,
       hillshade: false,
       is3D: false,
+      immersive3D: false,
     }
 
     const initialOnline = onlineRef.current
@@ -183,8 +200,13 @@ export function MapView() {
 
   useEffect(() => {
     if (!mapRef.current) return
-    applyPreferences(mapRef.current, { mapStyle, hillshade, is3D })
-  }, [hillshade, is3D, mapStyle])
+    applyPreferences(mapRef.current, {
+      mapStyle,
+      hillshade,
+      is3D,
+      immersive3D,
+    })
+  }, [hillshade, immersive3D, is3D, mapStyle])
 
   useEffect(() => {
     const map = mapRef.current
@@ -215,7 +237,11 @@ export function MapView() {
   }, [selectedPoint])
 
   return (
-    <div className="absolute inset-0">
+    <div
+      className="absolute inset-0"
+      data-testid="map-view"
+      data-immersive-3d={immersive3D ? 'true' : 'false'}
+    >
       <div
         ref={containerRef}
         className="h-full w-full"

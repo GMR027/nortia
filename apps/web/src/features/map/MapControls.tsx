@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePOI } from '../pois/POIContext'
 import { useMap } from './MapContext'
+import { useImmersive3D } from './useImmersive3D'
 import { useMapPreferences, type MapStyleName } from './MapPreferencesContext'
 import { CreditsDialog } from './CreditsDialog'
 
@@ -13,6 +14,7 @@ export function MapControls() {
   const { map } = useMap()
   const { selectedPOI } = usePOI()
   const { mapStyle, is3D, updatePreferences } = useMapPreferences()
+  const { enabled: immersive3D } = useImmersive3D()
   const [bearing, setBearing] = useState(0)
   const [creditsOpen, setCreditsOpen] = useState(false)
 
@@ -36,7 +38,7 @@ export function MapControls() {
   return (
     <>
       <div
-        className={`absolute right-3 top-[23rem] z-30 flex-col gap-2 sm:top-1/2 sm:-translate-y-1/2 ${
+        className={`absolute right-3 top-[24.5rem] z-30 flex-col gap-2 sm:top-1/2 sm:-translate-y-1/2 ${
           selectedPOI ? 'hidden sm:flex' : 'flex'
         }`}
       >
@@ -45,7 +47,12 @@ export function MapControls() {
           className={`${controlButtonClass} text-[0.65rem] leading-none`}
           aria-label={t('map:resetNorth')}
           title={t('map:resetNorth')}
-          onClick={() => map?.easeTo({ bearing: 0, pitch: is3D ? 55 : 0 })}
+          onClick={() =>
+            map?.easeTo({
+              bearing: 0,
+              pitch: is3D ? (immersive3D ? 58 : 55) : 0,
+            })
+          }
           disabled={!map}
         >
           <span

@@ -8,7 +8,7 @@
 
 ## 1. Dirección
 
-Nortia se siente como la navegación de un Mercedes-Benz de 2013: sobria, precisa y tranquila. La información importante aparece de inmediato; lo demás se aparta. El mapa es nocturno, con azul profundo y grises cálidos. El amarillo identifica las vías principales, secundarias y terciarias, y las acciones; la línea de ruta usa el color del modo.
+Nortia se siente como la navegación de un Mercedes-Benz de 2013: sobria, precisa y tranquila. La información importante aparece de inmediato; lo demás se aparta. El mapa es nocturno, con azul profundo y grises cálidos. El amarillo identifica las vías principales y las acciones; las secundarias usan un arena tenue y las demás vías son grises. La línea de ruta usa el color del modo.
 
 Principios:
 1. Legibilidad antes que espectáculo.
@@ -28,7 +28,7 @@ Principios:
 | mercedes-silver | #aab6c2 | Texto secundario. |
 | mercedes-mist | #d7dde2 | Texto de apoyo y etiquetas. |
 | mercedes-paper | #f4f1e8 | Texto principal. |
-| mercedes-amber | #f2c200 | Acción principal, foco, pestaña activa y vías principales, secundarias y terciarias. |
+| mercedes-amber | #f2c200 | Acción principal, foco, pestaña activa y vías principales. |
 | mercedes-amber-soft | #ffd84d | Hover y estados activos del amarillo. |
 | mercedes-blue-gray | #5c7186 | Acento moderno de UI, bordes activos. |
 | mercedes-blue-gray-soft | #8fa3b5 | Acento de texto sobre azul. |
@@ -133,7 +133,7 @@ Sombras:
 
 ## 6. Mapa
 
-Estilo **Mercedes 2013** (claro, por defecto):
+Estilo **Nortia Design** (claro, por defecto):
 
 | Uso | Hex |
 | --- | --- |
@@ -142,8 +142,8 @@ Estilo **Mercedes 2013** (claro, por defecto):
 | Costa | `#7fa9bc` |
 | Edificios | `#d8d3c7` / contorno `#b8b2a5` |
 | Vía principal | `#f2c200` / borde `#b88900` |
-| Vía secundaria | `#e0b400` / borde `#a67c00` |
-| Vía terciaria | `#d4a700` / borde `#9c7800` |
+| Vía secundaria | `#d9c393` / borde `#a99462` |
+| Vía terciaria | `#cfcfcd` / borde `#a3a3a1` |
 | Vía menor | `#c7c7c7` / borde `#a6a6a6` |
 | Vía de servicio | `#dcdcdc` |
 | Ruta (base) | `#ffd60a` / halo `#f2c200` |
@@ -152,7 +152,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 | Ruta en auto | `#1d4ed8` |
 | Etiquetas de vía | `#3b3b3b` / halo `#ffffff` |
 
-- **Noche:** fondo `#051425`, agua `#07243a`, edificios `#16222e` con contorno `#2c3a4c`, vías con la misma jerarquía amarilla y etiquetas `#d5e3fb` con halo `#051425`.
+- **Noche:** fondo `#051425`, agua `#07243a`, edificios `#16222e` con contorno `#2c3a4c`, vía principal `#f2c200`, secundaria arena tenue `#9c8c68`, terciaria `#4b5c6d` y menores `#3b4a59`/`#2f3d4b`, con etiquetas `#d5e3fb` y halo `#051425`.
 - **Satélite:** Sentinel-2 cloudless de EOX con cielo, etiquetas blancas más grandes y halo `#07111c`.
 - Ruta: color del modo, 7 px, borde blanco de 10 px y halo del mismo color de 16 px. La capa base de los estilos es ámbar; el planificador la recolorea en runtime.
 - Etiquetas de vía en cuatro capas: principal (10.5+), secundaria (11.5+), terciaria (12.5+) y menor (13.5+), con tamaños de 11 a 20 px.
@@ -160,12 +160,14 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Ubicación actual: `#9cc4ff` con halo navy-deep.
 - **3D disponible:** botón en el mapa, inicia en 2D y usa relieve AWS Terrain. Los edificios tienen relleno, contorno y extrusión con degradado vertical.
 - **Rotación activa:** la brújula vuelve al norte. El amarillo no se usa para edificios, agua ni zonas.
+- **Tamaño de marcadores:** en **Ajustes → Mapa**, deslizador de 0.5× a 2.0× en pasos de 0.1× (inicial 1.0×) con vista previa de un lugar guardado y un POI. Escala los marcadores de lugares guardados (36 px base), los POI (32 px base), el anillo de selección, los grupos y su número. Se guarda en `user_settings.map_marker_size` y en `nortia.map.preferences` para invitados.
+- **Panel superior del mapa (rediseño Stitch):** tarjeta flotante arriba a la izquierda de máximo 540 px, fondo elevado al 95 %, borde steel, radio 16 px y sombra suave. Fila superior con eyebrow ámbar, enlaces **Mis lugares** y **Recorridos**, selector de idioma con icono de globo y campana de notificaciones. Título de 22 px en negrita y subtítulo de 14 px; acciones en fila con **Guardar lugar** como CTA ámbar dominante, **Lugares** con contador y **Ruta** como botones secundarios; fila inferior separada por un divisor con saludo a la izquierda y **Ajustes** / **Salir** a la derecha. Todos los controles miden al menos 44 px y usan estados hover/foco coherentes. En móvil la navegación y utilidades caben en una fila y las acciones se envuelven sin tapar los controles del mapa.
 
 **Lugares de OpenStreetMap (POIs):**
 
-- Marcador: círculo de 32 px, fondo navy-deep `#0b1a2b`, borde amber `#f2c200` de 2 px e icono lucide amber.
-- Seleccionado: anillo amber de 3 px alrededor del marcador.
-- Grupo (cluster): círculo amber `#f2c200` de 16–25 px según cantidad, número navy-deep, borde navy-deep de 2 px. Radio de agrupación 50 y apertura al zoom 15.
+- Marcador: círculo base de 32 px (0.95× en perfil alto y 0.82× en medio/bajo), fondo navy-deep `#0b1a2b`, borde amber `#f2c200` de 2 px e icono lucide amber. Se multiplica por el **Tamaño de marcadores** (0.5×–2.0×) y se rasteriza a 64 px para no pixelar.
+- Seleccionado: anillo amber de 3 px alrededor del marcador; su radio (19 px base) escala con el tamaño de marcadores.
+- Grupo (cluster): círculo amber `#f2c200` de 16–25 px base según cantidad, número navy-deep, borde navy-deep de 2 px; radio y número escalan con el tamaño de marcadores. Radio de agrupación 50 y apertura al zoom 15.
 - Límites: 150 lugares en perfil alto; 50 en medio y bajo.
 - Panel de filtros: hoja inferior en móvil (máximo 82 % de la pantalla) y panel lateral de 24 rem en escritorio; fondo `#16222e`, borde steel, filas de 48 px y casillas de 24 px con acento amber.
 - Ficha de lugar: tarjeta flotante inferior, icono de 48 px sobre amber, nombre en title, categoría en chip, dirección en texto secundario y dos acciones: **Calcular ruta** en amber y **Guardar lugar** con borde. En móvil se apilan.
@@ -179,7 +181,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Formulario: campos de 48 px, mini-mapa de 224 px con marcador amber, etiquetas como chips, interruptor de favorito y cuadrícula de fotos de 3 columnas en móvil.
 - Fotos: máximo 10 por lugar, JPEG de 1600 px y menos de 500 KB. La galería usa cuadrícula de 3 columnas y lightbox a pantalla completa.
 - Ficha de lugar: nombre, categoría, dirección, etiquetas, favorito, editar, eliminar y galería.
-- Marcadores del mapa: favorito en amber con estrella navy; lugar normal en navy con bookmark paper; pendiente con borde amber punteado.
+- Marcadores del mapa: favorito en amber con estrella navy; lugar normal en navy con bookmark paper; pendiente con borde amber punteado. Miden 36 px base, se dibujan a 72 px y escalan de 0.5× a 2.0× según el ajuste **Tamaño de marcadores** de **Ajustes → Mapa**.
 - Los botones destructivos usan texto explícito y confirmación; nunca solo un icono.
 
 **Estados de moderación de fotos:**
@@ -210,8 +212,10 @@ Estilo **Mercedes 2013** (claro, por defecto):
 
 **Ajustes de vehículo:**
 
-- Misma cabecera y navegación de ajustes. Tarjeta **Camión** con campos de altura (m), peso (t), ancho (m) y largo (m) en dos columnas; placeholders 3.8, 12, 2.4 y 8.
-- Tarjeta **Bici eléctrica** con autonomía en km y la nota de que el aviso no bloquea la ruta.
+- Misma cabecera y navegación de ajustes. Selector **Unidad** con los cinco modos (**Caminar**, **Bici**, **Auto**, **Camión**, **Ebici**) sincronizado con el planificador de rutas mediante `?mode=` y `localStorage` (`nortia.travelMode`). Al cambiar de unidad se actualiza la tarjeta visible.
+- **Camión** muestra campos de altura (m), peso (t), ancho (m) y largo (m) en dos columnas; placeholders 3.8, 12, 2.4 y 8.
+- **Ebici** muestra autonomía en km y la nota de que el aviso no bloquea la ruta.
+- **Caminar**, **Bici** y **Auto** muestran **Sin configuración adicional** y no ofrecen guardar perfil.
 - Aviso informativo: el tráfico histórico no está disponible; los tiempos se muestran sin datos.
 - Botón **Guardar perfil** ámbar de 48 px; estados de guardado, éxito y error con texto, no solo color.
 - En móvil, campos en dos columnas compactas y navegación de ajustes desplazable.
@@ -220,8 +224,8 @@ Estilo **Mercedes 2013** (claro, por defecto):
 
 - Mapa a pantalla completa en 3D, pitch 45° y rumbo dinámico. La cámara sigue al usuario; al mover el mapa se desfija y aparece **Seguir**. El botón **2D/3D** alterna la inclinación.
 - Barra de progreso muy fina en la parte superior, ámbar `#f2c200`.
-- Tarjeta de instrucción superior: icono grande en círculo ámbar, distancia **“En 350 m”** en title, instrucción en body y vía actual en texto secundario. Fondo navy, borde steel y radio de 16 px.
-- Barra inferior fija: ETA, distancia restante, botón de voz y **Terminar**. Incluye el crédito de OpenStreetMap.
+- Tarjeta de instrucción superior inspirada en COMAND: cabecera con reloj local y nombre de la vía actual en mayúsculas (truncado con elipsis), separada por un divisor; debajo, icono grande en círculo ámbar con halo, etiqueta **Próxima maniobra**, distancia **“En 350 m”** en title e instrucción en body. Fondo navy, borde steel, radio de 16 px y `role="status"` solo en el bloque de maniobra para no anunciar el reloj.
+- Barra inferior fija: brújula circular con aguja que gira según el rumbo (al pulsarla orienta al norte o vuelve al rumbo), barra de escala dinámica en distancias redondas (m/km), bandera con distancia restante, reloj con ETA y duración, botón de voz y **Terminar**. Incluye el crédito de OpenStreetMap.
 - Aviso descartable: **“Navegación activa, consumo alto de batería”**, con icono de batería ámbar.
 - Desvío: cada 10 s se comprueba la distancia; la tarjeta **“Estás fuera de la ruta”** muestra **“Estamos calculando una ruta nueva…”** mientras recalcula sola. Si falla, **Recalcular** queda disponible y se espera 30 s antes de otro intento automático.
 - Llegada: tarjeta **“Has llegado”** con bandera.
@@ -261,7 +265,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 
 **Marcador de posición:**
 
-- Ruta `/settings/navigation/marker`; `/settings/marker` redirige. Presets SVG en `apps/web/src/assets/markers/`: **flecha**, **auto**, **camioneta**, **moto**, **bici**, **camión** y **peatón**. Además, una imagen personalizada.
+- Ruta `/settings/navigation/marker`; `/settings/marker` redirige. Presets en `apps/web/src/assets/markers/`: SVG limpio para **flecha** y **peatón**, e imágenes PNG recortadas con fondo transparente a 256 × 256 para los vehículos vistos desde arriba. Autos: **auto** blanco (`car_top`), **camioneta** plateada (`suv_top`), **cupé azul** (`car_blue_coupe`), **deportivo rojo** (`car_red_coupe`) y **SUV azul** (`suv_blue`). Bicicletas: `bike_top` naranja, `bike_basket`, `bike_green` y `bike_black`. Motos: `moto_top` azul, `moto_white`, `scooter_yellow` y `scooter_blue`. **Camión** (`truck_top`): caja blanca con cabina, deflector y tres luces ámbar tomados de la vista superior de la hoja de referencias. **Peatón** (`pedestrian`): pin de ubicación vectorizado con icono de persona en negativo, base ovalada con hueco alrededor de la punta y degradado aqua con brillo sutil. Los vehículos horizontales de las hojas originales se giraron para apuntar hacia arriba; las miniaturas llevan una sombra suave para separarlos del fondo. Además, una imagen personalizada.
 - Valores iniciales: `arrow_red`, ancla **centro**, escala **1.0** y rotación **activa**.
 - Rejilla de presets de 3 columnas en escritorio y 2 en móvil. Cada miniatura mide **64 × 64** sobre fondo Mercedes y el preset activo usa borde amarillo.
 - Preview en vivo con mini-mapa Mercedes, punto de referencia ámbar y el marcador colocado según el ancla. El rumbo se anima de **−30° a +30°**; al desactivar rotación se detiene en 0°. Respeta reducir animaciones.
@@ -300,7 +304,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 - Nueva pestaña **Sin conexión** en ajustes. Lista de zonas con nombre, tamaño estimado, versión y estado: **Pendiente**, **Descargando X %**, **Descargada**, **Error** o **Actualizar**.
 - La cuota se muestra con una barra: **200 MB** en perfil rápido, **500 MB** en equilibrado y **1 GB** en detallado. Una región no puede superar **500 MB**.
 - Botones **Descargar**, **Cancelar**, **Eliminar**, **Reintentar** y **Actualizar**. Las zonas dibujadas por la persona llevan el chip **Tu zona** y se pueden borrar.
-- **Dibujar zona** abre un modal con mapa, rectángulo ámbar semitransparente, crédito de OpenStreetMap, nombre, tamaño estimado y botón **Crear y descargar**.
+- **Seleccionar zona** abre un modal con mapa y un recuadro fijo ámbar que enmarca el área a descargar: la persona mueve y amplía el mapa para encuadrar su zona, con el tamaño estimado actualizándose en vivo, botón **Centrar mapa**, nombre y **Crear y descargar**. El resto del mapa se oscurece para dejar claro qué se descargará; crédito de OpenStreetMap visible.
 - Los datos van a **Cache API**; el estilo offline usa `nortia://` para vector, satélite, DEM y glifos. La descarga incluye z6–14 vector, z6–13 satélite, z6–14 relieve y glifos.
 - Sin conexión, el mapa cambia solo al estilo offline y muestra el banner **Modo offline activo** con enlace **Gestionar**. Si no hay zonas, el banner invita a descargar.
 - Un service worker mínimo guarda el shell para recargar sin internet; no cachea Supabase, Valhalla, Overpass ni `/piper/`.
@@ -358,7 +362,7 @@ Estilo **Mercedes 2013** (claro, por defecto):
 
 ## 9. PWA e instalación
 
-- **Icono:** cuadrado navy con rosa de los vientos ámbar; la aguja norte integra una N. Versión normal 192/512 y maskable 512 con zona segura. Apple touch icon 180.
+- **Icono:** logotipo definitivo de Nortia en cuadrado navy redondeado: monograma **N** facetado en oro, ruta luminosa cian, retícula topográfica y wordmark **NORTIA**. Versiones normales 192/512/1024 con esquinas transparentes, maskable 512/1024 con fondo navy a sangre y zona segura, Apple touch icon 180 y favicon SVG/PNG incrustando el logotipo. La misma marca aparece en acceso, onboarding, carga, ajustes, panel de administración y tarjeta de instalación.
 - **Manifest:** nombre **Nortia · Mapas y navegación**, nombre corto **Nortia**, `start_url` `/map`, `display` standalone, fondo y tema navy, accesos directos a Mapa y Soporte.
 - **Acerca de · Instalar aplicación:** tarjeta con icono de 64 px, título, descripción y botón ámbar **Instalar Nortia** cuando `beforeinstallprompt` está disponible.
 - **Estado instalado:** tarjeta verde con check y texto **Nortia está instalada**; no se ofrece instalar de nuevo.

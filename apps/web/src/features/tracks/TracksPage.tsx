@@ -13,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useLocale } from '@nortia/shared/i18n'
 import { ConfirmDialog } from '../places/ConfirmDialog'
+import { BrandLogo } from '../../components/BrandLogo'
 import { useOfflinePlaces } from '../places/OfflinePlacesContext'
 import { SyncIndicator } from '../sync/SyncIndicator'
 import { formatDistance, formatDuration } from '../routing/format'
@@ -149,9 +150,7 @@ export function TracksPage() {
 
         <header className="mt-4 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-              Nortia
-            </p>
+            <BrandLogo size={28} />
             <h1 className="mt-2 text-title font-semibold leading-tight sm:text-headline">
               {t('tracks:title')}
             </h1>

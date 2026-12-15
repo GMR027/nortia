@@ -10,7 +10,7 @@
     "terrain": {
       "type": "raster-dem",
       "tiles": [
-        "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+        "nortia-dem://terrarium/{z}/{x}/{y}.png"
       ],
       "tileSize": 256,
       "maxzoom": 15,
@@ -118,6 +118,20 @@
       }
     },
     {
+      "id": "topographic-hillshade",
+      "type": "hillshade",
+      "source": "terrain",
+      "layout": {
+        "visibility": "none"
+      },
+      "paint": {
+        "hillshade-exaggeration": 0.35,
+        "hillshade-shadow-color": "#000000",
+        "hillshade-highlight-color": "#ffffff",
+        "hillshade-accent-color": "#000000"
+      }
+    },
+    {
       "id": "water",
       "type": "fill",
       "source": "openmaptiles",
@@ -180,20 +194,6 @@
           18,
           5
         ]
-      }
-    },
-    {
-      "id": "topographic-hillshade",
-      "type": "hillshade",
-      "source": "terrain",
-      "layout": {
-        "visibility": "none"
-      },
-      "paint": {
-        "hillshade-exaggeration": 0.35,
-        "hillshade-shadow-color": "#000000",
-        "hillshade-highlight-color": "#ffffff",
-        "hillshade-accent-color": "#000000"
       }
     },
     {
@@ -369,7 +369,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#a67c00",
+        "line-color": "#a99462",
         "line-width": [
           "interpolate",
           [
@@ -412,7 +412,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#9c7800",
+        "line-color": "#a3a3a1",
         "line-width": [
           "interpolate",
           [
@@ -543,7 +543,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#e0b400",
+        "line-color": "#d9c393",
         "line-width": [
           "interpolate",
           [
@@ -584,7 +584,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#d4a700",
+        "line-color": "#cfcfcd",
         "line-width": [
           "interpolate",
           [

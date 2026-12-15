@@ -2,11 +2,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 
-const secondaryLinkClass =
-  'inline-flex min-h-11 items-center justify-center rounded-lg border border-map-border bg-map-primary px-4 text-base font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
-
-const textLinkClass =
-  'inline-flex min-h-11 items-center px-2 text-base font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 transition-colors hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+const ghostLinkClass =
+  'inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-map-muted transition-colors hover:bg-map-surface hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
 
 export function AuthMenu() {
   const { t } = useTranslation('map')
@@ -15,11 +12,14 @@ export function AuthMenu() {
 
   if (isGuest) {
     return (
-      <div className="flex flex-wrap items-center gap-2">
-        <Link to="/login" className={secondaryLinkClass}>
+      <div className="flex w-full items-center justify-end gap-0.5">
+        <Link to="/login" className={ghostLinkClass}>
           {t('authSignIn')}
         </Link>
-        <Link to="/register" className={textLinkClass}>
+        <Link
+          to="/register"
+          className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 transition-colors hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
           {t('authSignUp')}
         </Link>
       </div>
@@ -34,16 +34,22 @@ export function AuthMenu() {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="max-w-[8rem] truncate text-base text-map-muted">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+      <span className="min-w-0 max-w-full truncate text-sm text-map-muted">
         {t('greeting', { name })}
       </span>
-      <Link to="/settings/profile" className={textLinkClass}>
-        {t('settings')}
-      </Link>
-      <button type="button" className={secondaryLinkClass} onClick={() => void handleSignOut()}>
-        {t('authSignOut')}
-      </button>
+      <div className="flex items-center gap-0.5">
+        <Link to="/settings/profile" className={ghostLinkClass}>
+          {t('settings')}
+        </Link>
+        <button
+          type="button"
+          className={ghostLinkClass}
+          onClick={() => void handleSignOut()}
+        >
+          {t('authSignOut')}
+        </button>
+      </div>
     </div>
   )
 }

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocale, type Locale } from '@nortia/shared/i18n'
 import { useAuth } from '../auth/AuthContext'
 import { AuthSubmitButton } from '../auth/AuthSubmitButton'
+import { BrandLogo } from '../../components/BrandLogo'
 import { FullPageLoading } from '../../components/FullPageLoading'
 import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { supabase } from '../../lib/supabase'
@@ -44,9 +45,7 @@ function OnboardingLayout({
     <main className="grid min-h-dvh place-items-center bg-map-primary px-5 py-10 text-map-text">
       <section className="w-full max-w-lg rounded-2xl border border-map-border bg-map-elevated p-6 shadow-panel sm:p-8">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-            Nortia
-          </p>
+          <BrandLogo size={32} />
           <p className="text-base text-map-muted">{progressLabel}</p>
         </div>
 

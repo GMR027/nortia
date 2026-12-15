@@ -117,6 +117,7 @@ export function satelliteTemplate(): string {
 }
 
 export function demTemplate(): string {
-  const source = BASE_STYLES.mercedes.sources.terrain as AnySource | undefined
-  return source?.tiles?.[0] ?? DEFAULT_DEM_TEMPLATE
+  // Las descargas offline guardan el PNG original de AWS; el protocolo
+  // `nortia://` lo sanea al servirlo al mapa.
+  return DEFAULT_DEM_TEMPLATE
 }

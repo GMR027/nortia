@@ -55,10 +55,10 @@ describe('estilos del mapa', () => {
     expect(paint(mercedes, 'water-outline')['line-color']).toBe('#7fa9bc')
   })
 
-  it('Mercedes pone principal, secundaria y terciaria en amarillo y las menores en gris', () => {
+  it('Mercedes deja la vía principal en amarillo, la secundaria en arena tenue y el resto en gris', () => {
     expect(paint(mercedes, 'road-major')['line-color']).toBe('#f2c200')
-    expect(paint(mercedes, 'road-secondary')['line-color']).toBe('#e0b400')
-    expect(paint(mercedes, 'road-tertiary')['line-color']).toBe('#d4a700')
+    expect(paint(mercedes, 'road-secondary')['line-color']).toBe('#d9c393')
+    expect(paint(mercedes, 'road-tertiary')['line-color']).toBe('#cfcfcd')
     expect(JSON.stringify(paint(mercedes, 'road-minor')['line-color'])).toContain(
       '#c7c7c7',
     )
@@ -67,14 +67,14 @@ describe('estilos del mapa', () => {
     )
   })
 
-  it('Noche usa la paleta profunda y la misma jerarquía amarilla', () => {
+  it('Noche usa la paleta profunda y la misma jerarquía de vías', () => {
     expect(paint(dark, 'background')['background-color']).toBe('#051425')
     expect(paint(dark, 'water')['fill-color']).toBe('#07243a')
     expect(paint(dark, 'road-major')['line-color']).toBe('#f2c200')
-    expect(paint(dark, 'road-secondary')['line-color']).toBe('#e0b400')
-    expect(paint(dark, 'road-tertiary')['line-color']).toBe('#d4a700')
+    expect(paint(dark, 'road-secondary')['line-color']).toBe('#9c8c68')
+    expect(paint(dark, 'road-tertiary')['line-color']).toBe('#4b5c6d')
     expect(JSON.stringify(paint(dark, 'road-minor')['line-color'])).toContain(
-      '#4a5b6b',
+      '#3b4a59',
     )
   })
 
@@ -99,6 +99,24 @@ describe('estilos del mapa', () => {
     expect(
       JSON.stringify(layout(mercedes, 'road-label-minor')['text-size']),
     ).toContain('15')
+  })
+
+  it('el relieve se pide al protocolo que sanea la batimetría del DEM', () => {
+    for (const [_, style] of styles) {
+      const terrain = style.sources.terrain as { tiles?: string[] } | undefined
+      expect(terrain?.tiles?.[0]).toBe('nortia-dem://terrarium/{z}/{x}/{y}.png')
+    }
+  })
+
+  it('el relieve queda debajo del agua para no sombrear bordes costeros en 3D', () => {
+    for (const style of [mercedes, dark]) {
+      const ids = style.layers.map((item) => item.id)
+      expect(ids.indexOf('topographic-hillshade')).toBeLessThan(ids.indexOf('water'))
+    }
+    const satelliteIds = satellite.layers.map((item) => item.id)
+    expect(satelliteIds.indexOf('topographic-hillshade')).toBeLessThan(
+      satelliteIds.indexOf('satellite'),
+    )
   })
 
   it('los edificios tienen relleno, contorno y extrusión', () => {

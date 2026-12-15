@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LoaderCircle, MapPinned, Navigation, Route } from 'lucide-react'
+import { Bookmark, LoaderCircle, MapPinned, Navigation, Route } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { INITIAL_CITY } from '@nortia/shared'
 import { LocaleSwitcher } from '@nortia/shared/i18n'
@@ -79,6 +79,12 @@ function SelectionCard() {
   )
 }
 
+const panelLinkClass =
+  'inline-flex min-h-11 items-center rounded-xl px-1.5 text-[13px] font-medium text-map-muted transition-colors hover:bg-map-surface hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:px-2'
+
+const panelActionClass =
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-map-border bg-map-primary px-3 text-sm font-medium text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:px-3.5'
+
 export function MapPage() {
   const { t } = useTranslation(['map', 'places', 'routing', 'tracks'])
   const navigate = useNavigate()
@@ -139,47 +145,49 @@ export function MapPage() {
       <SavedPlacesLayer />
       <RouteLayer />
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-4 sm:justify-start sm:p-6">
-        <section className="pointer-events-auto w-full max-w-lg rounded-2xl border border-map-border bg-map-elevated/95 px-5 py-4 shadow-panel backdrop-blur">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-4 sm:justify-start sm:p-5">
+        <section className="pointer-events-auto w-full max-w-[540px] rounded-2xl border border-map-border bg-map-elevated/95 p-4 text-map-text shadow-panel backdrop-blur sm:p-5">
           <AnnouncementBanner className="mb-3" />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-base font-semibold uppercase tracking-[0.22em] text-mercedes-accent">
-              <span className="sm:hidden">Nortia</span>
-              <span className="hidden sm:inline">{t('eyebrow')}</span>
-            </p>
-            <div className="flex items-center gap-1.5">
-              <Link
-                to="/places"
-                className="inline-flex min-h-11 items-center px-1.5 text-base font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 transition-colors hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              >
-                {t('places:map.myPlaces')}
-              </Link>
-              <Link
-                to="/tracks"
-                className="inline-flex min-h-11 items-center px-1.5 text-base font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 transition-colors hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              >
-                {t('tracks:link')}
-              </Link>
+
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pb-3 sm:flex-nowrap">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 sm:gap-x-1">
+              <p className="hidden whitespace-nowrap text-xs font-semibold uppercase tracking-[0.16em] text-mercedes-accent sm:block">
+                {t('eyebrow')}
+              </p>
+              <nav aria-label={t('quickNav')} className="flex items-center">
+                <Link to="/places" className={panelLinkClass}>
+                  {t('places:map.myPlaces')}
+                </Link>
+                <Link to="/tracks" className={panelLinkClass}>
+                  {t('tracks:link')}
+                </Link>
+              </nav>
+            </div>
+            <div className="flex shrink-0 items-center gap-0.5">
               <LocaleSwitcher />
+              <NotificationBell />
             </div>
           </div>
 
-          <h1 className="mt-3 text-balance text-title font-semibold leading-tight sm:text-headline">
-            {t('title')}
-          </h1>
-          <p className="mt-2 text-body leading-relaxed text-map-muted">
-            {t('subtitle', {
-              city: INITIAL_CITY.name,
-              state: INITIAL_CITY.state,
-            })}
-          </p>
+          <div className="pb-4">
+            <h1 className="text-balance text-[1.375rem] font-bold leading-7 tracking-[-0.015em] text-map-text">
+              {t('title')}
+            </h1>
+            <p className="mt-1 text-sm leading-5 text-map-muted">
+              {t('subtitle', {
+                city: INITIAL_CITY.name,
+                state: INITIAL_CITY.state,
+              })}
+            </p>
+          </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-map-border/70 pt-4">
+          <div className="flex flex-wrap items-center gap-2 pb-4 sm:gap-2.5">
             <button
               type="button"
               onClick={handleSave}
-              className="min-h-12 rounded-lg bg-mercedes-accent px-5 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-mercedes-accent px-3.5 text-sm font-semibold text-accent-contrast shadow-sm transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:px-4"
             >
+              <Bookmark aria-hidden="true" size={18} />
               {t('savePlace')}
             </button>
 
@@ -188,9 +196,13 @@ export function MapPage() {
               onClick={openFilters}
               aria-expanded={filtersOpen}
               aria-label={t('poiOpenFilters')}
-              className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-map-border bg-map-primary px-4 text-base font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className={panelActionClass}
             >
-              <MapPinned aria-hidden="true" size={20} />
+              <MapPinned
+                aria-hidden="true"
+                size={18}
+                className="text-map-muted"
+              />
               <span>{t('poiButton')}</span>
               {loading ? (
                 <LoaderCircle
@@ -199,7 +211,7 @@ export function MapPage() {
                   className={profile === 'low' ? '' : 'animate-spin'}
                 />
               ) : count > 0 ? (
-                <span className="rounded-full bg-mercedes-accent px-2 py-0.5 text-sm font-semibold text-accent-contrast">
+                <span className="inline-flex items-center justify-center rounded-full bg-mercedes-accent px-2 py-0.5 text-[11px] font-bold leading-none text-accent-contrast">
                   {count}
                 </span>
               ) : error ? (
@@ -214,17 +226,17 @@ export function MapPage() {
               type="button"
               onClick={handleOpenPlanner}
               aria-expanded={plannerOpen}
-              className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-map-border bg-map-primary px-4 text-base font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className={panelActionClass}
             >
-              <Route aria-hidden="true" size={20} />
+              <Route aria-hidden="true" size={18} className="text-map-muted" />
               <span>{t('routing:openPlanner')}</span>
             </button>
 
-            <div className="ml-auto flex items-center gap-2">
-              <SyncIndicator />
-              <AuthMenu />
-              <NotificationBell />
-            </div>
+            <SyncIndicator />
+          </div>
+
+          <div className="border-t border-map-border/70 pt-2.5">
+            <AuthMenu />
           </div>
 
           <OfflineBanner inline />

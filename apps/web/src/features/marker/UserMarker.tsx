@@ -10,6 +10,7 @@ type UserMarkerProps = {
   position: (LatLng & { accuracy?: number }) | null
   bearing: number | null
   night: boolean
+  immersive?: boolean
 }
 
 /**
@@ -21,6 +22,7 @@ export function UserMarker({
   position,
   bearing,
   night,
+  immersive = false,
 }: UserMarkerProps) {
   const { settings, imageUrl } = useMarkerSettings()
   const markerRef = useRef<Marker | null>(null)
@@ -50,6 +52,7 @@ export function UserMarker({
         bearing={bearing}
         accuracy={position.accuracy ?? null}
         night={night}
+        immersive={immersive}
       />,
     )
 
@@ -84,13 +87,14 @@ export function UserMarker({
         bearing={bearing}
         accuracy={position?.accuracy ?? null}
         night={night}
+        immersive={immersive}
       />,
     )
 
     if (position) {
       markerRef.current?.setLngLat([position.lng, position.lat])
     }
-  }, [bearing, imageUrl, night, position, settings])
+  }, [bearing, imageUrl, immersive, night, position, settings])
 
   return null
 }

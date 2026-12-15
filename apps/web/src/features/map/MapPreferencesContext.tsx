@@ -11,6 +11,10 @@ import {
 import { useAuth } from '../auth/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { DEFAULT_ACTIVE_LAYERS } from '../pois/categories'
+import {
+  MAP_MARKER_SIZE_DEFAULT,
+  normalizeMapMarkerSize,
+} from './markerSize'
 
 export const MAP_STYLES = ['mercedes', 'dark', 'satellite'] as const
 export type MapStyleName = (typeof MAP_STYLES)[number]
@@ -19,7 +23,9 @@ export type MapPreferences = {
   mapStyle: MapStyleName
   hillshade: boolean
   is3D: boolean
+  immersive3D: boolean
   activeLayers: string[]
+  markerSize: number
 }
 
 type MapPreferencesContextValue = MapPreferences & {
@@ -32,7 +38,9 @@ const DEFAULTS: MapPreferences = {
   mapStyle: 'mercedes',
   hillshade: false,
   is3D: false,
+  immersive3D: false,
   activeLayers: [...DEFAULT_ACTIVE_LAYERS],
+  markerSize: MAP_MARKER_SIZE_DEFAULT,
 }
 
 const MapPreferencesContext = createContext<MapPreferencesContextValue | null>(null)
@@ -62,7 +70,9 @@ function readGuestPreferences(): MapPreferences {
         : DEFAULTS.mapStyle,
       hillshade: Boolean(parsed.hillshade),
       is3D: Boolean(parsed.is3D),
+      immersive3D: Boolean(parsed.immersive3D),
       activeLayers: readActiveLayers(parsed.activeLayers),
+      markerSize: normalizeMapMarkerSize(parsed.markerSize),
     }
   } catch {
     return DEFAULTS
@@ -101,7 +111,9 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
 
     void supabase
       .from('user_settings')
-      .select('map_style, map_hillshade, map_3d, active_layers')
+      .select(
+        'map_style, map_hillshade, map_3d, map_3d_immersive, active_layers, map_marker_size',
+      )
       .eq('user_id', user.id)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -120,7 +132,9 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
           mapStyle,
           hillshade: Boolean(data.map_hillshade),
           is3D: Boolean(data.map_3d),
+          immersive3D: Boolean(data.map_3d_immersive),
           activeLayers: readActiveLayers(data.active_layers),
+          markerSize: normalizeMapMarkerSize(data.map_marker_size),
         })
       })
 
@@ -144,7 +158,9 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
             map_style: next.mapStyle,
             map_hillshade: next.hillshade,
             map_3d: next.is3D,
+            map_3d_immersive: next.immersive3D,
             active_layers: next.activeLayers,
+            map_marker_size: next.markerSize,
           },
           { onConflict: 'user_id' },
         )

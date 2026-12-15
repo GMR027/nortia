@@ -473,6 +473,37 @@ async function run() {
     'junction_view_distance_m debe estar entre 100 y 1000',
   )
 
+  const ownMapMarkerSize = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { map_marker_size: 1.5 },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    ownMapMarkerSize.ok &&
+      Number(ownMapMarkerSize.data?.[0]?.map_marker_size) === 1.5,
+    'A puede guardar el tamaño de los marcadores del mapa',
+  )
+
+  const invalidMapMarkerSize = await api(
+    `/rest/v1/user_settings?user_id=eq.${a.id}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { map_marker_size: 2.5 },
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(
+    !invalidMapMarkerSize.ok,
+    'map_marker_size debe estar entre 0.5 y 2.0',
+  )
+
   const ownMarkerSettings = await api(
     `/rest/v1/user_settings?user_id=eq.${a.id}`,
     {

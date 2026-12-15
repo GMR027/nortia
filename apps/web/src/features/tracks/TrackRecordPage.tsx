@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useLocale } from '@nortia/shared/i18n'
 import { useOfflinePlaces } from '../places/OfflinePlacesContext'
+import { BrandLogo } from '../../components/BrandLogo'
 import { formatDistance } from '../routing/format'
 import { TRACK_MODES } from './api'
 import { useTrackRecorder } from './useTrackRecorder'
@@ -153,9 +154,7 @@ export function TrackRecordPage() {
         </Link>
 
         <header className="mt-4">
-          <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-            Nortia
-          </p>
+          <BrandLogo size={28} />
           <h1 className="mt-2 text-title font-semibold leading-tight sm:text-headline">
             {t('tracks:recordPageTitle')}
           </h1>

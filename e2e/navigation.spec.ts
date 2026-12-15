@@ -152,15 +152,18 @@ async function seedNavigation(
   page: Page,
   lat: number,
   lng: number,
-  options: { fakeGeo?: boolean } = {},
+  options: { fakeGeo?: boolean; mode?: 'walk' | 'car' | 'truck' } = {},
 ) {
   await prepare(page)
-  await page.addInitScript((value) => {
-    sessionStorage.setItem(
-      'nortia.navigation.session',
-      JSON.stringify(value),
-    )
-  }, navigationSession)
+  await page.addInitScript(
+    (value) => {
+      sessionStorage.setItem(
+        'nortia.navigation.session',
+        JSON.stringify(value),
+      )
+    },
+    { ...navigationSession, mode: options.mode ?? 'walk' },
+  )
 
   if (options.fakeGeo) {
     await page.addInitScript(
@@ -370,6 +373,176 @@ test('navegación: cámara, voz, 2D/3D y volver a seguir', async ({ page }) => {
       sessionStorage.getItem('nortia.navigation.session'),
     ),
   ).toBeNull()
+})
+
+test('navegación: aplica el mapa 3D inmersivo si está activado en un equipo compatible', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  await seedNavigation(page, start.lat, start.lng)
+
+  await page.addInitScript(() => {
+    localStorage.setItem('nortia.performance.mode', 'detailed')
+    localStorage.setItem(
+      'nortia.settings.preferences',
+      JSON.stringify({ performanceMode: 'detailed' }),
+    )
+    localStorage.setItem(
+      'nortia.map.preferences',
+      JSON.stringify({
+        mapStyle: 'dark',
+        hillshade: false,
+        is3D: true,
+        immersive3D: true,
+        activeLayers: [],
+        markerSize: 1,
+      }),
+    )
+  })
+  await page.reload()
+
+  await expect(page.getByTestId('navigation-map')).toHaveAttribute(
+    'data-immersive-3d',
+    'true',
+  )
+  await expect(page.getByTestId('user-marker')).toHaveAttribute(
+    'data-immersive',
+    'true',
+  )
+
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const map = (
+          window as unknown as {
+            __nortiaNavigationMap?: {
+              getPitch: () => number
+              getPaintProperty: (id: string, property: string) => unknown
+            }
+          }
+        ).__nortiaNavigationMap
+        if (!map) return null
+        return {
+          pitch: Math.round(map.getPitch()),
+          casingWidth: map.getPaintProperty('route-casing', 'line-width'),
+        }
+      }),
+    )
+    .toEqual({ pitch: 58, casingWidth: 20 })
+
+  await page.getByRole('button', { name: 'Ver en 2D' }).click()
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const map = (
+          window as unknown as {
+            __nortiaNavigationMap?: { getPitch: () => number }
+          }
+        ).__nortiaNavigationMap
+        return map ? Math.round(map.getPitch()) : 99
+      }),
+    )
+    .toBe(0)
+})
+
+test('navegación: corredor vial con carriles y vehículo 3D en auto', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  await seedNavigation(page, start.lat, start.lng, { mode: 'car' })
+
+  await page.addInitScript(() => {
+    localStorage.setItem('nortia.performance.mode', 'detailed')
+    localStorage.setItem(
+      'nortia.settings.preferences',
+      JSON.stringify({ performanceMode: 'detailed' }),
+    )
+    localStorage.setItem(
+      'nortia.map.preferences',
+      JSON.stringify({
+        mapStyle: 'dark',
+        hillshade: false,
+        is3D: true,
+        immersive3D: true,
+        activeLayers: [],
+        markerSize: 1,
+      }),
+    )
+  })
+  // Overpass simulado: devuelve semáforos sobre la ruta para probar la capa 3D.
+  await page.route('**/api/interpreter', async (route) => {
+    const elements = Array.from({ length: 12 }, (_, index) => ({
+      type: 'node',
+      id: 100 + index,
+      lat: start.lat + index * 0.0004,
+      lon: start.lng,
+    }))
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ elements }),
+    })
+  })
+  await page.reload()
+
+  await expect(page.getByTestId('navigation-map')).toHaveAttribute(
+    'data-corridor-3d',
+    'true',
+  )
+  await expect(page.getByTestId('user-marker')).toHaveCount(1)
+  await expect(page.getByTestId('navigation-destination')).toHaveCount(1)
+  await expect
+    .poll(async () =>
+      Number(
+        await page
+          .getByTestId('navigation-map')
+          .getAttribute('data-traffic-signals'),
+      ),
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(0)
+
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const map = (
+            window as unknown as {
+              __nortiaNavigationMap?: {
+                getLayer: (id: string) => { type?: string } | undefined
+                getLayoutProperty: (id: string, property: string) => unknown
+                getPaintProperty: (id: string, property: string) => unknown
+                getTerrain: () => unknown
+                hasImage: (id: string) => boolean
+              }
+            }
+          ).__nortiaNavigationMap
+          if (!map) return null
+          return {
+            flow: Boolean(map.getLayer('route-flow-layer')),
+            signals: Boolean(map.getLayer('nortia-route-traffic-signals-layer')),
+            corridorDeck: Boolean(map.getLayer('nortia-route-corridor-deck-layer')),
+            trees: Boolean(map.getLayer('nortia-route-corridor-trees-layer')),
+            signalImage: map.hasImage('nortia-traffic-signal-3d'),
+            routeWidth: map.getPaintProperty('route', 'line-width'),
+            casingWidth: map.getPaintProperty('route-casing', 'line-width'),
+            terrainFlat: map.getTerrain() === null,
+          }
+        }),
+      { timeout: 20_000 },
+    )
+    .toEqual({
+      flow: true,
+      signals: true,
+      corridorDeck: false,
+      trees: false,
+      signalImage: true,
+      routeWidth: 14,
+      casingWidth: 20,
+      terrainFlat: true,
+    })
+
+  await page.waitForTimeout(500)
 })
 
 test('navegación: el desvío recalcula solo cada 10 s', async ({ page }) => {

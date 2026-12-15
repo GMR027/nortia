@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
+import { BrandLogo } from '../../components/BrandLogo'
 import { FormAlert } from '../auth/FormAlert'
 import { useOfflinePlaces } from '../places/OfflinePlacesContext'
 import { supabase } from '../../lib/supabase'
@@ -196,9 +197,7 @@ export function DangerZonePage() {
       <div className="mx-auto w-full max-w-3xl">
 
         <header className="mt-4">
-          <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-            Nortia
-          </p>
+          <BrandLogo size={28} />
           <h1 className="mt-2 text-title font-semibold leading-tight sm:text-headline">
             {t('settings:dangerTitle')}
           </h1>

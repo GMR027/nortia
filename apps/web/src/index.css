@@ -123,3 +123,40 @@
 .legal-prose a {
   text-underline-offset: 4px;
 }
+
+/* Animaciones suaves de las escenas de maniobra. */
+@keyframes junction-dash-flow {
+  to {
+    stroke-dashoffset: -26;
+  }
+}
+
+@keyframes junction-glow-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+.junction-dash-flow {
+  animation: junction-dash-flow 2.1s linear infinite;
+}
+
+.junction-glow-pulse {
+  animation: junction-glow-pulse 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .junction-dash-flow,
+  .junction-glow-pulse {
+    animation: none;
+  }
+}
+
+[data-reduce-motion='true'] .junction-dash-flow,
+[data-reduce-motion='true'] .junction-glow-pulse {
+  animation: none;
+}

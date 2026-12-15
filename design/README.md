@@ -72,6 +72,11 @@ En 17.1 se añadieron el **Icono de aplicación Nortia**, **Ajustes · Acerca de
 Instalar aplicación** (escritorio y móvil), **Instalar en iPhone o iPad** y
 **Acerca de · Nortia está instalada**.
 
+En el rediseño del panel del mapa se añadió **Mapa principal · Panel flotante
+rediseñado (Oscuro)** en **Nortia · Pantallas**: tarjeta flotante de 540 px con
+navegación y utilidades en la fila superior, título y subtítulo compactos,
+acciones principales agrupadas y fila de cuenta separada por un divisor.
+
 En esta ronda se actualizaron **Ficha de lugar OSM · El Tesoro** (escritorio y
 móvil) y **Punto seleccionado en el mapa**, ambos con la acción **Calcular
 ruta**. El planificador añade el estado **Obteniendo tu ubicación…**, rellena

@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { BatteryCharging, Info, Truck } from 'lucide-react'
+import { BatteryCharging, Car, Info, Truck } from 'lucide-react'
+import type { ActiveTravelMode } from '@nortia/shared'
 import { FormAlert } from '../auth/FormAlert'
+import { BrandLogo } from '../../components/BrandLogo'
+import { TravelModeSelector } from '../routing/TravelModeSelector'
 import { vehicleProfileSchema } from '../vehicle/schema'
+import {
+  parseTravelMode,
+  readTravelMode,
+  writeTravelMode,
+} from '../vehicle/unit'
 import {
   useUpdateVehicleProfile,
   useVehicleProfile,
@@ -87,9 +96,20 @@ export function VehicleSettingsPage() {
   const { t } = useTranslation(['settings', 'auth'])
   const { profile, loading } = useVehicleProfile()
   const updateProfile = useUpdateVehicleProfile()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const queryMode = parseTravelMode(searchParams.get('mode'))
+  const [unit, setUnit] = useState<ActiveTravelMode>(
+    () => queryMode ?? readTravelMode('truck'),
+  )
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!queryMode) return
+    setUnit(queryMode)
+    writeTravelMode(queryMode)
+  }, [queryMode])
 
   useEffect(() => {
     setForm({
@@ -100,6 +120,21 @@ export function VehicleSettingsPage() {
       range: numberText(profile.ebike?.rangeKm),
     })
   }, [profile])
+
+  const handleUnitChange = (next: ActiveTravelMode) => {
+    setUnit(next)
+    writeTravelMode(next)
+    setError(null)
+    setNotice(null)
+    setSearchParams(
+      (current) => {
+        const nextParams = new URLSearchParams(current)
+        nextParams.set('mode', next)
+        return nextParams
+      },
+      { replace: true },
+    )
+  }
 
   const update = (field: keyof FormState) => (value: string) => {
     setForm((current) => ({ ...current, [field]: value }))
@@ -122,10 +157,16 @@ export function VehicleSettingsPage() {
       ...(lengthM !== undefined ? { lengthM } : {}),
     }
 
-    const candidate = {
-      ...(Object.keys(truck).length > 0 ? { truck } : {}),
-      ...(rangeKm !== undefined ? { ebike: { rangeKm } } : {}),
-    }
+    const candidate =
+      unit === 'truck'
+        ? {
+            ...(profile.ebike ? { ebike: profile.ebike } : {}),
+            ...(Object.keys(truck).length > 0 ? { truck } : {}),
+          }
+        : {
+            ...(profile.truck ? { truck: profile.truck } : {}),
+            ...(rangeKm !== undefined ? { ebike: { rangeKm } } : {}),
+          }
 
     const parsed = vehicleProfileSchema.safeParse(candidate)
 
@@ -147,9 +188,7 @@ export function VehicleSettingsPage() {
       <div className="mx-auto w-full max-w-3xl">
 
         <header className="mt-4">
-          <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-            Nortia
-          </p>
+          <BrandLogo size={28} />
           <h1 className="mt-2 text-title font-semibold leading-tight sm:text-headline">
             {t('settings:vehicleTitle')}
           </h1>
@@ -170,84 +209,119 @@ export function VehicleSettingsPage() {
           ) : null}
 
           <section className="rounded-2xl border border-map-border bg-map-elevated p-5 shadow-panel sm:p-6">
-            <div className="flex items-start gap-3">
-              <span className="grid size-11 shrink-0 place-items-center rounded-lg border border-map-border bg-map-primary text-mercedes-accent">
-                <Truck aria-hidden="true" size={22} />
-              </span>
-              <div>
-                <h2 className="text-title font-semibold leading-tight">
-                  {t('settings:truckTitle')}
-                </h2>
-                <p className="mt-1 text-base leading-relaxed text-map-muted">
-                  {t('settings:truckBody')}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <NumberField
-                id="truck-height"
-                label={t('settings:truckHeight')}
-                value={form.height}
-                placeholder="3.8"
-                help={t('settings:truckHint')}
-                disabled={loading}
-                onChange={update('height')}
-              />
-              <NumberField
-                id="truck-weight"
-                label={t('settings:truckWeight')}
-                value={form.weight}
-                placeholder="12"
-                help={t('settings:truckHint')}
-                disabled={loading}
-                onChange={update('weight')}
-              />
-              <NumberField
-                id="truck-width"
-                label={t('settings:truckWidth')}
-                value={form.width}
-                placeholder="2.4"
-                help={t('settings:truckHint')}
-                disabled={loading}
-                onChange={update('width')}
-              />
-              <NumberField
-                id="truck-length"
-                label={t('settings:truckLength')}
-                value={form.length}
-                placeholder="8"
-                help={t('settings:truckHint')}
-                disabled={loading}
-                onChange={update('length')}
+            <p className="text-base leading-relaxed text-map-muted">
+              {t('settings:vehicleUnitBody')}
+            </p>
+            <div className="mt-4">
+              <TravelModeSelector
+                value={unit}
+                onChange={handleUnitChange}
+                legend={t('settings:vehicleUnitTitle')}
               />
             </div>
           </section>
 
-          <section className="rounded-2xl border border-map-border bg-map-elevated p-5 shadow-panel sm:p-6">
-            <div className="flex items-start gap-3">
-              <span className="grid size-11 shrink-0 place-items-center rounded-lg border border-map-border bg-map-primary text-mercedes-accent">
-                <BatteryCharging aria-hidden="true" size={22} />
-              </span>
-              <div>
-                <h2 className="text-title font-semibold leading-tight">
-                  {t('settings:ebikeTitle')}
-                </h2>
+          {unit === 'truck' ? (
+            <section className="rounded-2xl border border-map-border bg-map-elevated p-5 shadow-panel sm:p-6">
+              <div className="flex items-start gap-3">
+                <span className="grid size-11 shrink-0 place-items-center rounded-lg border border-map-border bg-map-primary text-mercedes-accent">
+                  <Truck aria-hidden="true" size={22} />
+                </span>
+                <div>
+                  <h2 className="text-title font-semibold leading-tight">
+                    {t('settings:truckTitle')}
+                  </h2>
+                  <p className="mt-1 text-base leading-relaxed text-map-muted">
+                    {t('settings:truckBody')}
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <div className="mt-5 max-w-sm">
-              <NumberField
-                id="ebike-range"
-                label={t('settings:ebikeRange')}
-                value={form.range}
-                placeholder="60"
-                help={t('settings:ebikeRangeHint')}
-                disabled={loading}
-                onChange={update('range')}
-              />
-            </div>
-          </section>
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <NumberField
+                  id="truck-height"
+                  label={t('settings:truckHeight')}
+                  value={form.height}
+                  placeholder="3.8"
+                  help={t('settings:truckHint')}
+                  disabled={loading}
+                  onChange={update('height')}
+                />
+                <NumberField
+                  id="truck-weight"
+                  label={t('settings:truckWeight')}
+                  value={form.weight}
+                  placeholder="12"
+                  help={t('settings:truckHint')}
+                  disabled={loading}
+                  onChange={update('weight')}
+                />
+                <NumberField
+                  id="truck-width"
+                  label={t('settings:truckWidth')}
+                  value={form.width}
+                  placeholder="2.4"
+                  help={t('settings:truckHint')}
+                  disabled={loading}
+                  onChange={update('width')}
+                />
+                <NumberField
+                  id="truck-length"
+                  label={t('settings:truckLength')}
+                  value={form.length}
+                  placeholder="8"
+                  help={t('settings:truckHint')}
+                  disabled={loading}
+                  onChange={update('length')}
+                />
+              </div>
+            </section>
+          ) : null}
+
+          {unit === 'ebike' ? (
+            <section className="rounded-2xl border border-map-border bg-map-elevated p-5 shadow-panel sm:p-6">
+              <div className="flex items-start gap-3">
+                <span className="grid size-11 shrink-0 place-items-center rounded-lg border border-map-border bg-map-primary text-mercedes-accent">
+                  <BatteryCharging aria-hidden="true" size={22} />
+                </span>
+                <div>
+                  <h2 className="text-title font-semibold leading-tight">
+                    {t('settings:ebikeTitle')}
+                  </h2>
+                </div>
+              </div>
+
+              <div className="mt-5 max-w-sm">
+                <NumberField
+                  id="ebike-range"
+                  label={t('settings:ebikeRange')}
+                  value={form.range}
+                  placeholder="60"
+                  help={t('settings:ebikeRangeHint')}
+                  disabled={loading}
+                  onChange={update('range')}
+                />
+              </div>
+            </section>
+          ) : null}
+
+          {unit !== 'truck' && unit !== 'ebike' ? (
+            <section className="rounded-2xl border border-map-border bg-map-elevated p-5 shadow-panel sm:p-6">
+              <div className="flex items-start gap-3">
+                <span className="grid size-11 shrink-0 place-items-center rounded-lg border border-map-border bg-map-primary text-mercedes-accent">
+                  <Car aria-hidden="true" size={22} />
+                </span>
+                <div>
+                  <h2 className="text-title font-semibold leading-tight">
+                    {t('settings:vehicleUnitNoneTitle')}
+                  </h2>
+                  <p className="mt-1 text-base leading-relaxed text-map-muted">
+                    {t('settings:vehicleUnitNoneBody')}
+                  </p>
+                </div>
+              </div>
+            </section>
+          ) : null}
 
           <section className="flex items-start gap-3 rounded-2xl border border-map-border bg-map-surface p-4">
             <Info
@@ -265,18 +339,20 @@ export function VehicleSettingsPage() {
             </div>
           </section>
 
-          <button
-            type="button"
-            className={primaryButtonClass}
-            onClick={() => void handleSave()}
-            disabled={loading || updateProfile.isPending}
-          >
-            {loading
-              ? t('settings:vehicleLoading')
-              : updateProfile.isPending
-                ? t('settings:savingVehicle')
-                : t('settings:saveVehicle')}
-          </button>
+          {unit === 'truck' || unit === 'ebike' ? (
+            <button
+              type="button"
+              className={primaryButtonClass}
+              onClick={() => void handleSave()}
+              disabled={loading || updateProfile.isPending}
+            >
+              {loading
+                ? t('settings:vehicleLoading')
+                : updateProfile.isPending
+                  ? t('settings:savingVehicle')
+                  : t('settings:saveVehicle')}
+            </button>
+          ) : null}
         </div>
       </div>
     </main>

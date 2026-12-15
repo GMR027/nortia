@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useLocale } from '@nortia/shared/i18n'
 import { FormAlert } from '../auth/FormAlert'
+import { BrandLogo } from '../../components/BrandLogo'
 import { useOfflineMap } from '../offline/OfflineMapContext'
 import { checkDownload } from '../offline/quota'
 import { formatBytes, formatPercent } from '../offline/format'
@@ -99,9 +100,7 @@ export function OfflineSettingsPage() {
       <div className="mx-auto w-full max-w-4xl">
 
         <header className="mt-4">
-          <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-            Nortia
-          </p>
+          <BrandLogo size={28} />
           <h1 className="mt-2 text-title font-semibold leading-tight sm:text-headline">
             {t('settings:offlineTitle')}
           </h1>

@@ -46,9 +46,16 @@ export function AdminLoginPage() {
   return (
     <main className="grid min-h-dvh place-items-center bg-map-primary px-4 py-10 text-map-text">
       <div className="w-full max-w-md">
-        <div className="mb-5 flex items-center justify-between">
-          <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-            {t('admin:eyebrow')}
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <p className="flex min-w-0 items-center gap-2.5 text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
+            <img
+              src="/icons/icon-192.png"
+              alt=""
+              width={40}
+              height={40}
+              className="shrink-0 rounded-[22%] shadow-sm"
+            />
+            <span className="min-w-0 truncate">{t('admin:eyebrow')}</span>
           </p>
           <LocaleSwitcher />
         </div>

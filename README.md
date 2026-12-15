@@ -3,7 +3,7 @@
 Mapas y navegación simples, con datos libres de OpenStreetMap.
 La primera ciudad de prueba es **La Paz, Baja California Sur**.
 
-Esta parte incluye el mapa base con estilos Mercedes, noche y satélite, las
+Esta parte incluye el mapa base con estilos Nortia Design, noche y satélite, las
 cuentas con verificación por correo, la recuperación de contraseña, el onboarding,
 la protección en dos pasos, el perfil con avatar y usuario único, la exportación
 de datos y la eliminación de cuenta. También incluye el planificador de rutas
@@ -116,7 +116,9 @@ recuperación de contraseña. No se envía nada a Internet.
    botones **Calcular ruta** y **Guardar lugar**. Si tocas un punto sin marcador,
    aparece **Punto seleccionado** con su propia acción **Calcular ruta**. Los
    grupos amarillos con número se abren al acercarte. Los filtros quedan en tu
-   cuenta o, si eres invitado, en este navegador.
+   cuenta o, si eres invitado, en este navegador. En **Ajustes → Mapa** puedes
+   cambiar el **Tamaño de marcadores** de 0.5× a 2.0× para los lugares guardados
+   y los sitios cercanos.
 
    **Mis lugares.** Con una cuenta verificada, el enlace **Mis lugares** del
    mapa abre la lista. **Nuevo lugar** permite elegir el punto en un mini-mapa,
@@ -224,8 +226,9 @@ recuperación de contraseña. No se envía nada a Internet.
    estado y las respuestas del equipo en `/support/tickets`. Cuando el equipo
    marca el ticket como resuelto o cerrado, recibes una notificación.
 
-   **PWA instalable.** Nortia incluye manifest, iconos, service worker Workbox
-   y `autoUpdate`. En **Ajustes → Acerca de** aparece **Instalar Nortia** cuando
+   **PWA instalable.** Nortia incluye manifest, iconos con el logotipo
+   definitivo (monograma N dorado, ruta cian y wordmark NORTIA), service worker
+   Workbox y `autoUpdate`. En **Ajustes → Acerca de** aparece **Instalar Nortia** cuando
    Chrome o Edge ofrecen `beforeinstallprompt`; en iPhone/iPad se muestran los
    pasos para **Añadir a pantalla de inicio**. Instalada abre en ventana
    standalone y el shell sigue disponible sin conexión. La app detecta
@@ -263,8 +266,10 @@ recuperación de contraseña. No se envía nada a Internet.
 
    **Opcional: perfil y datos.** En **Ajustes → Perfil** cambia tu nombre,
    usuario único, foto e idioma. La foto se recorta a 400 × 400. En
-   **Ajustes → Vehículo** guarda las medidas del camión (altura, peso, ancho y
-   largo) o la autonomía del ebici. En **Ajustes → Navegación** configura la
+   **Ajustes → Vehículo** tiene un selector de unidad sincronizado con el
+   planificador: **Camión** guarda las medidas (altura, peso, ancho y largo) y
+   **Ebici** la autonomía; **Caminar**, **Bici** y **Auto** usan el perfil
+   estándar. En **Ajustes → Navegación** configura la
    vista de maniobra, en **Ajustes → Marcador** tu icono de posición, en
    **Ajustes → Voz** la voz de las indicaciones y en **Ajustes → Sin conexión**
    las zonas de mapa descargadas. En **Ajustes → Zona de peligro** puedes
@@ -508,6 +513,9 @@ pnpm db:check
 | `0035_user_bans.sql` | Baneo temporal/permanente, motivo y campos de baneo en la lista y el detalle de usuarios. |
 | `0036_support_enums.sql` | Añade las categorías `bug` y `feature` a los tickets. |
 | `0037_support.sql` | Número de ticket, adjuntos `_support`, RPCs de soporte, lectura de respuestas y aviso al resolver. |
+| `0038_marker_car_presets.sql` | Añade los presets `car_blue_coupe`, `car_red_coupe` y `suv_blue` al enum `marker_preset`. |
+| `0039_marker_bike_moto_presets.sql` | Añade los presets `bike_basket`, `bike_green`, `bike_black`, `moto_white`, `scooter_yellow` y `scooter_blue`. |
+| `0040_map_marker_size.sql` | `user_settings.map_marker_size` (0.5–2.0, por defecto 1.0) para el tamaño de los marcadores de lugares. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -610,7 +618,7 @@ respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
 | `/onboarding` | Cuenta verificada | Idioma, ubicación, rendimiento y cierre. |
 | `/settings` | Cuenta verificada | Shell con barra lateral, menú móvil y todas las secciones. |
 | `/settings/profile` | Cuenta verificada | Nombre, usuario único, avatar de 400 × 400 e idioma. |
-| `/settings/map` | Cuenta verificada | Estilo del mapa y relieve. |
+| `/settings/map` | Cuenta verificada | Estilo del mapa, tamaño de marcadores y relieve. |
 | `/settings/navigation` | Cuenta verificada | Redirige a la vista de maniobra. |
 | `/settings/navigation/view` | Cuenta verificada | Vista de maniobra con preview, modo, posición, activación, antelación y duración. |
 | `/settings/voice` | Cuenta verificada | Voz, descarga de modelos, volumen y velocidad. |
@@ -759,7 +767,10 @@ El mapeo de los seis modos ya existe: `walk → pedestrian`, `bike → bicycle`,
 - **Alternativas** solo en auto con 2 puntos; Valhalla no las soporta en rutas
   multipunto.
 - **Camión:** envía altura, peso, ancho y largo al costing `truck`. Las medidas
-  se guardan en **Ajustes → Vehículo** (`user_settings.vehicle_profile`).
+  se guardan en **Ajustes → Vehículo** (`user_settings.vehicle_profile`). El
+  modo elegido se recuerda en `localStorage` (`nortia.travelMode`) y los enlaces
+  a **Ajustes → Vehículo** llevan `?mode=truck` o `?mode=ebike` para abrir la
+  unidad correspondiente.
 - **Ebici:** usa `bicycle` con `use_hills=0`. Si la ruta supera la autonomía,
   muestra un aviso y permite iniciar la navegación; no bloquea.
 - Se envía `date_time` con la hora local de La Paz. El extracto actual **no
@@ -783,9 +794,12 @@ al mapa.
 
 - Cámara 3D con **pitch 45°** y rumbo dinámico. Si mueves el mapa, la cámara se
   desfija y aparece **Seguir**; el botón **2D/3D** cambia la inclinación.
-- Arriba: barra de progreso, próxima maniobra con icono grande, distancia y vía
-  actual.
-- Abajo: ETA, distancia restante, silenciar voz y **Terminar**.
+- Arriba: barra de progreso, cabecera estilo COMAND con reloj y vía actual en
+  mayúsculas, y debajo la próxima maniobra con icono grande, distancia e
+  instrucción.
+- Abajo: brújula con aguja según el rumbo (orienta al norte o vuelve al rumbo),
+  escala dinámica en metros/kilómetros, bandera con distancia restante, reloj
+  con ETA y duración, silenciar voz y **Terminar**.
 - Voz natural local con **Piper** o la voz del navegador, en el idioma de la
   ruta. Avisa a **1 km**, **300 m** y **ahora**. Se puede silenciar y no envía
   audio a ningún servidor.
@@ -814,7 +828,17 @@ al mapa.
   `junction_view_layout`, `junction_view_trigger`, `junction_view_distance_m`
   y `junction_view_duration` en `user_settings`; los invitados usan
   `localStorage`.
-- El marcador de posición usa los presets SVG de `apps/web/src/assets/markers/`.
+- El marcador de posición usa presets en `apps/web/src/assets/markers/`: SVG
+  para flecha y peatón; e imágenes PNG recortadas con fondo transparente a
+  256 × 256 para vehículos vistos desde arriba. Autos y camionetas:
+  `car_top` blanco, `suv_top` plateado, `car_blue_coupe`, `car_red_coupe` y
+  `suv_blue`; los horizontales se rotaron para apuntar hacia arriba. Bicicletas:
+  `bike_top` naranja, `bike_basket`, `bike_green` y `bike_black`. Motos y
+  scooters: `moto_top` azul, `moto_white`, `scooter_yellow` y `scooter_blue`.
+  El camión (`truck_top`) usa la vista superior recortada de la hoja de
+  referencias: caja blanca y cabina con deflector y tres luces ámbar. El peatón
+  (`pedestrian`) es un pin de ubicación vectorizado con persona en negativo,
+  base ovalada y degradado aqua.
   En **Ajustes → Navegación → Marcador** se guardan `marker_preset`,
   `marker_custom_path`, `marker_anchor`, `marker_scale` y `marker_rotation` en
   `user_settings`.
@@ -932,12 +956,14 @@ tiles, la elevación y las bases auxiliares viven en
 
 - `apps/web/src/features/map/styles/mercedes2013.json`: fondo `#e8e6df`, agua
   `#9fc4d4` con costa `#7fa9bc`, edificios `#d8d3c7` con contorno `#b8b2a5`,
-  vías principales `#f2c200`, secundarias `#e0b400` y terciarias `#d4a700`
-  (cada una con su borde ámbar), menores grises `#c7c7c7`/`#dcdcdc`, etiquetas
-  de vía por jerarquía y cielo/luz para el 3D.
+  vías principales `#f2c200` con borde `#b88900`, secundarias en arena tenue
+  `#d9c393` con borde `#a99462`, terciarias grises `#cfcfcd` con borde
+  `#a3a3a1`, menores grises `#c7c7c7`/`#dcdcdc`, etiquetas de vía por jerarquía
+  y cielo/luz para el 3D.
 - `dark.json`: fondo `#051425`, agua `#07243a`, edificios `#16222e` con
-  contorno `#2c3a4c`, la misma jerarquía amarilla en las vías y etiquetas
-  claras con halo `#051425`.
+  contorno `#2c3a4c`, vía principal amarilla `#f2c200`, secundaria arena
+  tenue `#9c8c68`, terciaria `#4b5c6d`, menores `#3b4a59`/`#2f3d4b` y
+  etiquetas claras con halo `#051425`.
 - `satellite.json`: imagen de Sentinel-2 con cielo, etiquetas más grandes y la
   capa de ruta encima.
 
@@ -955,8 +981,9 @@ que cambiar de proveedor o usar tiles locales.
 El botón **i** abre la lista completa de créditos. El crédito de OpenStreetMap
 sigue siempre visible; en satélite también se muestra el crédito de EOX. La
 rotación está activa y la brújula vuelve al norte. **3D** inclina el mapa y
-activa el relieve; el estilo y el relieve se guardan en `user_settings`, y los
-invitados los recuerdan solo en su navegador.
+activa el relieve; el estilo, el tamaño de los marcadores y el relieve se
+guardan en `user_settings` (`map_marker_size` para los lugares guardados y los
+POI), y los invitados los recuerdan solo en su navegador.
 
 **Lugares.** `fetchPOIs()` construye una consulta Overpass con
 `poi_categories.osm_tags` y pide las categorías activas de un área ampliada un
@@ -1041,8 +1068,11 @@ vuelve internet.
 
 **Marcadores guardados.** El mapa muestra los lugares guardados: dorado con
 estrella para favoritos, navy con marcador para el resto y un marcador punteado
-para los que aún no se han subido. Al crearlos, editarlos o borrarlos, la
-consulta de TanStack Query se invalida y el mapa se actualiza sin recargar.
+para los que aún no se han subido. Su tamaño sigue el ajuste **Tamaño de
+marcadores** de **Ajustes → Mapa** (0.5×–2.0×), igual que los POI, su anillo de
+selección y los grupos; se dibujan desde imágenes al doble de resolución para
+que no pixelen. Al crearlos, editarlos o borrarlos, la consulta de TanStack
+Query se invalida y el mapa se actualiza sin recargar.
 
 **Overpass sin clave.** La app prueba primero **VK Maps Overpass** y luego la
 instancia principal de FOSSGIS. Si quieres usar otro servidor, define
@@ -1442,14 +1472,15 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   de pendiente, el perfil de elevación, la normalización del trazado y el
   round-trip GPX con metadata, elevación y tiempos.
   Para los estilos prueba la jerarquía amarilla, las capas de etiquetas, el
-  cielo/luz, los edificios y el halo de ruta. Para notificaciones prueba la
+  cielo/luz, los edificios y el halo de ruta. Para las preferencias del mapa
+  prueba la normalización del tamaño de marcadores entre 0.5× y 2.0×. Para notificaciones prueba la
   agrupación por fecha, el contador sin leer, el filtrado por categorías
   desactivadas, la caducidad, el horario de silencio diurno y nocturno y la
   conversión de la clave VAPID base64url. Para avisos prueba la severidad, el
   descarte y las ventanas de fechas; para versiones prueba la comparación
   numérica, las betas y el umbral de actualización; para legal prueba la
   selección de la versión vigente y los documentos pendientes de aceptar. Son
-  **174 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  **181 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
   encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
@@ -1465,7 +1496,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   el borrado de Storage y la auditoría con el correo hasheado. Al terminar borra
   las cuentas y los correos de prueba. También comprueba el mapa a pantalla
   completa, los tres estilos, el 3D, la brújula, el click, el botón **i** y que
-  Ajustes guarde estilo, relieve y 3D en la cuenta. Para los lugares simula
+  Ajustes guarde estilo, tamaño de marcadores, relieve y 3D en la cuenta. Para los lugares simula
   Overpass: comprueba la carga, los filtros, el popup, la ficha, el aviso de
   guardar, la persistencia en la cuenta, la apertura de grupos al acercarse y el
   límite de 50/60 según el perfil. Para los lugares guardados crea uno con dos

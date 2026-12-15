@@ -245,7 +245,7 @@ export function RoutePlanner() {
                   : t('truckProfileMissing')}
               </p>
               <Link
-                to="/settings/vehicle"
+                to="/settings/vehicle?mode=truck"
                 className="mt-1 inline-block min-h-11 py-2 text-sm font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 transition-colors hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 {t('configureVehicle')}
@@ -322,7 +322,7 @@ export function RoutePlanner() {
                         })}
                   </p>
                   <Link
-                    to="/settings/vehicle"
+                    to="/settings/vehicle?mode=ebike"
                     className="mt-1 inline-block min-h-11 py-2 text-sm font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 transition-colors hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     {t('configureRange')}

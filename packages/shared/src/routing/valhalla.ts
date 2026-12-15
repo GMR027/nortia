@@ -188,6 +188,10 @@ export type ValhallaTraceEdge = {
   end_shape_index?: number
   names?: string[]
   length?: number
+  /** Número de carriles si OSM lo tiene etiquetado. */
+  lanes?: number | string | null
+  /** Jerarquía vial: motorway, primary, secondary, residential… */
+  road_class?: string | null
   [key: string]: unknown
 }
 
@@ -534,6 +538,8 @@ export async function traceRouteSurfaces(
           'edge.begin_shape_index',
           'edge.end_shape_index',
           'edge.names',
+          'edge.lanes',
+          'edge.road_class',
         ],
       },
     },

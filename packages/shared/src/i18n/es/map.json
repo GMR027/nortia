@@ -1,5 +1,6 @@
 {
   "eyebrow": "Nortia · mapa de prueba",
+  "quickNav": "Navegación rápida",
   "title": "Nortia está despegando 🚀",
   "subtitle": "{{city}}, {{state}}. Explora el mapa a tu ritmo.",
   "ariaLabel": "Mapa de {{city}}",
@@ -11,7 +12,7 @@
   "securitySettings": "Seguridad",
   "settings": "Ajustes",
   "styleLabel": "Estilo del mapa",
-  "styleMercedes": "Mercedes",
+  "styleMercedes": "Nortia Design",
   "styleDark": "Noche",
   "styleSatellite": "Satélite",
   "zoomControls": "Controles de zoom",

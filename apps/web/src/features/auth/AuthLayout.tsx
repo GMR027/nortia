@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { BrandLogo } from '../../components/BrandLogo'
 
 type AuthLayoutProps = {
   title: string
@@ -17,9 +18,10 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
       <section className="w-full max-w-md rounded-2xl border border-map-border bg-map-elevated p-6 shadow-panel sm:p-8">
         <Link
           to="/map"
-          className="inline-block text-base font-semibold uppercase tracking-[0.22em] text-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+          aria-label={t('appName')}
+          className="inline-flex rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
         >
-          {t('appName')}
+          <BrandLogo size={40} />
         </Link>
 
         <h1 className="mt-5 text-title font-semibold leading-tight sm:text-headline">{title}</h1>

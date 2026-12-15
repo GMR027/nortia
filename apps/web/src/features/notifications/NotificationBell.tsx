@@ -57,13 +57,13 @@ export function NotificationBell() {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="notification-panel"
-        className="relative inline-flex size-12 items-center justify-center rounded-lg border border-map-border bg-map-primary text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="relative inline-flex size-11 items-center justify-center rounded-xl text-map-muted transition-colors hover:bg-map-surface hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         <Bell aria-hidden="true" size={20} />
         {unread > 0 ? (
           <span
             aria-hidden="true"
-            className="absolute -right-1.5 -top-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-mercedes-accent px-1 text-[0.7rem] font-bold leading-5 text-accent-contrast"
+            className="absolute -right-0.5 -top-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-mercedes-accent px-1 text-[0.7rem] font-bold leading-5 text-accent-contrast"
           >
             {badge}
           </span>

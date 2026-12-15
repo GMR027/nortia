@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import { buildManeuverStyle } from './maneuverStyle'
+
+type LooseLayer = {
+  id: string
+  type: string
+  paint?: Record<string, unknown>
+  maxzoom?: number
+}
+
+describe('estilo de captura de maniobra', () => {
+  it('conserva los nombres de vialidades y quita el resto de símbolos y 3D', () => {
+    const style = buildManeuverStyle(true) as unknown as {
+      layers: LooseLayer[]
+    }
+    const types = new Set(style.layers.map((layer) => layer.type))
+    const ids = style.layers.map((layer) => layer.id)
+    const symbolIds = style.layers
+      .filter((layer) => layer.type === 'symbol')
+      .map((layer) => layer.id)
+
+    expect(types.has('fill-extrusion')).toBe(false)
+    expect(types.has('hillshade')).toBe(false)
+    expect(symbolIds.sort()).toEqual([
+      'road-label-major',
+      'road-label-minor',
+      'road-label-secondary',
+      'road-label-tertiary',
+    ])
+    expect(ids).not.toContain('boundary')
+    expect(ids).not.toContain('place-city')
+    expect(ids).toContain('water')
+    expect(ids).toContain('building')
+    expect(ids).toContain('road-major')
+  })
+
+  it('ensancha la vialidad frente al estilo base', () => {
+    const style = buildManeuverStyle(true) as unknown as {
+      layers: LooseLayer[]
+    }
+    const major = style.layers.find((layer) => layer.id === 'road-major')
+    const minor = style.layers.find((layer) => layer.id === 'road-minor')
+
+    expect(JSON.stringify(major?.paint?.['line-width'])).toContain('17')
+    expect(JSON.stringify(minor?.paint?.['line-width'])).toContain('13')
+    expect(major?.paint?.['line-color']).toBe('#fcfbf8')
+    expect(minor?.paint?.['line-color']).toBe('#fcfbf8')
+  })
+
+  it('mantiene visibles las manzanas y usa la paleta Mercedes', () => {
+    const style = buildManeuverStyle(true) as unknown as {
+      layers: LooseLayer[]
+    }
+    const background = style.layers.find((layer) => layer.id === 'background')
+    const building = style.layers.find((layer) => layer.id === 'building')
+    const residential = style.layers.find(
+      (layer) => layer.id === 'residential',
+    )
+
+    expect(background?.paint?.['background-color']).toBe('#e6e3db')
+    expect(building?.paint?.['fill-color']).toBe('#c8c3b7')
+    expect(residential?.maxzoom).toBeUndefined()
+  })
+})

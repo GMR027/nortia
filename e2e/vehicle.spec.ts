@@ -278,7 +278,10 @@ test('vehículo: el ebici sin autonomía invita a configurarla', async ({
   const configure = dialog.getByRole('link', {
     name: 'Configurar autonomía',
   })
-  await expect(configure).toHaveAttribute('href', '/settings/vehicle')
+  await expect(configure).toHaveAttribute(
+    'href',
+    '/settings/vehicle?mode=ebike',
+  )
   await expect(
     dialog.getByRole('button', { name: 'Iniciar navegación' }),
   ).toBeEnabled()
@@ -298,6 +301,11 @@ test('vehículo: el ebici avisa si la ruta supera la autonomía', async ({
     await login(page, email)
 
     await page.goto('/settings/vehicle')
+    await expect(page.getByLabel('Altura (m)')).toBeVisible()
+    await page.getByRole('button', { name: 'Auto' }).click()
+    await expect(page.getByLabel('Altura (m)')).toHaveCount(0)
+    await expect(page.getByText('Sin configuración adicional')).toBeVisible()
+    await page.getByRole('button', { name: 'Ebici' }).click()
     await page.getByLabel('Autonomía (km)').fill('2')
     await page.getByRole('button', { name: 'Guardar perfil' }).click()
     await expect(

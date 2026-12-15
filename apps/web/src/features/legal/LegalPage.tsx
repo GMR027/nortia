@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm'
 import { ArrowLeft, FileText, LoaderCircle } from 'lucide-react'
 import { useLocale } from '@nortia/shared/i18n'
 import { FormAlert } from '../auth/FormAlert'
+import { BrandLogo } from '../../components/BrandLogo'
 import { fetchLegalDocuments } from './api'
 import { currentLegalDocument } from './helpers'
 import {
@@ -91,9 +92,7 @@ export function LegalPage() {
         </Link>
 
         <header className="mt-5">
-          <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-            Nortia
-          </p>
+          <BrandLogo size={28} />
           <h1 className="mt-2 flex items-center gap-2 text-title font-semibold leading-tight sm:text-headline">
             <FileText aria-hidden="true" size={28} />
             {t('title')}

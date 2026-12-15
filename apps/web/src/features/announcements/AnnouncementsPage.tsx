@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useLocale } from '@nortia/shared/i18n'
 import { useAuth } from '../auth/AuthContext'
+import { BrandLogo } from '../../components/BrandLogo'
 import { FormAlert } from '../auth/FormAlert'
 import { fetchAnnouncementReads, fetchNoticeHistory } from './api'
 import {
@@ -198,9 +199,7 @@ export function AnnouncementsPage() {
         </div>
 
         <header className="mt-5">
-          <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-            Nortia
-          </p>
+          <BrandLogo size={28} />
           <h1 className="mt-2 flex items-center gap-2 text-title font-semibold leading-tight sm:text-headline">
             <Megaphone aria-hidden="true" size={28} />
             {t('history.title')}

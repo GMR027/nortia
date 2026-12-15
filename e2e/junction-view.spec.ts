@@ -252,6 +252,21 @@ test('ajustes de vista de maniobra: preview, controles dependientes y persistenc
     await expect(previewView).toHaveAttribute('data-layout', 'top_bottom')
     await expect(page.getByText('Cambios sin guardar')).toBeVisible()
 
+    const previewMap = preview.getByTestId('junction-preview-map')
+    const marker = preview.getByTestId('junction-preview-marker')
+    const mapBox = await previewMap.boundingBox()
+    const markerBox = await marker.boundingBox()
+    expect(mapBox).not.toBeNull()
+    expect(markerBox).not.toBeNull()
+    expect(markerBox!.x).toBeGreaterThanOrEqual(mapBox!.x)
+    expect(markerBox!.y).toBeGreaterThanOrEqual(mapBox!.y)
+    expect(markerBox!.x + markerBox!.width).toBeLessThanOrEqual(
+      mapBox!.x + mapBox!.width,
+    )
+    expect(markerBox!.y + markerBox!.height).toBeLessThanOrEqual(
+      mapBox!.y + mapBox!.height,
+    )
+
     await page.reload()
     await expect(
       page.getByRole('heading', { level: 1, name: 'Vista de maniobra' }),
@@ -267,6 +282,12 @@ test('ajustes de vista de maniobra: preview, controles dependientes y persistenc
       'data-fullscreen',
       'true',
     )
+
+    const previewBox = await preview.boundingBox()
+    const fullscreenViewBox = await previewView.boundingBox()
+    expect(previewBox).not.toBeNull()
+    expect(fullscreenViewBox).not.toBeNull()
+    expect(fullscreenViewBox!.width).toBeGreaterThan(previewBox!.width - 48)
     await expect(
       page.getByRole('radiogroup', { name: 'Posición' }),
     ).toHaveCount(0)
@@ -442,6 +463,40 @@ test('vista de maniobra: pantalla completa conserva instrucción y hace peek', a
   ).toBeHidden()
 
   await expect(junction).toBeVisible({ timeout: 5_000 })
+})
+
+test('vista de maniobra: captura el mapa real y la barra se reduce al acercarse', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await prepare(page, { distanceM: 200 }, START.lat + 0.0014)
+  await openNavigation(page)
+
+  const junction = page.getByTestId('junction-view')
+  await expect(junction).toBeVisible({ timeout: 10_000 })
+  const scene = page.getByTestId('junction-scene-frame')
+  await expect(scene).toHaveAttribute('data-renderer', 'map', {
+    timeout: 25_000,
+  })
+
+  const fill = page.getByTestId('junction-progress-fill')
+  await expect(fill).toHaveAttribute('data-progress', '1.000')
+  const before = Number(await fill.getAttribute('data-progress'))
+  const marker = page.getByTestId('maneuver-vehicle-marker')
+  const markerBefore = await marker.getAttribute('transform')
+  expect(markerBefore).toBeTruthy()
+
+  await move(page, START.lat + 0.0018)
+
+  await expect
+    .poll(async () => Number(await fill.getAttribute('data-progress')), {
+      timeout: 10_000,
+    })
+    .toBeLessThan(before)
+  await expect
+    .poll(async () => marker.getAttribute('transform'), { timeout: 10_000 })
+    .not.toBe(markerBefore)
+  await expect(scene).toHaveAttribute('data-renderer', 'map')
 })
 
 test('vista de maniobra: off no muestra nada', async ({ page }) => {

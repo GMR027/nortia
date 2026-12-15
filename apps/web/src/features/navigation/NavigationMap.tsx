@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Map as MapLibreMap,
+  Marker,
   setWorkerUrl,
   type AddLayerObject,
   type GeoJSONSource,
@@ -11,6 +12,7 @@ import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import {
   decodeValhallaShape,
   type ActiveTravelMode,
+  type ValhallaTraceEdge,
   type ValhallaTrip,
 } from '@nortia/shared'
 import { INITIAL_VIEW } from '../../map/config'
@@ -19,8 +21,15 @@ import { offlineStyleFor } from '../offline/styles'
 import { setOfflineDebugStyle } from '../offline/protocol'
 import { useOnlineStatus } from '../offline/useOnlineStatus'
 import { useMapPreferences } from '../map/MapPreferencesContext'
+import { applyImmersive3DStyle } from '../map/immersiveStyle'
+import { useImmersive3D } from '../map/useImmersive3D'
+import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { ROUTE_COLORS } from '../routing/constants'
 import type { LatLng } from './geo'
+import { trimTripShapes, type NavigationMapView } from './navigation'
+import { buildCorridorSegments } from './routeCorridor'
+import { applyTrafficSignalLayer } from './trafficSignalLayer'
+import { useTrafficSignals } from './useTrafficSignals'
 import mercedesStyle from '../map/styles/mercedes2013.json'
 import darkStyle from '../map/styles/dark.json'
 import satelliteStyle from '../map/styles/satellite.json'
@@ -28,6 +37,33 @@ import satelliteStyle from '../map/styles/satellite.json'
 setWorkerUrl(maplibreWorkerUrl)
 
 const ROUTE_SOURCE_ID = 'route'
+const ROUTE_HIGHLIGHT_LAYER_ID = 'route-highlight'
+const ROUTE_FLOW_SOURCE_ID = 'route-flow'
+const ROUTE_FLOW_LAYER_ID = 'route-flow-layer'
+
+function flowGradient(phase: number): unknown {
+  const stops = new Map<number, string>([
+    [0, 'rgba(156, 196, 255, 0)'],
+    [1, 'rgba(156, 196, 255, 0)'],
+  ])
+  const entries: Array<[number, string]> = [
+    [phase - 0.12, 'rgba(156, 196, 255, 0)'],
+    [phase - 0.03, 'rgba(224, 242, 255, 0.85)'],
+    [phase, '#ffffff'],
+    [phase + 0.03, 'rgba(224, 242, 255, 0.85)'],
+    [phase + 0.12, 'rgba(156, 196, 255, 0)'],
+  ]
+  for (const [position, color] of entries) {
+    if (position > 0 && position < 1) stops.set(position, color)
+  }
+  const ordered = [...stops.entries()].sort((left, right) => left[0] - right[0])
+  return [
+    'interpolate',
+    ['linear'],
+    ['line-progress'],
+    ...ordered.flatMap(([position, color]) => [position, color]),
+  ]
+}
 
 const styles: Record<'mercedes' | 'dark' | 'satellite', StyleSpecification> = {
   mercedes: mercedesStyle as unknown as StyleSpecification,
@@ -46,7 +82,11 @@ type NavigationMapProps = {
   heading: number | null
   is3D: boolean
   following: boolean
+  northUp: boolean
+  routeProgress: number
+  routeEdges: ValhallaTraceEdge[][]
   onUserMove: () => void
+  onViewChange: (view: NavigationMapView) => void
 }
 
 type RouteFeature = {
@@ -58,24 +98,57 @@ type RouteFeature = {
   properties: Record<string, never>
 }
 
-function routeFeatures(trip: ValhallaTrip): RouteFeature[] {
-  const features: RouteFeature[] = []
-
-  for (const leg of trip.legs) {
-    const coordinates = decodeValhallaShape(leg.shape)
-    if (coordinates.length < 2) continue
-
-    features.push({
-      type: 'Feature',
-      geometry: { type: 'LineString', coordinates },
-      properties: {},
-    })
+function destinationCoordinate(trip: ValhallaTrip): [number, number] | null {
+  for (let index = trip.legs.length - 1; index >= 0; index -= 1) {
+    const coordinates = decodeValhallaShape(trip.legs[index].shape)
+    const last = coordinates[coordinates.length - 1]
+    if (last) return [last[0], last[1]]
   }
 
-  return features
+  const location = trip.locations?.[trip.locations.length - 1]
+  return location ? [location.lon, location.lat] : null
 }
 
-function ensureRouteLayers(map: MapLibreMap, color: string) {
+function createDestinationElement(): HTMLDivElement {
+  const element = document.createElement('div')
+  element.setAttribute('data-testid', 'navigation-destination')
+  element.setAttribute('aria-hidden', 'true')
+  element.style.pointerEvents = 'none'
+  element.style.width = '44px'
+  element.style.height = '56px'
+  element.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 56" width="44" height="56">
+    <ellipse cx="22" cy="52" rx="10" ry="3" fill="rgba(0, 0, 0, 0.35)" />
+    <path d="M22 50 C10 34 6 26 6 19 a16 16 0 1 1 32 0 c0 7-4 15-16 31z" fill="#f2c200" stroke="#0b1a2b" stroke-width="3" />
+    <circle cx="22" cy="19" r="9.5" fill="#0b1a2b" />
+    <rect x="17.5" y="12" width="2" height="14" rx="1" fill="#f4f1e8" />
+    <path d="M19.5 12 L28 15.5 L19.5 19 Z" fill="#f4f1e8" />
+  </svg>`
+  return element
+}
+
+function routeFeatures(
+  trip: ValhallaTrip,
+  progress: number,
+  immersive: boolean,
+): RouteFeature[] {
+  const shapes = immersive
+    ? trimTripShapes(trip, progress)
+    : trip.legs
+        .map((leg) => decodeValhallaShape(leg.shape))
+        .filter((coordinates) => coordinates.length >= 2)
+
+  return shapes.map((coordinates) => ({
+    type: 'Feature',
+    geometry: { type: 'LineString', coordinates },
+    properties: {},
+  }))
+}
+
+function ensureRouteLayers(
+  map: MapLibreMap,
+  color: string,
+  immersive: boolean,
+) {
   if (!map.getLayer('route-casing')) {
     const casing: AddLayerObject = {
       id: 'route-casing',
@@ -98,14 +171,64 @@ function ensureRouteLayers(map: MapLibreMap, color: string) {
     map.addLayer(line)
   }
 
+  const casingWidth = immersive ? 20 : 10
+  const routeWidth = immersive ? 14 : 7
+
   map.setPaintProperty('route-casing', 'line-color', '#ffffff')
-  map.setPaintProperty('route-casing', 'line-width', 10)
+  map.setPaintProperty('route-casing', 'line-width', casingWidth)
   map.setPaintProperty('route', 'line-color', color)
-  map.setPaintProperty('route', 'line-width', 7)
+  map.setPaintProperty('route', 'line-width', routeWidth)
   if (map.getLayer('route-glow')) {
     map.setPaintProperty('route-glow', 'line-color', color)
-    map.setPaintProperty('route-glow', 'line-width', 16)
-    map.setPaintProperty('route-glow', 'line-opacity', 0.2)
+    map.setPaintProperty('route-glow', 'line-width', immersive ? 36 : 16)
+    map.setPaintProperty('route-glow', 'line-opacity', immersive ? 0.38 : 0.2)
+    map.setPaintProperty('route-glow', 'line-blur', immersive ? 14 : 8)
+  }
+
+  if (!map.getLayer(ROUTE_HIGHLIGHT_LAYER_ID)) {
+    const highlight: AddLayerObject = {
+      id: ROUTE_HIGHLIGHT_LAYER_ID,
+      type: 'line',
+      source: ROUTE_SOURCE_ID,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#ffffff',
+        'line-width': 2,
+        'line-opacity': 0.55,
+      },
+    }
+    map.addLayer(
+      highlight,
+      map.getLayer('water-label') ? 'water-label' : undefined,
+    )
+  }
+  map.setLayoutProperty(
+    ROUTE_HIGHLIGHT_LAYER_ID,
+    'visibility',
+    immersive ? 'visible' : 'none',
+  )
+
+  if (immersive) {
+    if (!map.getLayer(ROUTE_FLOW_LAYER_ID)) {
+      const flowLayer = {
+        id: ROUTE_FLOW_LAYER_ID,
+        type: 'line',
+        source: ROUTE_FLOW_SOURCE_ID,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-width': 5,
+          'line-opacity': 0.95,
+          'line-gradient': flowGradient(0.35),
+        },
+      } as unknown as AddLayerObject
+      map.addLayer(
+        flowLayer,
+        map.getLayer('water-label') ? 'water-label' : undefined,
+      )
+    }
+    map.setLayoutProperty(ROUTE_FLOW_LAYER_ID, 'visibility', 'visible')
+  } else if (map.getLayer(ROUTE_FLOW_LAYER_ID)) {
+    map.setLayoutProperty(ROUTE_FLOW_LAYER_ID, 'visibility', 'none')
   }
 }
 
@@ -116,19 +239,38 @@ export function NavigationMap({
   heading,
   is3D,
   following,
+  northUp,
+  routeProgress,
+  routeEdges,
   onUserMove,
+  onViewChange,
 }: NavigationMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const onUserMoveRef = useRef(onUserMove)
+  const onViewChangeRef = useRef(onViewChange)
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const { mapStyle } = useMapPreferences()
+  const { enabled: immersive3D } = useImmersive3D()
+  const { preferences } = useUserPreferences()
+  const reduceMotion = preferences.a11yReduceMotion
+  const signalsActive =
+    immersive3D && is3D && (mode === 'car' || mode === 'truck')
+  const corridorSegments = useMemo(
+    () =>
+      signalsActive
+        ? buildCorridorSegments(trip, routeProgress, routeEdges)
+        : [],
+    [routeEdges, routeProgress, trip, signalsActive],
+  )
+  const trafficSignals = useTrafficSignals(corridorSegments, signalsActive)
   const online = useOnlineStatus()
   const onlineRef = useRef(online)
   const mapStyleRef = useRef(mapStyle)
   const appliedStyleRef = useRef<string | null>(null)
 
   onUserMoveRef.current = onUserMove
+  onViewChangeRef.current = onViewChange
   onlineRef.current = online
   mapStyleRef.current = mapStyle
 
@@ -179,6 +321,23 @@ export function NavigationMap({
     instance.on('rotatestart', onUserMoveEvent)
     instance.on('pitchstart', onUserMoveEvent)
 
+    let viewFrame = 0
+    const emitView = () => {
+      viewFrame = 0
+      onViewChangeRef.current({
+        zoom: instance.getZoom(),
+        latitude: instance.getCenter().lat,
+        bearing: instance.getBearing(),
+      })
+    }
+    const scheduleView = () => {
+      if (viewFrame) return
+      viewFrame = window.requestAnimationFrame(emitView)
+    }
+    instance.on('move', scheduleView)
+    instance.on('moveend', scheduleView)
+    emitView()
+
     if (import.meta.env.DEV) {
       ;(
         window as unknown as { __nortiaNavigationMap?: MapLibreMap }
@@ -187,10 +346,13 @@ export function NavigationMap({
 
     return () => {
       resizeObserver?.disconnect()
+      window.cancelAnimationFrame(viewFrame)
       instance.off('dragstart', onUserMoveEvent)
       instance.off('zoomstart', onUserMoveEvent)
       instance.off('rotatestart', onUserMoveEvent)
       instance.off('pitchstart', onUserMoveEvent)
+      instance.off('move', scheduleView)
+      instance.off('moveend', scheduleView)
       if (import.meta.env.DEV) {
         ;(
           window as unknown as { __nortiaNavigationMap?: MapLibreMap }
@@ -218,10 +380,61 @@ export function NavigationMap({
   useEffect(() => {
     if (!map) return
 
+    const destination = destinationCoordinate(trip)
+    if (!destination) return
+
+    const marker = new Marker({
+      element: createDestinationElement(),
+      anchor: 'bottom',
+    })
+      .setLngLat(destination)
+      .addTo(map)
+
+    return () => {
+      marker.remove()
+    }
+  }, [map, trip])
+
+  useEffect(() => {
+    if (!map) return
+
+    const applyStyle = () =>
+      applyImmersive3DStyle(map, mapStyle, immersive3D)
+
+    map.on('style.load', applyStyle)
+    applyStyle()
+
+    return () => {
+      map.off('style.load', applyStyle)
+    }
+  }, [immersive3D, map, mapStyle])
+
+  useEffect(() => {
+    if (!map) return
+
+    const applySignals = () => {
+      try {
+        applyTrafficSignalLayer(map, trafficSignals, signalsActive)
+      } catch {
+        // El estilo todavía se está cargando; style.load vuelve a intentarlo.
+      }
+    }
+
+    map.on('style.load', applySignals)
+    applySignals()
+
+    return () => {
+      map.off('style.load', applySignals)
+    }
+  }, [map, trafficSignals, signalsActive])
+
+  useEffect(() => {
+    if (!map) return
+
     const color = ROUTE_COLORS[mode]
     const data = {
       type: 'FeatureCollection' as const,
-      features: routeFeatures(trip),
+      features: routeFeatures(trip, routeProgress, immersive3D),
     }
 
     const apply = () => {
@@ -237,7 +450,21 @@ export function NavigationMap({
           source.setData(data)
         }
 
-        ensureRouteLayers(map, color)
+        let flowSource = map.getSource(ROUTE_FLOW_SOURCE_ID) as
+          | GeoJSONSource
+          | undefined
+        if (!flowSource) {
+          map.addSource(ROUTE_FLOW_SOURCE_ID, {
+            type: 'geojson',
+            data,
+            lineMetrics: true,
+          } as never)
+          flowSource = map.getSource(ROUTE_FLOW_SOURCE_ID) as GeoJSONSource
+        } else {
+          flowSource.setData(data)
+        }
+
+        ensureRouteLayers(map, color, immersive3D)
       } catch {
         // El estilo todavía se está cargando; style.load vuelve a intentarlo.
       }
@@ -249,25 +476,67 @@ export function NavigationMap({
     return () => {
       map.off('style.load', apply)
     }
-  }, [map, mode, trip])
+  }, [immersive3D, map, mode, routeProgress, trip])
+
+  useEffect(() => {
+    if (!map || !immersive3D || reduceMotion) return
+
+    let frame = 0
+    let lastUpdate = 0
+    const tick = (now: number) => {
+      if (now - lastUpdate >= 50) {
+        lastUpdate = now
+        try {
+          if (map.getLayer(ROUTE_FLOW_LAYER_ID)) {
+            map.setPaintProperty(
+              ROUTE_FLOW_LAYER_ID,
+              'line-gradient',
+              flowGradient((now % 2600) / 2600) as never,
+            )
+          }
+        } catch {
+          // El estilo puede estar cargando; seguimos intentando.
+        }
+      }
+      frame = window.requestAnimationFrame(tick)
+    }
+    frame = window.requestAnimationFrame(tick)
+
+    return () => window.cancelAnimationFrame(frame)
+  }, [immersive3D, map, reduceMotion])
+
+  useEffect(() => {
+    if (!map || !northUp) return
+    map.easeTo({ bearing: 0, duration: 400, essential: true })
+  }, [map, northUp])
 
   useEffect(() => {
     if (!map || !position) return
 
+    const immersiveCamera = immersive3D && is3D
+    const targetPitch = is3D ? (immersive3D ? 58 : 45) : 0
+
     if (following) {
+      const height = containerRef.current?.clientHeight ?? 0
+      const offset: [number, number] = immersiveCamera
+        ? [0, Math.min(140, Math.max(48, height * 0.14))]
+        : [0, 0]
+
       map.easeTo({
         center: [position.lng, position.lat],
-        bearing: is3D ? (heading ?? 0) : 0,
-        pitch: is3D ? 45 : 0,
-        zoom: Math.max(16, map.getZoom()),
+        bearing: is3D && !northUp ? (heading ?? 0) : 0,
+        pitch: targetPitch,
+        zoom: Math.max(immersiveCamera ? 18 : 16, map.getZoom()),
+        offset,
         duration: 550,
         essential: true,
       })
 
       try {
-        if (is3D && map.getSource('terrain')) {
+        if (is3D && !immersive3D && map.getSource('terrain')) {
           map.setTerrain({ source: 'terrain', exaggeration: 1.1 })
         } else {
+          // Vialidades planas: en modo inmersivo el terreno se aplana.
           map.setTerrain(null)
         }
       } catch {
@@ -279,16 +548,19 @@ export function NavigationMap({
 
     if (!is3D && map.getPitch() !== 0) {
       map.easeTo({ pitch: 0, bearing: 0, duration: 300 })
-    } else if (is3D && map.getPitch() !== 45) {
-      map.easeTo({ pitch: 45, duration: 300 })
+    } else if (is3D && Math.abs(map.getPitch() - targetPitch) > 0.5) {
+      map.easeTo({ pitch: targetPitch, duration: 300 })
     }
-  }, [following, heading, is3D, map, position])
+  }, [following, heading, immersive3D, is3D, map, northUp, position])
 
   return (
     <>
       <div
         ref={containerRef}
         data-testid="navigation-map"
+        data-immersive-3d={immersive3D ? 'true' : 'false'}
+        data-corridor-3d={signalsActive ? 'true' : 'false'}
+        data-traffic-signals={trafficSignals.length}
         className="absolute inset-0 h-full w-full"
       />
       <UserMarker
@@ -296,6 +568,7 @@ export function NavigationMap({
         position={position}
         bearing={heading}
         night={mapStyle === 'dark'}
+        immersive={immersive3D}
       />
     </>
   )

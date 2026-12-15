@@ -13,8 +13,10 @@ import {
   ELEVATION_INTERVAL_METERS,
   VALHALLA_BASE_URL,
 } from '../routing/constants'
+import { useImmersive3D } from '../map/useImmersive3D'
 import { BatteryNotice } from './BatteryNotice'
 import { JunctionView } from './JunctionView'
+import { buildManeuverSceneGeometry } from './maneuverMap'
 import { OfflineBanner } from '../offline/OfflineBanner'
 import { NavigationBottomBar } from './NavigationBottomBar'
 import { NavigationLayout } from './NavigationLayout'
@@ -38,6 +40,7 @@ import {
   getNavigationProgress,
   isOffRoute,
   remainingTripPoints,
+  type NavigationMapView,
 } from './navigation'
 import {
   clearNavigationSession,
@@ -72,6 +75,12 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   const [mode] = useState(session.mode)
   const [is3D, setIs3D] = useState(true)
   const [following, setFollowing] = useState(true)
+  const [northUp, setNorthUp] = useState(false)
+  const [mapView, setMapView] = useState<NavigationMapView>(() => ({
+    zoom: 16,
+    latitude: trip.locations?.[0]?.lat ?? 0,
+    bearing: 0,
+  }))
   const [muted, setMuted] = useState(readMuted)
   const [batteryNotice, setBatteryNotice] = useState(true)
   const [offRoute, setOffRoute] = useState(false)
@@ -95,6 +104,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   const peekTimerRef = useRef<number | null>(null)
 
   const location = useNavigationLocation()
+  const { enabled: immersive3D } = useImmersive3D()
   const navigationRoute = useMemo(() => buildNavigationRoute(trip), [trip])
   const progress = useMemo(
     () =>
@@ -117,6 +127,10 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     duration,
     ready: junctionReady,
   } = useJunctionViewPreferences()
+
+  const needsRouteTraces =
+    (junctionReady && junctionMode !== 'off') ||
+    (immersive3D && (mode === 'car' || mode === 'truck'))
 
   const junctionSettings = useMemo<JunctionViewSettings>(
     () => ({
@@ -205,9 +219,9 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     return () => window.clearInterval(timer)
   }, [])
 
-  // Túneles y puentes: consulta local best-effort, nunca bloquea la ruta.
+  // Túneles, puentes y carriles reales: consulta local best-effort.
   useEffect(() => {
-    if (!junctionReady || junctionMode === 'off' || trip.legs.length === 0) {
+    if (!needsRouteTraces || trip.legs.length === 0) {
       setSurfaceEdges([])
       return
     }
@@ -234,7 +248,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
       active = false
       controller.abort()
     }
-  }, [junctionMode, junctionReady, mode, trip])
+  }, [mode, needsRouteTraces, trip])
 
   const surfaces = useMemo(
     () =>
@@ -244,8 +258,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     [navigationRoute, surfaceEdges],
   )
 
-  const junctionActive =
-    Boolean(progress) && !arrived && !offRoute && !location.error
+  const junctionActive = Boolean(progress) && !arrived && !offRoute
   const junction = useJunctionTrigger({
     progress,
     surfaces,
@@ -255,6 +268,24 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   })
 
   const candidateId = junction.candidate?.id
+  const approachMeters =
+    junction.initialDistance !== null
+      ? Math.min(260, Math.max(80, junction.initialDistance + 18))
+      : 220
+  const junctionScene = useMemo(
+    () =>
+      junction.candidate && navigationRoute
+        ? buildManeuverSceneGeometry(
+            junction.candidate,
+            navigationRoute,
+            approachMeters,
+          )
+        : null,
+    // La geometría solo depende de la maniobra elegida, la ruta base y el
+    // encuadre inicial; el avance del GPS no vuelve a capturar el mapa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [candidateId, navigationRoute, approachMeters],
+  )
 
   useEffect(() => {
     setExpanded(false)
@@ -357,6 +388,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
       setOffRoute(false)
       setRecalcError(false)
       setFollowing(true)
+      setNorthUp(false)
       setRouteVersion((current) => current + 1)
     } catch {
       setRecalcError(true)
@@ -385,7 +417,11 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
           heading={location.heading ?? progress?.heading ?? null}
           is3D={is3D}
           following={following}
+          northUp={northUp}
+          routeProgress={progress?.progress ?? 0}
+          routeEdges={surfaceEdges}
           onUserMove={() => setFollowing(false)}
+          onViewChange={setMapView}
         />
       }
       junction={
@@ -398,6 +434,9 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
             onFullscreen={() => setExpanded(true)}
             onPeekMap={startPeek}
             onExitFullscreen={() => setExpanded(false)}
+            sceneRequest={junctionScene}
+            vehicleDistanceAlong={progress?.distanceAlong ?? null}
+            initialDistance={junction.initialDistance}
           />
         ) : null
       }
@@ -410,6 +449,9 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
           voiceSupported={voice.supported}
           onToggleMuted={() => setMuted((current) => !current)}
           onEnd={handleEnd}
+          view={mapView}
+          northUp={northUp}
+          onToggleNorth={() => setNorthUp((current) => !current)}
         />
       }
     >
@@ -433,7 +475,10 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
         <div className="absolute right-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-2 sm:right-4">
           <button
             type="button"
-            onClick={() => setIs3D((current) => !current)}
+            onClick={() => {
+              setIs3D((current) => !current)
+              setNorthUp(false)
+            }}
             aria-pressed={is3D}
             aria-label={is3D ? t('view2D') : t('view3D')}
             title={is3D ? t('view2D') : t('view3D')}
@@ -446,7 +491,10 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
           {!following ? (
             <button
               type="button"
-              onClick={() => setFollowing(true)}
+              onClick={() => {
+                setFollowing(true)
+                setNorthUp(false)
+              }}
               className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-mercedes-accent px-3 text-sm font-semibold text-accent-contrast shadow-panel transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               <LocateFixed aria-hidden="true" size={20} />

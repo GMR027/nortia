@@ -57,7 +57,7 @@ export function InstallPromptCard() {
           alt=""
           width={64}
           height={64}
-          className="size-16 rounded-2xl border border-map-border"
+          className="size-16 rounded-[22%] border border-map-border shadow-sm"
         />
         <div>
           <p className="text-body font-semibold text-map-text">

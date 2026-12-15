@@ -6,10 +6,12 @@ import './i18n'
 import './index.css'
 import App from './App'
 import { registerOfflineProtocol } from './features/offline/protocol'
+import { registerTerrainProtocol } from './features/map/terrainTiles'
 import { registerOfflineServiceWorker } from './features/offline/serviceWorker'
 import { initInstallPrompt } from './features/pwa/useInstallPrompt'
 
 registerOfflineProtocol()
+registerTerrainProtocol()
 registerOfflineServiceWorker()
 initInstallPrompt()
 

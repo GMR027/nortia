@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useIsRestoring } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
 import { FullPageLoading } from '../../components/FullPageLoading'
+import { BrandLogo } from '../../components/BrandLogo'
 import {
   Camera,
   ChevronRight,
@@ -276,9 +277,7 @@ export function PlacesListPage() {
 
         <header className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-              Nortia
-            </p>
+            <BrandLogo size={28} />
             <h1 className="mt-2 text-title font-semibold leading-tight sm:text-headline">
               {t('title')}
             </h1>

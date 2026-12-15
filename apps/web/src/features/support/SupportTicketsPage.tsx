@@ -16,6 +16,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
+import { BrandLogo } from '../../components/BrandLogo'
 import { fetchMyTickets, signedSupportUrl } from './api'
 import {
   formatTicketNumber,
@@ -203,9 +204,7 @@ export function SupportTicketsPage() {
 
         <header className="mt-4 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-              Nortia
-            </p>
+            <BrandLogo size={28} />
             <h1 className="mt-2 flex items-center gap-2 text-title font-semibold leading-tight sm:text-headline">
               <LifeBuoy aria-hidden="true" size={28} />
               {t('support:ticketsTitle')}

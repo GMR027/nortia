@@ -8,6 +8,7 @@ type MarkerVisualProps = {
   bearing?: number | null
   accuracy?: number | null
   night?: boolean
+  immersive?: boolean
 }
 
 const BASE_SIZE = 58
@@ -34,6 +35,7 @@ export function MarkerVisual({
   bearing = null,
   accuracy = null,
   night = false,
+  immersive = false,
 }: MarkerVisualProps) {
   const [displayBearing, setDisplayBearing] = useState(0)
   const [imageFailed, setImageFailed] = useState(false)
@@ -69,6 +71,7 @@ export function MarkerVisual({
       data-scale={settings.scale}
       data-bearing={bearing ?? 0}
       data-rotation={settings.rotation ? displayBearing : 0}
+      data-immersive={immersive ? 'true' : 'false'}
       aria-hidden="true"
       className="relative select-none"
       style={{ width: size, height: size }}
@@ -95,16 +98,29 @@ export function MarkerVisual({
           transformOrigin: transformOrigin(settings.anchor),
         }}
       >
+        {immersive ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-1/2 rounded-full bg-black/45 blur-[3px]"
+            style={{
+              width: '72%',
+              height: '78%',
+              transform: 'translate(-50%, -42%)',
+            }}
+          />
+        ) : null}
         <img
           src={source}
           alt=""
           draggable={false}
           onError={() => setImageFailed(true)}
-          className="h-full w-full object-contain"
+          className="relative h-full w-full object-contain"
           style={{
-            filter: night
-              ? 'drop-shadow(0 0 4px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.95))'
-              : 'drop-shadow(0 2px 5px rgba(0, 0, 0, 0.35))',
+            filter: immersive
+              ? 'drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 2px rgba(255, 255, 255, 0.55))'
+              : night
+                ? 'drop-shadow(0 0 4px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.95))'
+                : 'drop-shadow(0 2px 5px rgba(0, 0, 0, 0.35))',
           }}
         />
       </div>

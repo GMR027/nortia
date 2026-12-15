@@ -10,7 +10,7 @@
     "terrain": {
       "type": "raster-dem",
       "tiles": [
-        "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+        "nortia-dem://terrarium/{z}/{x}/{y}.png"
       ],
       "tileSize": 256,
       "maxzoom": 15,
@@ -118,6 +118,20 @@
       }
     },
     {
+      "id": "topographic-hillshade",
+      "type": "hillshade",
+      "source": "terrain",
+      "layout": {
+        "visibility": "none"
+      },
+      "paint": {
+        "hillshade-exaggeration": 0.35,
+        "hillshade-shadow-color": "#000000",
+        "hillshade-highlight-color": "#ffffff",
+        "hillshade-accent-color": "#000000"
+      }
+    },
+    {
       "id": "water",
       "type": "fill",
       "source": "openmaptiles",
@@ -180,20 +194,6 @@
           18,
           5
         ]
-      }
-    },
-    {
-      "id": "topographic-hillshade",
-      "type": "hillshade",
-      "source": "terrain",
-      "layout": {
-        "visibility": "none"
-      },
-      "paint": {
-        "hillshade-exaggeration": 0.35,
-        "hillshade-shadow-color": "#000000",
-        "hillshade-highlight-color": "#ffffff",
-        "hillshade-accent-color": "#000000"
       }
     },
     {
@@ -543,7 +543,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#e0b400",
+        "line-color": "#9c8c68",
         "line-width": [
           "interpolate",
           [
@@ -584,7 +584,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#d4a700",
+        "line-color": "#4b5c6d",
         "line-width": [
           "interpolate",
           [
@@ -638,8 +638,8 @@
           [
             "minor"
           ],
-          "#4a5b6b",
-          "#3a4a5a"
+          "#3b4a59",
+          "#2f3d4b"
         ],
         "line-width": [
           "interpolate",

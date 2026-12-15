@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { BrandLogo } from '../../components/BrandLogo'
 
 export const primaryButtonClass =
   'min-h-12 rounded-lg bg-mercedes-accent px-5 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60'
@@ -17,9 +18,13 @@ export function SettingsHeader({
 }) {
   return (
     <header>
-      <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-        {eyebrow}
-      </p>
+      {eyebrow === 'Nortia' ? (
+        <BrandLogo size={30} />
+      ) : (
+        <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
+          {eyebrow}
+        </p>
+      )}
       <h1 className="mt-2 text-title font-semibold leading-tight sm:text-headline">
         {title}
       </h1>

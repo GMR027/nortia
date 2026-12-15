@@ -1,6 +1,7 @@
 import { addProtocol } from 'maplibre-gl'
 import { nortiaUrlToCacheKey } from './cacheKeys'
 import { readOfflineIndex, readyOfflineEntriesForUser } from './localIndex'
+import { sanitizeTerrariumDemTile } from '../map/terrainTiles'
 
 type OfflineDebugStats = {
   cacheHits: number
@@ -85,7 +86,11 @@ export function registerOfflineProtocol(): void {
       if (response) {
         stats.cacheHits += 1
         publishDebug()
-        return { data: await response.arrayBuffer() }
+        const buffer = await response.arrayBuffer()
+        const data = key.includes('/dem/')
+          ? await sanitizeTerrariumDemTile(buffer)
+          : buffer
+        return { data }
       }
     }
 

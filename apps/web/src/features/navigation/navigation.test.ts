@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ValhallaTrip } from '@nortia/shared'
 import { angleDifference, distanceMeters, projectOnSegment } from './geo'
+import { metersPerPixel, scaleBarFor } from './mapScale'
 import {
   OFF_ROUTE_CHECK_INTERVAL_MS,
   OFF_ROUTE_RETRY_COOLDOWN_MS,
@@ -14,6 +15,7 @@ import {
   nextGpsMode,
   remainingTripPoints,
   shouldAnnounce,
+  trimTripShapes,
 } from './navigation'
 
 const WALK_SHAPE =
@@ -66,6 +68,31 @@ const trip: ValhallaTrip = {
 }
 
 describe('navegación', () => {
+  it('recorta la ruta hasta el progreso para el seguimiento inmersivo', () => {
+    const route = buildNavigationRoute(trip)
+    const full = trimTripShapes(trip, 0)
+    const half = trimTripShapes(trip, 0.5)
+
+    expect(route).not.toBeNull()
+    expect(full).toHaveLength(1)
+    expect(half).toHaveLength(1)
+    expect(half[0].length).toBeLessThan(full[0].length)
+    expect(half[0][0]).not.toEqual(full[0][0])
+    expect(
+      distanceMeters(
+        { lng: half[0][0][0], lat: half[0][0][1] },
+        { lng: full[0][full[0].length - 1][0], lat: full[0][full[0].length - 1][1] },
+      ),
+    ).toBeLessThan(
+      distanceMeters(
+        { lng: full[0][0][0], lat: full[0][0][1] },
+        { lng: full[0][full[0].length - 1][0], lat: full[0][full[0].length - 1][1] },
+      ),
+    )
+    expect(trimTripShapes(trip, 1)).toEqual([])
+    expect(trimTripShapes(trip, -1)).toHaveLength(1)
+  })
+
   it('construye la geometría y las maniobras del trip', () => {
     const route = buildNavigationRoute(trip)
 
@@ -242,5 +269,20 @@ describe('navegación', () => {
 
     expect(projection.t).toBeCloseTo(0.5, 2)
     expect(projection.distance).toBeGreaterThan(100)
+  })
+
+  it('calcula la escala del mapa con distancias redondas', () => {
+    expect(metersPerPixel(0, 0)).toBeCloseTo(156543, 0)
+
+    const street = scaleBarFor(16, start.lat)
+    expect(street.unit).toBe('m')
+    expect(street.value).toBe(100)
+    expect(street.widthPx).toBeGreaterThan(24)
+    expect(street.widthPx).toBeLessThanOrEqual(84)
+
+    const regional = scaleBarFor(12, start.lat)
+    expect(regional.unit).toBe('km')
+    expect([1, 2, 5]).toContain(regional.value)
+    expect(regional.widthPx).toBeLessThanOrEqual(84)
   })
 })

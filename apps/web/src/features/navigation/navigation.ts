@@ -16,6 +16,12 @@ import {
 
 export type GpsMode = 'high' | 'low'
 
+export type NavigationMapView = {
+  zoom: number
+  latitude: number
+  bearing: number
+}
+
 export type NavigationLane = {
   directions: number
   valid?: number
@@ -475,6 +481,85 @@ export function maneuverIconName(type: number): ManeuverIconName {
  * Puntos para recalcular: la posición actual, la parada de la pierna actual
  * y las paradas que quedan hasta el destino.
  */
+/**
+ * Recorta la geometría de la ruta desde el inicio hasta el progreso indicado.
+ * En simple: la línea brillante empieza donde va el auto y no detrás de él.
+ */
+export function trimTripShapes(
+  trip: ValhallaTrip,
+  progress: number,
+): LngLat[][] {
+  const legs = trip.legs
+    .map((leg) => decodeValhallaShape(leg.shape))
+    .filter((coordinates) => coordinates.length >= 2)
+
+  if (legs.length === 0) return []
+
+  const legLengths = legs.map((coordinates) => {
+    let length = 0
+    for (let index = 0; index < coordinates.length - 1; index += 1) {
+      length += distanceMeters(
+        toLatLng(coordinates[index]),
+        toLatLng(coordinates[index + 1]),
+      )
+    }
+    return length
+  })
+  const total = legLengths.reduce((sum, length) => sum + length, 0)
+
+  if (!Number.isFinite(progress) || progress <= 0 || total <= 0) return legs
+  if (progress >= 1) return []
+
+  let skip = clamp(progress, 0, 1) * total
+  const trimmed: LngLat[][] = []
+
+  legs.forEach((coordinates, legIndex) => {
+    const legLength = legLengths[legIndex]
+    if (skip >= legLength) {
+      skip -= legLength
+      return
+    }
+
+    const kept: LngLat[] = []
+    const pushPoint = (point: LngLat) => {
+      const last = kept[kept.length - 1]
+      if (!last || last[0] !== point[0] || last[1] !== point[1]) {
+        kept.push(point)
+      }
+    }
+
+    let accumulated = 0
+    for (let index = 0; index < coordinates.length - 1; index += 1) {
+      const a = coordinates[index]
+      const b = coordinates[index + 1]
+      const segmentLength = distanceMeters(toLatLng(a), toLatLng(b))
+
+      if (skip > accumulated + segmentLength) {
+        accumulated += segmentLength
+        continue
+      }
+
+      const t =
+        segmentLength > 0
+          ? clamp((skip - accumulated) / segmentLength, 0, 1)
+          : 0
+      pushPoint([
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+      ])
+      for (let rest = index + 1; rest < coordinates.length; rest += 1) {
+        pushPoint(coordinates[rest])
+      }
+      break
+    }
+
+    if (kept.length >= 2) trimmed.push(kept)
+    skip = 0
+  })
+
+  return trimmed
+}
+
 export function remainingTripPoints(
   trip: ValhallaTrip,
   legIndex: number,

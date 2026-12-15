@@ -20,6 +20,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useLocale } from '@nortia/shared/i18n'
 import { FullPageLoading } from '../../components/FullPageLoading'
+import { BrandLogo } from '../../components/BrandLogo'
 import { useAuth } from '../auth/AuthContext'
 import {
   FALLBACK_POI_CATEGORIES,
@@ -388,9 +389,7 @@ export function PlaceDetailPage() {
         <header className="mt-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-                Nortia
-              </p>
+              <BrandLogo size={28} />
               <h1 className="mt-2 text-title font-semibold leading-tight sm:text-headline">
                 {place.name}
               </h1>

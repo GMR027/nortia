@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { NotificationPreferences } from '../notifications/NotificationPreferences'
+import { BrandLogo } from '../../components/BrandLogo'
 
 export function NotificationsSettingsPage() {
   const { t } = useTranslation(['settings', 'auth'])
@@ -9,9 +10,7 @@ export function NotificationsSettingsPage() {
       <div className="mx-auto w-full max-w-3xl">
 
         <header className="mt-4">
-          <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-            Nortia
-          </p>
+          <BrandLogo size={28} />
           <h1 className="mt-2 text-title font-semibold leading-tight sm:text-headline">
             {t('settings:notificationsTitle')}
           </h1>

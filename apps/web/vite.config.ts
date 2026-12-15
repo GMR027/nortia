@@ -58,6 +58,11 @@ export default defineConfig({
             type: 'image/png',
             purpose: 'maskable',
           },
+          {
+            src: '/icons/icon-1024.png',
+            sizes: '1024x1024',
+            type: 'image/png',
+          },
         ],
         shortcuts: [
           {

@@ -96,7 +96,14 @@ export function AdminLayout() {
     <div className="min-h-dvh bg-map-primary text-map-text lg:flex">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 overflow-y-auto border-r border-map-border bg-map-surface/50 px-4 py-6 lg:block">
         <Link to="/overview" className="block px-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
+          <img
+            src="/icons/icon-192.png"
+            alt=""
+            width={44}
+            height={44}
+            className="rounded-[22%] shadow-sm"
+          />
+          <p className="mt-3 text-sm font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
             {t('admin:eyebrow')}
           </p>
           <p className="mt-1 text-title font-semibold">
@@ -134,13 +141,22 @@ export function AdminLayout() {
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 border-b border-map-border bg-map-primary/95 px-4 py-3 backdrop-blur lg:hidden">
           <div className="flex items-center justify-between gap-3">
-            <Link to="/overview" className="min-w-0">
-              <p className="truncate text-xs font-semibold uppercase tracking-[0.16em] text-mercedes-accent">
-                {t('admin:eyebrow')}
-              </p>
-              <p className="truncate text-sm font-semibold">
-                {t('admin:title')}
-              </p>
+            <Link to="/overview" className="flex min-w-0 items-center gap-2.5">
+              <img
+                src="/icons/icon-192.png"
+                alt=""
+                width={34}
+                height={34}
+                className="shrink-0 rounded-[22%] shadow-sm"
+              />
+              <span className="min-w-0">
+                <p className="truncate text-xs font-semibold uppercase tracking-[0.16em] text-mercedes-accent">
+                  {t('admin:eyebrow')}
+                </p>
+                <p className="truncate text-sm font-semibold">
+                  {t('admin:title')}
+                </p>
+              </span>
             </Link>
             <button
               type="button"

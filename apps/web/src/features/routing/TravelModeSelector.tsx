@@ -22,18 +22,20 @@ const labels = {
 type TravelModeSelectorProps = {
   value: ActiveTravelMode
   onChange: (mode: ActiveTravelMode) => void
+  legend?: string
 }
 
 export function TravelModeSelector({
   value,
   onChange,
+  legend,
 }: TravelModeSelectorProps) {
   const { t } = useTranslation('routing')
 
   return (
     <fieldset>
       <legend className="text-base font-medium text-map-muted">
-        {t('modeLabel')}
+        {legend ?? t('modeLabel')}
       </legend>
       <div className="mt-2 grid grid-cols-5 gap-1.5">
         {ACTIVE_TRAVEL_MODES.map((mode) => {

@@ -33,6 +33,7 @@ import { reversePlace } from './nominatim'
 import { saveNavigationSession } from '../navigation/session'
 import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { useVehicleProfile } from '../vehicle/useVehicleProfile'
+import { readTravelMode, writeTravelMode } from '../vehicle/unit'
 import {
   ebikeRangeWarning,
   hasTruckProfile as profileHasTruck,
@@ -117,7 +118,13 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const [slots, setSlots] = useState<StopSlot[]>(createInitialSlots)
   const [locatingOriginId, setLocatingOriginId] = useState<string | null>(null)
-  const [mode, setMode] = useState<ActiveTravelMode>('walk')
+  const [mode, setModeState] = useState<ActiveTravelMode>(() =>
+    readTravelMode('walk'),
+  )
+  const setMode = useCallback((next: ActiveTravelMode) => {
+    writeTravelMode(next)
+    setModeState(next)
+  }, [])
   const [avoidTolls, setAvoidTolls] = useState(false)
   const [avoidHighways, setAvoidHighways] = useState(false)
   const [keepOrder, setKeepOrder] = useState(false)

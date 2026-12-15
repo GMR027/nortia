@@ -272,7 +272,7 @@ export function MarkerSettingsPage() {
                         <img
                           src={preset.asset}
                           alt=""
-                          className="size-14 object-contain"
+                          className="size-14 object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)]"
                         />
                       </span>
                       <span className="mt-2 block truncate text-center text-sm font-semibold text-map-text">

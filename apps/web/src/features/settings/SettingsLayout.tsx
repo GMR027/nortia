@@ -24,6 +24,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react'
+import { BrandLogo } from '../../components/BrandLogo'
 import { AnnouncementBanner } from '../announcements/AnnouncementBanner'
 
 type SettingsLink = {
@@ -160,10 +161,8 @@ export function SettingsLayout() {
         </Link>
 
         <div className="mt-6 px-3">
-          <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-            Nortia
-          </p>
-          <p className="mt-1 text-title font-semibold leading-tight">
+          <BrandLogo size={44} />
+          <p className="mt-2 text-title font-semibold leading-tight">
             {t('title')}
           </p>
         </div>

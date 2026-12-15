@@ -250,7 +250,12 @@ describe('valhalla', () => {
       shape_match: 'map_snap',
       filters: {
         action: 'include',
-        attributes: expect.arrayContaining(['edge.tunnel', 'edge.bridge']),
+        attributes: expect.arrayContaining([
+          'edge.tunnel',
+          'edge.bridge',
+          'edge.lanes',
+          'edge.road_class',
+        ]),
       },
     })
   })

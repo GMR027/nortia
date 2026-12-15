@@ -1,7 +1,19 @@
-import { BatteryMedium, Square, Volume2, VolumeX } from 'lucide-react'
+import {
+  BatteryMedium,
+  Clock3,
+  Flag,
+  Square,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatDistance, formatDuration } from '../routing/format'
-import type { GpsMode, NavigationProgress } from './navigation'
+import { scaleBarFor } from './mapScale'
+import type {
+  GpsMode,
+  NavigationMapView,
+  NavigationProgress,
+} from './navigation'
 
 type NavigationBottomBarProps = {
   progress: NavigationProgress | null
@@ -11,6 +23,14 @@ type NavigationBottomBarProps = {
   voiceSupported: boolean
   onToggleMuted: () => void
   onEnd: () => void
+  view: NavigationMapView
+  northUp: boolean
+  onToggleNorth: () => void
+}
+
+function normalizeBearing(bearing: number): number {
+  if (!Number.isFinite(bearing)) return 0
+  return ((bearing % 360) + 360) % 360
 }
 
 export function NavigationBottomBar({
@@ -21,6 +41,9 @@ export function NavigationBottomBar({
   voiceSupported,
   onToggleMuted,
   onEnd,
+  view,
+  northUp,
+  onToggleNorth,
 }: NavigationBottomBarProps) {
   const { t } = useTranslation(['navigation', 'legal'])
 
@@ -39,32 +62,101 @@ export function NavigationBottomBar({
           duration.minutes > 0 ? ` ${duration.minutes} ${t('unitMin')}` : ''
         }`
       : `${duration.minutes} ${t('unitMin')}`
+  const scale = scaleBarFor(view.zoom, view.latitude)
+  const scaleUnit = scale.unit === 'm' ? t('unitM') : t('unitKm')
+  const needleRotation = -normalizeBearing(view.bearing)
+  const compassLabel = northUp ? t('followHeading') : t('faceNorth')
 
   return (
-    <footer className="border-t border-map-border bg-map-primary-strong/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 text-map-text shadow-panel backdrop-blur">
+    <footer className="border-t border-map-border bg-map-primary-strong/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 text-map-text shadow-panel backdrop-blur sm:px-4">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-3">
-        <div className="flex items-end gap-5">
-          <div>
-            <p className="text-sm font-medium text-map-muted">{t('eta')}</p>
-            <p className="text-xl font-semibold leading-tight">{eta}</p>
-            <p className="text-xs text-map-muted">{durationText}</p>
-          </div>
-          <div>
-            <p className="text-sm font-medium text-map-muted">
-              {t('remaining')}
-            </p>
-            <p className="text-xl font-semibold leading-tight">
-              {distance.value} {distanceUnit}
-            </p>
-          </div>
-        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
+          <button
+            type="button"
+            onClick={onToggleNorth}
+            aria-pressed={northUp}
+            aria-label={compassLabel}
+            title={compassLabel}
+            className="relative grid size-12 shrink-0 place-items-center rounded-full border border-map-border bg-map-primary text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-7 transition-transform duration-200 motion-reduce:transition-none"
+              style={{ transform: `translateY(-2px) rotate(${needleRotation}deg)` }}
+            >
+              <path d="M12 2.5 15.5 11.5 12 10Z" fill="#f2c200" />
+              <path d="M12 2.5 8.5 11.5 12 10Z" fill="#c99f00" />
+              <path d="M12 21.5 8.5 12.5 12 14Z" fill="#8fa3b5" />
+              <path d="M12 21.5 15.5 12.5 12 14Z" fill="#5c7186" />
+            </svg>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0.5 text-[9px] font-bold leading-none text-map-muted"
+            >
+              N
+            </span>
+          </button>
 
-        {gpsMode === 'low' ? (
-          <span className="inline-flex items-center gap-1 text-sm text-map-muted">
-            <BatteryMedium aria-hidden="true" size={18} />
-            {t('batterySaving')}
-          </span>
-        ) : null}
+          <div
+            role="img"
+            aria-label={t('scaleAria', {
+              scale: `${scale.value} ${scaleUnit}`,
+            })}
+            className="flex shrink-0 flex-col items-start gap-1"
+          >
+            <span className="text-[11px] font-semibold leading-none tabular-nums text-map-muted">
+              {scale.value} {scaleUnit}
+            </span>
+            <span
+              aria-hidden="true"
+              className="block h-2 border-x border-b border-map-muted"
+              style={{ width: `${Math.max(24, Math.min(100, scale.widthPx))}px` }}
+            />
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <Flag
+              aria-hidden="true"
+              size={20}
+              className="shrink-0 text-mercedes-accent"
+            />
+            <div>
+              <p className="text-xs font-medium leading-none text-map-muted">
+                {t('remaining')}
+              </p>
+              <p className="mt-1 text-lg font-semibold leading-none tabular-nums">
+                {distance.value} {distanceUnit}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <Clock3
+              aria-hidden="true"
+              size={20}
+              className="shrink-0 text-mercedes-accent"
+            />
+            <div>
+              <p className="text-xs font-medium leading-none text-map-muted">
+                {t('eta')}
+              </p>
+              <p className="mt-1 text-lg font-semibold leading-none tabular-nums">
+                {eta}
+              </p>
+              <p className="mt-1 text-[11px] leading-none text-map-muted">
+                {durationText}
+              </p>
+            </div>
+          </div>
+
+          {gpsMode === 'low' ? (
+            <span className="inline-flex items-center gap-1 text-sm text-map-muted">
+              <BatteryMedium aria-hidden="true" size={18} />
+              {t('batterySaving')}
+            </span>
+          ) : null}
+        </div>
 
         <div className="ml-auto flex items-center gap-2">
           <button

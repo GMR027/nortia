@@ -20,6 +20,8 @@ type UseJunctionTriggerOptions = {
 export type JunctionTriggerState = {
   candidate: JunctionCandidate | null
   visible: boolean
+  /** Distancia fijada al abrir la vista; la barra se vacía desde ahí. */
+  initialDistance: number | null
   manualAvailable: boolean
   openManual: () => void
   hide: () => void
@@ -154,6 +156,29 @@ export function useJunctionTrigger({
     settings.trigger,
   ])
 
+  // Refleja de inmediato los cambios de active/candidate en la visibilidad,
+  // sin esperar al siguiente tick de 500 ms (evita parpadeos al actualizar GPS).
+  useEffect(() => {
+    if (!enabled || settings.trigger === 'manual') return
+    if (!ready || !active || !candidate) {
+      setAutoVisible(false)
+      return
+    }
+    if (timedOutId === candidate.id) {
+      setAutoVisible(false)
+      return
+    }
+    setAutoVisible(isJunctionInRange(candidate, settings.distanceM))
+  }, [
+    active,
+    candidate,
+    enabled,
+    ready,
+    settings.distanceM,
+    settings.trigger,
+    timedOutId,
+  ])
+
   const openManual = useCallback(() => {
     if (
       settings.mode === 'off' ||
@@ -180,9 +205,25 @@ export function useJunctionTrigger({
     active &&
     (settings.trigger === 'manual' ? manualVisible : autoVisible)
 
+  const barStartRef = useRef<{ id: string; distance: number } | null>(null)
+  if (!candidate) {
+    barStartRef.current = null
+  } else if (visible) {
+    if (barStartRef.current?.id !== candidate.id) {
+      barStartRef.current = {
+        id: candidate.id,
+        distance: Math.max(candidate.distance, 1),
+      }
+    }
+  }
+  const initialDistance = candidate
+    ? (barStartRef.current?.distance ?? Math.max(candidate.distance, 1))
+    : null
+
   return {
     candidate,
     visible,
+    initialDistance,
     manualAvailable:
       enabled && ready && active && settings.trigger === 'manual' && Boolean(candidate),
     openManual,

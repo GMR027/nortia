@@ -50,6 +50,20 @@ test('mapa: estilos, 3D, créditos, click y preferencias de invitado', async ({ 
   await page.reload()
   await expect(page.getByRole('button', { name: 'Volver a 2D' })).toBeVisible()
   await expect(styleSelect).toHaveValue('satellite')
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const map = (
+            window as unknown as {
+              __nortiaMap?: { getTerrain: () => unknown }
+            }
+          ).__nortiaMap
+          return map ? map.getTerrain() === null : null
+        }),
+      { timeout: 20_000 },
+    )
+    .toBe(true)
 
   await page.mouse.click(200, 560)
   await expect(page.getByText('Punto seleccionado')).toBeVisible()
@@ -80,7 +94,7 @@ test('mapa: estilos, 3D, créditos, click y preferencias de invitado', async ({ 
   await page.getByRole('button', { name: 'Alejar el mapa' }).click()
 })
 
-test('mapa: Ajustes guarda estilo, relieve y 3D en la cuenta', async ({ page }) => {
+test('mapa: Ajustes guarda estilo, tamaño de marcadores, relieve y 3D en la cuenta', async ({ page }) => {
   test.setTimeout(120_000)
   const email = `map-${Date.now()}@nortia.local`
   let userId: string | null = null
@@ -103,7 +117,13 @@ test('mapa: Ajustes guarda estilo, relieve y 3D en la cuenta', async ({ page }) 
     await expect(page.getByRole('heading', { level: 1, name: 'Mapa' })).toBeVisible()
 
     await page.getByRole('button', { name: /Noche/ }).click()
-    await page.getByRole('checkbox').check()
+    await page
+      .getByRole('slider', { name: 'Tamaño de marcadores' })
+      .fill('1.5')
+    await expect(
+      page.getByRole('img', { name: 'Vista previa de marcadores al 1.5×' }),
+    ).toBeVisible()
+    await page.getByRole('checkbox', { name: /Relieve/ }).check()
     await page.getByRole('button', { name: 'Guardar preferencias' }).click()
     await expect(
       page.getByText('Listo. Tus preferencias del mapa quedaron guardadas.'),
@@ -118,7 +138,7 @@ test('mapa: Ajustes guarda estilo, relieve y 3D en la cuenta', async ({ page }) 
 
     const settings = await (
       await fetch(
-        `${env.SUPABASE_URL}/rest/v1/user_settings?select=map_style,map_hillshade,map_3d&user_id=eq.${userId}`,
+        `${env.SUPABASE_URL}/rest/v1/user_settings?select=map_style,map_hillshade,map_3d,map_3d_immersive,map_marker_size&user_id=eq.${userId}`,
         { headers },
       )
     ).json()
@@ -127,11 +147,37 @@ test('mapa: Ajustes guarda estilo, relieve y 3D en la cuenta', async ({ page }) 
       map_style: 'dark',
       map_hillshade: true,
       map_3d: false,
+      map_3d_immersive: false,
     })
+    expect(Number(settings[0].map_marker_size)).toBe(1.5)
 
     await page.goto('/map')
     const styleSelect = page.getByRole('combobox', { name: 'Estilo del mapa' })
     await expect(styleSelect).toHaveValue('dark')
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() => {
+            const map = (
+              window as unknown as {
+                __nortiaMap?: {
+                  getLayer: (id: string) => unknown
+                  getLayoutProperty: (id: string, property: string) => unknown
+                }
+              }
+            ).__nortiaMap
+            if (!map || !map.getLayer('nortia-saved-place-markers')) {
+              return null
+            }
+            return map.getLayoutProperty(
+              'nortia-saved-place-markers',
+              'icon-size',
+            ) as number
+          }),
+        { timeout: 20_000 },
+      )
+      .toBeCloseTo(0.75)
 
     await page.getByRole('button', { name: 'Ver en 3D' }).click()
     await expect(page.getByRole('button', { name: 'Volver a 2D' })).toBeVisible()
@@ -147,6 +193,106 @@ test('mapa: Ajustes guarda estilo, relieve y 3D en la cuenta', async ({ page }) 
         return rows[0]?.map_3d
       })
       .toBe(true)
+
+    await page.goto('/settings/map')
+    await expect(
+      page.getByRole('slider', { name: 'Tamaño de marcadores' }),
+    ).toHaveValue('1.5')
+  } finally {
+    if (userId) await deleteUser(userId)
+    await clearMailFor(email)
+  }
+})
+
+test('mapa: el 3D inmersivo solo se habilita en equipos compatibles y se guarda', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const email = `map-immersive-${Date.now()}@nortia.local`
+  let userId: string | null = null
+
+  try {
+    userId = await createConfirmedUser(email, PASSWORD)
+
+    await page.addInitScript(() => {
+      localStorage.setItem('nortia.locale', 'es')
+      localStorage.removeItem('nortia.map.preferences')
+    })
+
+    await page.goto('/login')
+    await page.getByLabel('Correo electrónico').fill(email)
+    await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD)
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+    await expect(page).toHaveURL(/\/map$/, { timeout: 30_000 })
+
+    // Con modo rápido el interruptor queda bloqueado y explica el motivo.
+    await page.goto('/settings/performance')
+    await page.getByRole('button', { name: /Modo rápido/ }).click()
+    await expect(
+      page.getByText('Listo. El modo de rendimiento quedó guardado.'),
+    ).toBeVisible()
+
+    await page.goto('/settings/map')
+    const immersiveCheckbox = page.getByRole('checkbox', {
+      name: /Activar mapa 3D inmersivo/,
+    })
+    await expect(immersiveCheckbox).toBeDisabled()
+    await expect(
+      page.getByText(/No disponible en este equipo por rendimiento/),
+    ).toBeVisible()
+
+    // Con «Más detalle» el equipo declara perfil alto y ya se puede activar.
+    await page.goto('/settings/performance')
+    await page.getByRole('button', { name: /Más detalle/ }).click()
+    await expect(
+      page.getByText('Listo. El modo de rendimiento quedó guardado.'),
+    ).toBeVisible()
+
+    await page.goto('/settings/map')
+    await expect(immersiveCheckbox).toBeEnabled()
+    await immersiveCheckbox.check()
+    await page.getByRole('button', { name: 'Guardar preferencias' }).click()
+    await expect(
+      page.getByText('Listo. Tus preferencias del mapa quedaron guardadas.'),
+    ).toBeVisible()
+
+    const env = readEnv()
+    const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SERVICE_ROLE_KEY
+    const headers = {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+    }
+
+    const settings = await (
+      await fetch(
+        `${env.SUPABASE_URL}/rest/v1/user_settings?select=map_3d,map_3d_immersive&user_id=eq.${userId}`,
+        { headers },
+      )
+    ).json()
+
+    expect(settings[0]).toMatchObject({
+      map_3d: true,
+      map_3d_immersive: true,
+    })
+
+    await page.goto('/map')
+    const mapView = page.getByTestId('map-view')
+    await expect(mapView).toHaveAttribute('data-immersive-3d', 'true')
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() => {
+            const map = (
+              window as unknown as {
+                __nortiaMap?: { getPitch: () => number }
+              }
+            ).__nortiaMap
+            return map ? Math.round(map.getPitch()) : null
+          }),
+        { timeout: 20_000 },
+      )
+      .toBe(58)
   } finally {
     if (userId) await deleteUser(userId)
     await clearMailFor(email)

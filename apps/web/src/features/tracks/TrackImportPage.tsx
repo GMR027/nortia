@@ -10,6 +10,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { useOfflinePlaces } from '../places/OfflinePlacesContext'
+import { BrandLogo } from '../../components/BrandLogo'
 import { formatDistance, formatDuration } from '../routing/format'
 import { TRACK_MODES } from './api'
 import { GpxError, parseGpx, type ImportedGpx } from './gpx'
@@ -145,9 +146,7 @@ export function TrackImportPage() {
         </Link>
 
         <header className="mt-4">
-          <p className="text-base font-semibold uppercase tracking-[0.18em] text-mercedes-accent">
-            Nortia
-          </p>
+          <BrandLogo size={28} />
           <h1 className="mt-2 text-title font-semibold leading-tight sm:text-headline">
             {t('tracks:importTitle')}
           </h1>

@@ -13,13 +13,20 @@ import { useOfflinePlaces } from './OfflinePlacesContext'
 import { useSavedPlaces } from './hooks'
 
 const variants: SavedPlaceMarkerVariant[] = ['favorite', 'normal', 'pending']
+// Se rasteriza al doble para que el marcador se vea nítido al escala 2.0×.
+const SAVED_PLACE_IMAGE_SIZE = 72
+const SAVED_PLACE_BASE_SIZE = 36
+
+function iconLayoutSize(markerSize: number): number {
+  return (markerSize * SAVED_PLACE_BASE_SIZE) / SAVED_PLACE_IMAGE_SIZE
+}
 
 function ensureIcons(map: MapLibreMap) {
   for (const variant of variants) {
     const id = `saved-place-${variant}`
     if (map.hasImage(id)) continue
 
-    const image = new Image(36, 36)
+    const image = new Image(SAVED_PLACE_IMAGE_SIZE, SAVED_PLACE_IMAGE_SIZE)
     image.onload = () => {
       try {
         if (!map.hasImage(id)) map.addImage(id, image)
@@ -27,12 +34,17 @@ function ensureIcons(map: MapLibreMap) {
         // El estilo cambió mientras cargaba; style.load lo reintenta.
       }
     }
-    image.src = createSavedPlaceIcon(variant)
+    image.src = createSavedPlaceIcon(variant, SAVED_PLACE_IMAGE_SIZE)
   }
 }
 
-function addLayer(map: MapLibreMap) {
-  if (map.getLayer(SAVED_PLACE_LAYER_ID)) return
+function addLayer(map: MapLibreMap, markerSize: number) {
+  const iconSize = iconLayoutSize(markerSize)
+
+  if (map.getLayer(SAVED_PLACE_LAYER_ID)) {
+    map.setLayoutProperty(SAVED_PLACE_LAYER_ID, 'icon-size', iconSize)
+    return
+  }
 
   const layer: AddLayerObject = {
     id: SAVED_PLACE_LAYER_ID,
@@ -40,7 +52,7 @@ function addLayer(map: MapLibreMap) {
     source: SAVED_PLACE_SOURCE_ID,
     layout: {
       'icon-image': ['concat', 'saved-place-', ['get', 'variant']],
-      'icon-size': 1,
+      'icon-size': iconSize,
       'icon-allow-overlap': true,
       'icon-ignore-placement': true,
     },
@@ -51,7 +63,7 @@ function addLayer(map: MapLibreMap) {
 
 export function SavedPlacesLayer() {
   const { map } = useMap()
-  const { mapStyle } = useMapPreferences()
+  const { mapStyle, markerSize } = useMapPreferences()
   const { data: places = [] } = useSavedPlaces()
   const { drafts } = useOfflinePlaces()
   const navigate = useNavigate()
@@ -125,7 +137,7 @@ export function SavedPlacesLayer() {
           source.setData(data)
         }
 
-        addLayer(map)
+        addLayer(map, markerSize)
       } catch {
         // El estilo todavía se está cargando; style.load vuelve a intentarlo.
       }
@@ -137,7 +149,7 @@ export function SavedPlacesLayer() {
     return () => {
       map.off('style.load', apply)
     }
-  }, [drafts, map, mapStyle, places])
+  }, [drafts, map, mapStyle, markerSize, places])
 
   useEffect(() => {
     if (!map) return

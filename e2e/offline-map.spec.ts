@@ -263,26 +263,17 @@ test('mapas offline: dibuja una zona privada y la descarga', async ({ page }) =>
     await login(page, email)
     await openOfflineSettings(page)
 
-    await page.getByRole('button', { name: 'Dibujar zona' }).click()
+    await page.getByRole('button', { name: 'Seleccionar zona' }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     const canvas = dialog.locator('canvas')
     await expect(canvas).toBeVisible()
-    await page.waitForTimeout(2_500)
-
-    const box = await canvas.boundingBox()
-    if (!box) throw new Error('No se encontró el mapa para dibujar la zona.')
-
-    await page.mouse.click(
-      box.x + box.width * 0.45,
-      box.y + box.height * 0.45,
-    )
-    await page.waitForTimeout(300)
-    await page.mouse.click(
-      box.x + box.width * 0.55,
-      box.y + box.height * 0.55,
-    )
-    await expect(dialog.getByText(/Tamaño estimado:/)).toBeVisible()
+    await expect(dialog.getByText(/Tamaño estimado:/)).toBeVisible({
+      timeout: 10_000,
+    })
+    await expect(
+      dialog.getByText('Mueve el mapa para colocar la zona dentro del recuadro'),
+    ).toBeVisible()
 
     await dialog.getByLabel('Nombre de la zona').fill('Zona de prueba')
     await dialog.getByRole('button', { name: 'Crear y descargar' }).click()

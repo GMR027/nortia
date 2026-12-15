@@ -10,7 +10,7 @@
     "terrain": {
       "type": "raster-dem",
       "tiles": [
-        "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+        "nortia-dem://terrarium/{z}/{x}/{y}.png"
       ],
       "tileSize": 256,
       "maxzoom": 15,
@@ -44,15 +44,6 @@
       }
     },
     {
-      "id": "satellite",
-      "type": "raster",
-      "source": "satellite",
-      "paint": {
-        "raster-opacity": 1,
-        "raster-fade-duration": 0
-      }
-    },
-    {
       "id": "topographic-hillshade",
       "type": "hillshade",
       "source": "terrain",
@@ -64,6 +55,15 @@
         "hillshade-shadow-color": "#000000",
         "hillshade-highlight-color": "#ffffff",
         "hillshade-accent-color": "#000000"
+      }
+    },
+    {
+      "id": "satellite",
+      "type": "raster",
+      "source": "satellite",
+      "paint": {
+        "raster-opacity": 1,
+        "raster-fade-duration": 0
       }
     },
     {

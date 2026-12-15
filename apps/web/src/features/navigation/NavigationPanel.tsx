@@ -1,4 +1,5 @@
-import { LoaderCircle, RefreshCw } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Clock3, LoaderCircle, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatDistance } from '../routing/format'
 import { ManeuverIcon } from './ManeuverIcon'
@@ -20,13 +21,29 @@ const LOCATION_ERROR_KEYS: Record<LocationErrorCode, string> = {
   consent: 'locationConsent',
 }
 
+function formatClock(language: string): string {
+  const locale = language.startsWith('en') ? 'en-US' : 'es-MX'
+  return new Intl.DateTimeFormat(locale, {
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date())
+}
+
 export function NavigationPanel({
   progress,
   arrived,
   locationError,
   onRetryLocation,
 }: NavigationPanelProps) {
-  const { t } = useTranslation('navigation')
+  const { t, i18n } = useTranslation('navigation')
+  const [clock, setClock] = useState(() => formatClock(i18n.language))
+
+  useEffect(() => {
+    const update = () => setClock(formatClock(i18n.language))
+    update()
+    const timer = window.setInterval(update, 30_000)
+    return () => window.clearInterval(timer)
+  }, [i18n.language])
 
   if (locationError) {
     return (
@@ -94,33 +111,49 @@ export function NavigationPanel({
   const distanceUnit = distance.unit === 'm' ? t('unitM') : t('unitKm')
   const instruction = next?.instruction || t('continueStraight')
   const icon = maneuverIconName(next?.type ?? 0)
+  const street =
+    progress.currentStreet?.trim() ||
+    next?.streetName?.trim() ||
+    t('streetUnknown')
 
   return (
-    <section
-      role="status"
-      aria-live="polite"
-      className="rounded-2xl border border-map-border bg-map-elevated/95 p-4 text-map-text shadow-panel"
-    >
-      <div className="flex items-start gap-4">
-        <div className="grid size-16 shrink-0 place-items-center rounded-full bg-mercedes-accent text-accent-contrast">
+    <section className="overflow-hidden rounded-2xl border border-map-border bg-map-elevated/95 text-map-text shadow-panel backdrop-blur">
+      <div className="flex items-stretch border-b border-map-border/70 bg-map-primary-strong/80">
+        <span className="inline-flex shrink-0 items-center gap-1.5 border-r border-map-border/70 px-3 py-2 text-sm font-semibold tabular-nums text-map-text">
+          <Clock3
+            aria-hidden="true"
+            size={15}
+            className="text-mercedes-accent"
+          />
+          {clock}
+        </span>
+        <p
+          title={street}
+          className="min-w-0 flex-1 truncate px-3 py-2 text-sm font-semibold uppercase leading-5 tracking-[0.08em] text-map-text/90"
+        >
+          {street}
+        </p>
+      </div>
+
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex items-start gap-4 p-4"
+      >
+        <div className="grid size-16 shrink-0 place-items-center rounded-full bg-mercedes-accent text-accent-contrast ring-4 ring-mercedes-accent/15">
           <ManeuverIcon name={icon} size={34} />
         </div>
 
-        <div className="min-w-0">
-          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-mercedes-accent">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-mercedes-accent">
             {t('nextManeuver')}
           </p>
-          <p className="mt-0.5 text-title font-semibold leading-tight">
+          <p className="mt-0.5 text-title font-semibold leading-tight tabular-nums">
             {t('inDistance', {
               distance: `${distance.value} ${distanceUnit}`,
             })}
           </p>
           <p className="mt-1 text-base leading-snug">{instruction}</p>
-          {progress.currentStreet ? (
-            <p className="mt-2 text-sm leading-snug text-map-muted">
-              {t('currentStreet', { street: progress.currentStreet })}
-            </p>
-          ) : null}
         </div>
       </div>
     </section>
