@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Nortia · Banco de pruebas vista de maniobra 3D</title>
+
     <style>
       * {
         box-sizing: border-box;
@@ -104,11 +105,14 @@
   </head>
   <body>
     <header>
-      <h1>Vista de maniobra · motor 3D (banco de pruebas aislado)</h1>
+      <h1>Vista de maniobra · motor 3D enriquecido (banco de pruebas aislado)</h1>
       <p>
-        PoC del motor procedural de vialidades en estilo Stitch. No toca la
-        vista de maniobra actual ni el motor 2D; solo sirve para evaluar si vale
-        la pena integrarlo detrás del interruptor de Mapa 3D inmersivo.
+        Motor procedural con relieve real (Mapzen Terrain Tiles), capas
+        ampliadas de OpenFreeMap (cobertura, agua, puentes, ferrocarril,
+        superficies), vegetación, edificación detallada y tema diurno estilo
+        InfraWorks. No toca la vista de maniobra actual ni el motor 2D; la
+        integración queda condicionada a Mapa 3D inmersivo. Añade
+        <code>?theme=diorama</code> para ver el tema azul oscuro anterior.
       </p>
     </header>
     <div id="app"></div>

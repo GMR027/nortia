@@ -1,10 +1,13 @@
 import type { ManeuverSceneGeometry } from '../maneuverMap'
+import { clamp } from '../geo'
 import {
   boundsOfPoints,
   boundsOverlap,
   clipPolylineToBounds,
+  densifyPolyline,
   expandBounds,
   isClosedPolyline,
+  pointInRings,
   polygonArea,
   removeDuplicatePoints,
   smoothPolyline,
@@ -14,30 +17,37 @@ import {
   routePointAtDistance,
   sliceRouteWindow,
 } from './projection'
+import { sampleTerrainElevation } from './terrain'
 import type {
   Bounds2D,
+  CameraMode,
   LocalPoint,
+  ManeuverTheme,
   ManeuverVectorData,
   RoadClass,
   SceneOptions,
   SceneStats,
+  TerrainData,
   VectorArea,
 } from './types'
 
-export const ROAD_TOP_Y = 0.34
-export const ROAD_THICKNESS = 0.34
-export const ROUTE_TOP_Y = 0.82
-export const ROUTE_THICKNESS = 0.42
-export const ROAD_MARKING_Y = ROAD_TOP_Y + 0.02
+export const ROAD_TOP_OFFSET = 0.26
+export const ROAD_THICKNESS = 0.36
+export const ROUTE_TOP_OFFSET = 0.52
+export const ROUTE_THICKNESS = 0.4
+export const ROAD_MARKING_OFFSET = 0.035
 
 export const ROAD_HALF_WIDTHS: Record<RoadClass, number> = {
-  motorway: 9.0,
-  trunk: 8.2,
+  motorway: 9.2,
+  trunk: 8.4,
   primary: 7.4,
   secondary: 6.2,
   tertiary: 5.0,
   minor: 3.7,
   service: 2.8,
+  track: 2.1,
+  path: 1.4,
+  rail: 2.4,
 }
 
 export type PreparedRoad = {
@@ -49,6 +59,9 @@ export type PreparedRoad = {
   ramp: boolean
   closed: boolean
   seed: number
+  subclass: string | null
+  surface: string | null
+  oneway: number
 }
 
 export type PreparedBuilding = {
@@ -56,11 +69,21 @@ export type PreparedBuilding = {
   height: number
   minHeight: number
   seed: number
+  colour: string | null
 }
 
 export type PreparedArea = {
   rings: LocalPoint[][]
   kind: VectorArea['kind']
+  detail: string | null
+  subclass: string | null
+  waterLevel?: number
+}
+
+export type PreparedWaterway = {
+  points: LocalPoint[]
+  waterClass: string | null
+  intermittent: boolean
 }
 
 export type PreparedRoute = {
@@ -72,30 +95,197 @@ export type PreparedRoute = {
   arrowTip: LocalPoint
 }
 
+/**
+ * Campo de altura local (metros relativos a la elevación base de la acción).
+ * Se muestrea con interpolación bilineal para vialidad, edificios y terreno.
+ */
+export type LocalTerrainField = {
+  bounds: Bounds2D
+  cols: number
+  rows: number
+  heights: Float32Array
+  stepX: number
+  stepY: number
+  minHeight: number
+  maxHeight: number
+  baseElevation: number
+  source: TerrainData['source'] | 'flat'
+  tilesLoaded: number
+}
+
+export type ResolvedSceneOptions = {
+  approachWindowM: number
+  exitWindowM: number
+  contextMeters: number
+  routeHalfWidthM: number
+  includeBuildings: boolean
+  includeAreas: boolean
+  includeSurroundingRoads: boolean
+  includeVegetation: boolean
+  includeStreetFurniture: boolean
+  includeVehicles: boolean
+  buildingHeightScale: number
+  theme: ManeuverTheme
+  camera: CameraMode
+  fovDeg: number
+  tiltDeg?: number
+}
+
 export type PreparedManeuverScene = {
   kind: ManeuverSceneGeometry['kind']
   route: PreparedRoute
   roads: PreparedRoad[]
   buildings: PreparedBuilding[]
   areas: PreparedArea[]
+  waterways: PreparedWaterway[]
+  terrain: LocalTerrainField
   focus: LocalPoint
   framePoints: LocalPoint[]
   clipBounds: Bounds2D
   frameHalfExtent: number
-  options: Required<
-    Pick<
-      SceneOptions,
-      | 'approachWindowM'
-      | 'exitWindowM'
-      | 'contextMeters'
-      | 'routeHalfWidthM'
-      | 'includeBuildings'
-      | 'includeAreas'
-      | 'includeSurroundingRoads'
-      | 'buildingHeightScale'
-    >
-  >
+  options: ResolvedSceneOptions
   stats: SceneStats
+}
+
+export function sampleLocalTerrain(
+  field: LocalTerrainField,
+  point: LocalPoint,
+): number {
+  const { bounds, cols, rows, heights, stepX, stepY } = field
+  const fx = clamp((point.x - bounds.minX) / Math.max(0.001, stepX), 0, cols - 1)
+  const fy = clamp((point.y - bounds.minY) / Math.max(0.001, stepY), 0, rows - 1)
+  const x0 = Math.floor(fx)
+  const y0 = Math.floor(fy)
+  const x1 = Math.min(cols - 1, x0 + 1)
+  const y1 = Math.min(rows - 1, y0 + 1)
+  const tx = fx - x0
+  const ty = fy - y0
+  const h00 = heights[y0 * cols + x0] ?? 0
+  const h10 = heights[y0 * cols + x1] ?? h00
+  const h01 = heights[y1 * cols + x0] ?? h00
+  const h11 = heights[y1 * cols + x1] ?? h10
+  const top = h00 + (h10 - h00) * tx
+  const bottom = h01 + (h11 - h01) * tx
+  return top + (bottom - top) * ty
+}
+
+function distancePointToSegment(
+  point: LocalPoint,
+  a: LocalPoint,
+  b: LocalPoint,
+): number {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const lengthSq = dx * dx + dy * dy
+  const t =
+    lengthSq > 0
+      ? clamp(
+          ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSq,
+          0,
+          1,
+        )
+      : 0
+  return Math.hypot(point.x - (a.x + dx * t), point.y - (a.y + dy * t))
+}
+
+function distanceToRing(point: LocalPoint, ring: LocalPoint[]): number {
+  let best = Number.POSITIVE_INFINITY
+  for (let index = 0; index < ring.length; index += 1) {
+    const next = ring[(index + 1) % ring.length]
+    best = Math.min(best, distancePointToSegment(point, ring[index], next))
+  }
+  return best
+}
+
+function computeHeightRange(field: {
+  heights: Float32Array
+}): { minHeight: number; maxHeight: number } {
+  let minHeight = Number.POSITIVE_INFINITY
+  let maxHeight = Number.NEGATIVE_INFINITY
+  for (const value of field.heights) {
+    if (value < minHeight) minHeight = value
+    if (value > maxHeight) maxHeight = value
+  }
+  if (!Number.isFinite(minHeight)) {
+    minHeight = 0
+    maxHeight = 0
+  }
+  return { minHeight, maxHeight }
+}
+
+function buildLocalTerrainField(
+  terrain: TerrainData | null | undefined,
+  projection: ReturnType<typeof createRouteUpProjection>,
+  clipBounds: Bounds2D,
+  baseElevation: number,
+): LocalTerrainField {
+  // El terreno se extiende más allá de la ventana para que la cámara en
+  // perspectiva tenga colinas y horizonte sin cortes visibles.
+  const margin = 150
+  const bounds = expandBounds(clipBounds, margin)
+  const spanX = Math.max(1, bounds.maxX - bounds.minX)
+  const spanY = Math.max(1, bounds.maxY - bounds.minY)
+  const targetCells = 88
+  const step = Math.max(4.5, Math.max(spanX, spanY) / (targetCells - 1))
+  const cols = Math.max(2, Math.ceil(spanX / step) + 1)
+  const rows = Math.max(2, Math.ceil(spanY / step) + 1)
+  const stepX = spanX / (cols - 1)
+  const stepY = spanY / (rows - 1)
+  const heights = new Float32Array(cols * rows)
+  const useTerrain = Boolean(terrain && terrain.source !== 'flat')
+
+  for (let row = 0; row < rows; row += 1) {
+    const y = bounds.minY + row * stepY
+    for (let col = 0; col < cols; col += 1) {
+      const x = bounds.minX + col * stepX
+      if (!useTerrain || !terrain) {
+        heights[row * cols + col] = 0
+        continue
+      }
+      const [lng, lat] = projection.unproject({ x, y })
+      heights[row * cols + col] =
+        sampleTerrainElevation(terrain, lng, lat) - baseElevation
+    }
+  }
+
+  // Una suavizada ligera elimina dientes de 30 m del DEM sin perder laderas.
+  if (useTerrain) {
+    const smoothed = new Float32Array(heights)
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        let sum = 0
+        let weight = 0
+        for (let dy = -1; dy <= 1; dy += 1) {
+          const rr = row + dy
+          if (rr < 0 || rr >= rows) continue
+          for (let dx = -1; dx <= 1; dx += 1) {
+            const cc = col + dx
+            if (cc < 0 || cc >= cols) continue
+            const w = dx === 0 && dy === 0 ? 4 : dx === 0 || dy === 0 ? 2 : 1
+            sum += heights[rr * cols + cc] * w
+            weight += w
+          }
+        }
+        smoothed[row * cols + col] = sum / weight
+      }
+    }
+    heights.set(smoothed)
+  }
+
+  const range = computeHeightRange({ heights })
+  return {
+    bounds,
+    cols,
+    rows,
+    heights,
+    stepX,
+    stepY,
+    minHeight: range.minHeight,
+    maxHeight: range.maxHeight,
+    baseElevation,
+    source: terrain?.source ?? 'flat',
+    tilesLoaded: terrain?.tilesLoaded ?? 0,
+  }
 }
 
 function resolveWindow(
@@ -192,10 +382,12 @@ export function prepareManeuverScene(
   geometry: ManeuverSceneGeometry,
   vectors: ManeuverVectorData,
   options: SceneOptions = {},
+  terrainData?: TerrainData | null,
 ): PreparedManeuverScene {
   const startedAt =
     typeof performance !== 'undefined' ? performance.now() : Date.now()
-  const resolved = {
+  const theme = options.theme ?? 'infra'
+  const resolved: ResolvedSceneOptions = {
     approachWindowM: 0,
     exitWindowM: 0,
     contextMeters: options.contextMeters ?? 100,
@@ -203,7 +395,15 @@ export function prepareManeuverScene(
     includeBuildings: options.includeBuildings ?? true,
     includeAreas: options.includeAreas ?? true,
     includeSurroundingRoads: options.includeSurroundingRoads ?? true,
-    buildingHeightScale: options.buildingHeightScale ?? 1.7,
+    includeVegetation: options.includeVegetation ?? true,
+    includeStreetFurniture: options.includeStreetFurniture ?? true,
+    includeVehicles: options.includeVehicles ?? true,
+    buildingHeightScale:
+      options.buildingHeightScale ?? (theme === 'infra' ? 1.55 : 1.7),
+    theme,
+    camera: options.camera ?? 'auto',
+    fovDeg: options.fovDeg ?? 50,
+    tiltDeg: options.tiltDeg,
   }
   const windowDefaults = resolveWindow(geometry, options)
   resolved.approachWindowM = windowDefaults.approach
@@ -245,7 +445,8 @@ export function prepareManeuverScene(
     x: first.x - startDirection.x * extensionLength,
     y: first.y - startDirection.y * extensionLength,
   }
-  const ribbon = smoothPolyline([extension, ...centeredSmooth], 1)
+  const denseCore = densifyPolyline(centeredSmooth, 2.5)
+  const ribbon = smoothPolyline([extension, ...denseCore], 1)
   const last = centeredSmooth[centeredSmooth.length - 1]
   const previous = centeredSmooth[centeredSmooth.length - 2]
   const { arrow, tip } = buildArrow(last, previous, resolved.routeHalfWidthM)
@@ -314,24 +515,41 @@ export function prepareManeuverScene(
   if (resolved.includeSurroundingRoads) {
     let roadSeed = 0
     for (const road of vectors.roads) {
+      if (road.brunnel === 'tunnel') continue
       const localRaw = road.points.map(([lng, lat]) =>
         projection.project(lng, lat),
       )
       if (localRaw.length < 2) continue
       const smoothed = smoothPolyline(localRaw, 1)
       const chunks = clipPolylineToBounds(smoothed, clipBounds)
+      let baseHalfWidth = ROAD_HALF_WIDTHS[road.roadClass]
+      if (road.ramp) {
+        baseHalfWidth = Math.max(
+          3.0,
+          baseHalfWidth * (road.roadClass === 'motorway' ? 0.64 : 0.74),
+        )
+      }
+      if (
+        road.roadClass === 'path' &&
+        (road.subclass === 'pedestrian' || road.subclass === 'steps')
+      ) {
+        baseHalfWidth = 2.0
+      }
       for (const chunk of chunks) {
-        const points = removeDuplicatePoints(chunk)
+        const points = densifyPolyline(removeDuplicatePoints(chunk), 7)
         if (points.length < 2) continue
         roads.push({
           points,
-          halfWidth: ROAD_HALF_WIDTHS[road.roadClass],
+          halfWidth: baseHalfWidth,
           roadClass: road.roadClass,
           brunnel: road.brunnel,
           layer: road.layer,
           ramp: road.ramp,
           closed: isClosedPolyline(points),
           seed: roadSeed,
+          subclass: road.subclass ?? null,
+          surface: road.surface ?? null,
+          oneway: road.oneway ?? 0,
         })
         roadSeed += 1
       }
@@ -341,6 +559,13 @@ export function prepareManeuverScene(
   const buildings: PreparedBuilding[] = []
   if (resolved.includeBuildings) {
     let buildingSeed = 0
+    const candidates: Array<{
+      rings: LocalPoint[][]
+      height: number
+      minHeight: number
+      colour: string | null
+      distance: number
+    }> = []
     for (const building of vectors.buildings) {
       const rings = building.rings
         .map((ring) => projectRing(ring, projection.project))
@@ -348,19 +573,34 @@ export function prepareManeuverScene(
       if (rings.length === 0) continue
       const bounds = localBoundsOfRings(rings)
       if (!boundsOverlap(bounds, clipBounds)) continue
-      if (Math.abs(polygonArea(rings[0])) < 18) continue
+      if (Math.abs(polygonArea(rings[0])) < 16) continue
       const height = Math.min(
-        46,
+        48,
         Math.max(
-          4.5,
+          3.4,
           Math.max(3, building.height) * resolved.buildingHeightScale,
         ),
       )
-      buildings.push({
+      const centroid = {
+        x: (bounds.minX + bounds.maxX) / 2,
+        y: (bounds.minY + bounds.maxY) / 2,
+      }
+      candidates.push({
         rings,
         height,
         minHeight: Math.max(0, building.minHeight),
+        colour: building.colour ?? null,
+        distance: Math.hypot(centroid.x - focus.x, centroid.y - focus.y),
+      })
+    }
+    candidates.sort((a, b) => a.distance - b.distance)
+    for (const candidate of candidates.slice(0, 150)) {
+      buildings.push({
+        rings: candidate.rings,
+        height: candidate.height,
+        minHeight: candidate.minHeight,
         seed: buildingSeed,
+        colour: candidate.colour,
       })
       buildingSeed += 1
     }
@@ -375,9 +615,92 @@ export function prepareManeuverScene(
       if (rings.length === 0) continue
       const bounds = localBoundsOfRings(rings)
       if (!boundsOverlap(bounds, clipBounds)) continue
-      // Evita polígonos minúsculos de mobiliario.
-      if (Math.abs(polygonArea(rings[0])) < 30) continue
-      areas.push({ rings, kind: area.kind })
+      const minArea =
+        area.kind === 'landcover' || area.kind === 'water' ? 18 : 28
+      if (Math.abs(polygonArea(rings[0])) < minArea) continue
+      areas.push({
+        rings,
+        kind: area.kind,
+        detail: area.detail ?? null,
+        subclass: area.subclass ?? null,
+      })
+    }
+  }
+
+  const baseElevation =
+    terrainData && terrainData.source !== 'flat'
+      ? sampleTerrainElevation(terrainData, actionPoint.lng, actionPoint.lat)
+      : 0
+  const terrain = buildLocalTerrainField(
+    terrainData,
+    projection,
+    clipBounds,
+    baseElevation,
+  )
+
+  // Ajusta el terreno bajo cuerpos de agua para que el espejo de agua
+  // quede contenido y no flote sobre laderas.
+  for (const area of areas) {
+    if (area.kind !== 'water') continue
+    const outer = area.rings[0]
+    const bounds = localBoundsOfRings(area.rings)
+    let minEdgeHeight = Number.POSITIVE_INFINITY
+    for (const point of outer) {
+      minEdgeHeight = Math.min(
+        minEdgeHeight,
+        sampleLocalTerrain(terrain, point),
+      )
+    }
+    const waterLevel = (Number.isFinite(minEdgeHeight) ? minEdgeHeight : 0) - 0.35
+    area.waterLevel = waterLevel
+    const outerBounds = bounds
+    const bankBuffer = 15
+    // Excava no solo el interior del polígono sino una franja de ribera:
+    // la malla del terreno es más gruesa que un río y podría taparlo.
+    for (let row = 0; row < terrain.rows; row += 1) {
+      const y = terrain.bounds.minY + row * terrain.stepY
+      if (y < outerBounds.minY - bankBuffer || y > outerBounds.maxY + bankBuffer) {
+        continue
+      }
+      for (let col = 0; col < terrain.cols; col += 1) {
+        const x = terrain.bounds.minX + col * terrain.stepX
+        if (x < outerBounds.minX - bankBuffer || x > outerBounds.maxX + bankBuffer) {
+          continue
+        }
+        const point = { x, y }
+        const inside = pointInRings(point, area.rings)
+        const nearBank =
+          distanceToRing(point, outer) < bankBuffer
+        if (!inside && !nearBank) continue
+        const index = row * terrain.cols + col
+        const lowered = Math.min(terrain.heights[index], waterLevel - 0.3)
+        terrain.heights[index] = lowered
+      }
+    }
+  }
+  const terrainRange = computeHeightRange(terrain)
+  terrain.minHeight = terrainRange.minHeight
+  terrain.maxHeight = terrainRange.maxHeight
+
+  const waterways: PreparedWaterway[] = []
+  if (resolved.includeAreas) {
+    for (const waterway of vectors.waterways ?? []) {
+      if (waterway.brunnel === 'tunnel') continue
+      const localRaw = waterway.points.map(([lng, lat]) =>
+        projection.project(lng, lat),
+      )
+      if (localRaw.length < 2) continue
+      const smoothed = smoothPolyline(localRaw, 1)
+      const chunks = clipPolylineToBounds(smoothed, clipBounds)
+      for (const chunk of chunks) {
+        const points = densifyPolyline(removeDuplicatePoints(chunk), 8)
+        if (points.length < 2) continue
+        waterways.push({
+          points,
+          waterClass: waterway.waterClass,
+          intermittent: waterway.intermittent,
+        })
+      }
     }
   }
 
@@ -388,7 +711,11 @@ export function prepareManeuverScene(
     roads: roads.length,
     buildings: buildings.length,
     areas: areas.length,
+    waterways: waterways.length,
     routePoints: localRoute.length,
+    trees: 0,
+    terrainSource: terrain.source,
+    terrainTiles: terrain.tilesLoaded,
     triangles: 0,
     prepareMs,
   }
@@ -404,6 +731,8 @@ export function prepareManeuverScene(
     roads,
     buildings,
     areas,
+    waterways,
+    terrain,
     focus,
     framePoints,
     clipBounds,

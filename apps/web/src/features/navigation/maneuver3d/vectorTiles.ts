@@ -2,23 +2,18 @@ import { VectorTile, type VectorTileFeature } from '@mapbox/vector-tile'
 import { PbfReader } from 'pbf'
 import type { ManeuverSceneGeometry } from '../maneuverMap'
 import type {
+  LngLatBounds,
   LngLatTuple,
   ManeuverVectorData,
   RoadClass,
   VectorArea,
   VectorBuilding,
   VectorRoad,
+  VectorWaterway,
 } from './types'
 
 export const VECTOR_TILE_ZOOM = 14
 export const ONLINE_TILEJSON_URL = 'https://tiles.openfreemap.org/planet'
-
-type LngLatBounds = {
-  minLng: number
-  minLat: number
-  maxLng: number
-  maxLat: number
-}
 
 export type TileFetcher = (
   url: string,
@@ -33,7 +28,21 @@ const ROAD_CLASSES: Record<string, RoadClass> = {
   tertiary: 'tertiary',
   minor: 'minor',
   service: 'service',
+  track: 'track',
+  path: 'path',
+  rail: 'rail',
 }
+
+const RAIL_SUBCLASSES = new Set([
+  'rail',
+  'narrow_gauge',
+  'preserved',
+  'funicular',
+  'subway',
+  'light_rail',
+  'monorail',
+  'tram',
+])
 
 let tileTemplatePromise: Promise<string> | null = null
 
@@ -48,11 +57,11 @@ async function defaultFetcher(
   return response.arrayBuffer()
 }
 
-function lonToTile(lon: number, zoom: number): number {
+export function lonToTile(lon: number, zoom: number): number {
   return Math.floor(((lon + 180) / 360) * 2 ** zoom)
 }
 
-function latToTile(lat: number, zoom: number): number {
+export function latToTile(lat: number, zoom: number): number {
   const safe = Math.max(-85.0511, Math.min(85.0511, lat))
   const radians = (safe * Math.PI) / 180
   return Math.floor(
@@ -61,7 +70,16 @@ function latToTile(lat: number, zoom: number): number {
   )
 }
 
-function routeBoundsMeters(
+export function tileLng(tileX: number, zoom: number): number {
+  return (tileX / 2 ** zoom) * 360 - 180
+}
+
+export function tileLat(tileY: number, zoom: number): number {
+  const n = Math.PI - (2 * Math.PI * tileY) / 2 ** zoom
+  return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)))
+}
+
+export function routeBoundsMeters(
   geometry: ManeuverSceneGeometry,
   marginMeters: number,
 ): LngLatBounds {
@@ -77,6 +95,9 @@ function routeBoundsMeters(
     maxLng = Math.max(maxLng, point.lng)
     minLat = Math.min(minLat, point.lat)
     maxLat = Math.max(maxLat, point.lat)
+  }
+  if (!Number.isFinite(minLng)) {
+    return { minLng: 0, maxLng: 0, minLat: 0, maxLat: 0 }
   }
   const dLng = marginMeters / metersPerLng
   const dLat = marginMeters / 111_195
@@ -142,6 +163,15 @@ function parseFeatureGeometry(feature: VectorTileFeature, x: number, y: number, 
   return feature.toGeoJSON(x, y, z).geometry
 }
 
+function normalizeColour(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  // Evita valores no-cromáticos raros de OSM; el renderer valida el color.
+  if (trimmed.length > 32) return null
+  return trimmed
+}
+
 export function decodeManeuverTile(
   buffer: ArrayBuffer | Uint8Array,
   x: number,
@@ -153,14 +183,25 @@ export function decodeManeuverTile(
   const roads: VectorRoad[] = []
   const buildings: VectorBuilding[] = []
   const areas: VectorArea[] = []
+  const waterways: VectorWaterway[] = []
 
   const transportation = tile.layers.transportation
   if (transportation) {
     for (let index = 0; index < transportation.length; index += 1) {
       const feature = transportation.feature(index)
       const props = feature.properties
-      const roadClass = ROAD_CLASSES[String(props.class ?? '')]
+      const rawClass = String(props.class ?? '')
+      const subclass =
+        typeof props.subclass === 'string' ? props.subclass : null
+      let roadClass: RoadClass | undefined = ROAD_CLASSES[rawClass]
+      if (!roadClass && subclass && RAIL_SUBCLASSES.has(subclass)) {
+        roadClass = 'rail'
+      }
       if (!roadClass) continue
+      if (roadClass === 'rail' && subclass && !RAIL_SUBCLASSES.has(subclass)) {
+        // Un camino con subclass railway no esperada se descarta.
+        if (rawClass === 'rail') roadClass = 'rail'
+      }
       const geometry = parseFeatureGeometry(feature, x, y, z)
       for (const line of asLines(geometry)) {
         if (line.length < 2) continue
@@ -168,10 +209,17 @@ export function decodeManeuverTile(
         roads.push({
           roadClass,
           points: line,
-          brunnel:
-            typeof props.brunnel === 'string' ? props.brunnel : null,
+          brunnel: typeof props.brunnel === 'string' ? props.brunnel : null,
           layer: typeof props.layer === 'number' ? props.layer : 0,
           ramp: Boolean(props.ramp),
+          subclass,
+          surface: typeof props.surface === 'string' ? props.surface : null,
+          oneway:
+            typeof props.oneway === 'number'
+              ? props.oneway
+              : props.oneway === true
+                ? 1
+                : 0,
         })
       }
     }
@@ -182,6 +230,7 @@ export function decodeManeuverTile(
     for (let index = 0; index < building.length; index += 1) {
       const feature = building.feature(index)
       const props = feature.properties
+      if (props.hide_3d === true) continue
       const geometry = parseFeatureGeometry(feature, x, y, z)
       for (const polygon of asPolygons(geometry)) {
         const outer = polygon[0]
@@ -195,6 +244,7 @@ export function decodeManeuverTile(
             typeof props.render_min_height === 'number'
               ? props.render_min_height
               : 0,
+          colour: normalizeColour(props.colour),
         })
       }
     }
@@ -203,36 +253,108 @@ export function decodeManeuverTile(
   const pushArea = (
     feature: VectorTileFeature,
     kind: VectorArea['kind'],
+    detail?: string | null,
+    subclass?: string | null,
   ) => {
     const geometry = parseFeatureGeometry(feature, x, y, z)
     for (const polygon of asPolygons(geometry)) {
       const outer = polygon[0]
       if (!outer || outer.length < 4) continue
       if (!boundsOverlap(pointsBounds(outer), bounds)) continue
-      areas.push({ kind, rings: polygon })
+      areas.push({
+        kind,
+        rings: polygon,
+        detail: detail ?? null,
+        subclass: subclass ?? null,
+      })
     }
   }
 
   const park = tile.layers.park
   if (park) {
     for (let index = 0; index < park.length; index += 1) {
-      pushArea(park.feature(index), 'park')
+      const feature = park.feature(index)
+      pushArea(
+        feature,
+        'park',
+        typeof feature.properties.class === 'string'
+          ? feature.properties.class
+          : null,
+      )
     }
   }
   const landuse = tile.layers.landuse
   if (landuse) {
     for (let index = 0; index < landuse.length; index += 1) {
-      pushArea(landuse.feature(index), 'landuse')
+      const feature = landuse.feature(index)
+      pushArea(
+        feature,
+        'landuse',
+        typeof feature.properties.class === 'string'
+          ? feature.properties.class
+          : null,
+      )
+    }
+  }
+  const landcover = tile.layers.landcover
+  if (landcover) {
+    for (let index = 0; index < landcover.length; index += 1) {
+      const feature = landcover.feature(index)
+      pushArea(
+        feature,
+        'landcover',
+        typeof feature.properties.class === 'string'
+          ? feature.properties.class
+          : null,
+        typeof feature.properties.subclass === 'string'
+          ? feature.properties.subclass
+          : null,
+      )
     }
   }
   const water = tile.layers.water
   if (water) {
     for (let index = 0; index < water.length; index += 1) {
-      pushArea(water.feature(index), 'water')
+      const feature = water.feature(index)
+      pushArea(
+        feature,
+        'water',
+        typeof feature.properties.class === 'string'
+          ? feature.properties.class
+          : null,
+      )
     }
   }
 
-  return { roads, buildings, areas, tilesLoaded: 1, source: 'tiles' }
+  const waterway = tile.layers.waterway
+  if (waterway) {
+    for (let index = 0; index < waterway.length; index += 1) {
+      const feature = waterway.feature(index)
+      const props = feature.properties
+      const geometry = parseFeatureGeometry(feature, x, y, z)
+      for (const line of asLines(geometry)) {
+        if (line.length < 2) continue
+        if (!boundsOverlap(pointsBounds(line), bounds)) continue
+        waterways.push({
+          points: line,
+          waterClass:
+            typeof props.class === 'string' ? props.class : null,
+          brunnel:
+            typeof props.brunnel === 'string' ? props.brunnel : null,
+          intermittent: Boolean(props.intermittent),
+        })
+      }
+    }
+  }
+
+  return {
+    roads,
+    buildings,
+    areas,
+    waterways,
+    tilesLoaded: 1,
+    source: 'tiles',
+  }
 }
 
 export async function resolveTileTemplate(
@@ -302,6 +424,7 @@ export async function fetchManeuverVectors(
     roads: [],
     buildings: [],
     areas: [],
+    waterways: [],
     tilesLoaded: 0,
     source: 'tiles',
   }
@@ -315,6 +438,7 @@ export async function fetchManeuverVectors(
       merged.roads.push(...result.value.roads)
       merged.buildings.push(...result.value.buildings)
       merged.areas.push(...result.value.areas)
+      merged.waterways!.push(...(result.value.waterways ?? []))
       merged.tilesLoaded = (merged.tilesLoaded ?? 0) + 1
     }
   }

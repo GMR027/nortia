@@ -20,6 +20,9 @@ export type RoadClass =
   | 'tertiary'
   | 'minor'
   | 'service'
+  | 'track'
+  | 'path'
+  | 'rail'
 
 /** [longitud, latitud] */
 export type LngLatTuple = [number, number]
@@ -30,6 +33,10 @@ export type VectorRoad = {
   brunnel: string | null
   layer: number
   ramp: boolean
+  /** Subtipo OSM (rail, footway, pedestrian, cycleway, etc.). */
+  subclass?: string | null
+  surface?: string | null
+  oneway?: number
 }
 
 export type VectorBuilding = {
@@ -37,20 +44,59 @@ export type VectorBuilding = {
   rings: LngLatTuple[][]
   height: number
   minHeight: number
+  /** Color OSM (building:colour) si la fuente lo incluye. */
+  colour?: string | null
 }
 
 export type VectorArea = {
-  kind: 'park' | 'water' | 'landuse'
+  kind: 'park' | 'water' | 'landuse' | 'landcover'
   rings: LngLatTuple[][]
+  /** Clase principal (grass, wood, residential, pitch, lake...). */
+  detail?: string | null
+  /** Subclase original (park, forest, scrub, meadow...). */
+  subclass?: string | null
+}
+
+export type VectorWaterway = {
+  points: LngLatTuple[]
+  waterClass: string | null
+  brunnel: string | null
+  intermittent: boolean
 }
 
 export type ManeuverVectorData = {
   roads: VectorRoad[]
   buildings: VectorBuilding[]
   areas: VectorArea[]
+  waterways?: VectorWaterway[]
   tilesLoaded?: number
   source?: 'tiles' | 'fixture'
 }
+
+/** Bounding box geográfica de una fuente de elevación. */
+export type LngLatBounds = {
+  minLng: number
+  maxLng: number
+  minLat: number
+  maxLat: number
+}
+
+/**
+ * Malla regular de elevaciones (metros sobre el nivel del mar).
+ * La fila 0 corresponde a maxLat y la columna 0 a minLng.
+ */
+export type TerrainData = {
+  bounds: LngLatBounds
+  width: number
+  height: number
+  elevations: Float32Array
+  zoom: number
+  source: 'terrarium' | 'synthetic' | 'flat'
+  tilesLoaded?: number
+}
+
+export type ManeuverTheme = 'infra' | 'diorama'
+export type CameraMode = 'auto' | 'ortho' | 'perspective'
 
 export type SceneOptions = {
   /** Metros de aproximación visibles antes de la acción. */
@@ -61,9 +107,17 @@ export type SceneOptions = {
   contextMeters?: number
   routeHalfWidthM?: number
   tiltDeg?: number
+  /** Tema visual: 'infra' (día realista) o 'diorama' (azul oscuro). */
+  theme?: ManeuverTheme
+  /** Tipo de cámara; 'auto' usa perspectiva en puentes y orto en el resto. */
+  camera?: CameraMode
+  fovDeg?: number
   includeBuildings?: boolean
   includeAreas?: boolean
   includeSurroundingRoads?: boolean
+  includeVegetation?: boolean
+  includeStreetFurniture?: boolean
+  includeVehicles?: boolean
   /** Para muestras sintéticas: puntos extra de encuadre en coordenadas locales. */
   framePointsLocal?: LocalPoint[]
   /** Escala visual de la altura de edificios reales. */
@@ -81,7 +135,11 @@ export type SceneStats = {
   roads: number
   buildings: number
   areas: number
+  waterways: number
   routePoints: number
+  trees: number
+  terrainSource: string
+  terrainTiles: number
   triangles: number
   prepareMs: number
 }
@@ -99,6 +157,8 @@ export type Scenario = {
   subtitle: string
   geometry: ManeuverSceneGeometry
   vectors: ManeuverVectorData | null
+  /** Terreno sintético o real precargado; si falta se descarga del DEM. */
+  terrain?: TerrainData | null
   source: 'tiles' | 'fixture'
   options?: SceneOptions
 }

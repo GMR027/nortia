@@ -4,6 +4,8 @@ import type { Bounds2D, LocalPoint } from './types'
 export type MeshData = {
   /** Coordenadas xyz no indexadas, listas para BufferGeometry. */
   positions: number[]
+  /** UV opcional, mismo número de vértices que positions. */
+  uvs?: number[]
 }
 
 const EPSILON = 1e-4
@@ -17,7 +19,15 @@ export function mergeMeshData(...meshes: MeshData[]): MeshData {
   for (const mesh of meshes) {
     for (const value of mesh.positions) positions.push(value)
   }
-  return { positions }
+  const hasUvs =
+    meshes.length > 0 &&
+    meshes.every((mesh) => !mesh.positions.length || Boolean(mesh.uvs))
+  if (!hasUvs) return { positions }
+  const uvs: number[] = []
+  for (const mesh of meshes) {
+    if (mesh.uvs) for (const value of mesh.uvs) uvs.push(value)
+  }
+  return { positions, uvs }
 }
 
 export function triangleCount(mesh: MeshData): number {
@@ -68,6 +78,43 @@ function pushWallQuad(
   // DoubleSide, así que también funciona si el anillo viene invertido.
   target.push(...aBottom, ...bBottom, ...bTop)
   target.push(...aBottom, ...bTop, ...aTop)
+}
+
+type QuadVertex = {
+  point: LocalPoint
+  y: number
+  u: number
+  v: number
+}
+
+function pushUvQuad(
+  positions: number[],
+  uvs: number[],
+  a: QuadVertex,
+  b: QuadVertex,
+  c: QuadVertex,
+  d: QuadVertex,
+) {
+  const push = (vertex: QuadVertex) => {
+    positions.push(vertex.point.x, vertex.y, -vertex.point.y)
+    uvs.push(vertex.u, vertex.v)
+  }
+  push(a)
+  push(b)
+  push(c)
+  push(a)
+  push(c)
+  push(d)
+}
+
+function pushWorldQuad(
+  target: number[],
+  a: [number, number, number],
+  b: [number, number, number],
+  c: [number, number, number],
+  d: [number, number, number],
+) {
+  target.push(...a, ...b, ...c, ...a, ...c, ...d)
 }
 
 export function pointDistance(a: LocalPoint, b: LocalPoint): number {
@@ -141,6 +188,27 @@ export function smoothPolyline(
   }
 
   return shouldClose ? [...points, points[0]] : points
+}
+
+/** Subdivide segmentos largos para que las cintas sigan el terreno. */
+export function densifyPolyline(
+  input: LocalPoint[],
+  maxSegmentLength: number,
+): LocalPoint[] {
+  const points = removeDuplicatePoints(input)
+  if (points.length < 2 || maxSegmentLength <= 0) return points
+  const result: LocalPoint[] = [points[0]]
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const a = points[index]
+    const b = points[index + 1]
+    const length = pointDistance(a, b)
+    const steps = Math.max(1, Math.ceil(length / maxSegmentLength))
+    for (let step = 1; step <= steps; step += 1) {
+      const t = step / steps
+      result.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+    }
+  }
+  return result
 }
 
 type OffsetResult = {
@@ -274,6 +342,209 @@ export function buildRibbonMeshData(
   return { top: { positions: top }, sides: { positions: sides } }
 }
 
+export function polylineLength(points: LocalPoint[]): number {
+  let total = 0
+  for (let index = 0; index < points.length - 1; index += 1) {
+    total += pointDistance(points[index], points[index + 1])
+  }
+  return total
+}
+
+export type RibbonHeightAt = (
+  point: LocalPoint,
+  along: number,
+  total: number,
+) => number
+
+/**
+ * Cinta que sigue una función de altura (terreno, perfil de puente, etc.).
+ * Genera UVs métricos para texturas repetidas y paredes laterales con
+ * espesor variable. Es la base de vialidades, rutas y tableros.
+ */
+export function buildDrapedRibbonMeshData(
+  input: LocalPoint[],
+  options: {
+    halfWidth: number
+    heightAt: RibbonHeightAt
+    thickness:
+      | number
+      | ((point: LocalPoint, along: number, total: number) => number)
+    bottomAt?: RibbonHeightAt
+    closed?: boolean
+    uvScale?: number
+    sideUvScale?: number
+  },
+): RibbonMesh {
+  const points = removeDuplicatePoints(input)
+  const isClosed = options.closed ?? isClosedPolyline(points)
+  if (points.length < 2) return { top: emptyMeshData(), sides: emptyMeshData() }
+
+  const { left, right } = offsetPolyline(points, options.halfWidth, isClosed)
+  const count = points.length
+  const alongCenter: number[] = [0]
+  for (let index = 1; index < count; index += 1) {
+    alongCenter.push(
+      alongCenter[index - 1] + pointDistance(points[index - 1], points[index]),
+    )
+  }
+  const total = alongCenter[count - 1] ?? 0
+  const topPositions: number[] = []
+  const topUvs: number[] = []
+  const sidePositions: number[] = []
+  const sideUvs: number[] = []
+  const uvScale = options.uvScale ?? 5
+  const sideUvScale = options.sideUvScale ?? 3
+  const thicknessAt = (point: LocalPoint, along: number) =>
+    typeof options.thickness === 'number'
+      ? options.thickness
+      : options.thickness(point, along, total)
+  const topLeft = new Array<number>(left.length)
+  const topRight = new Array<number>(right.length)
+  const alongAtVertex = new Array<number>(left.length)
+  const localAlong = (index: number) => {
+    if (!isClosed) return alongCenter[Math.min(index, count - 1)]
+    if (index >= count) return total
+    return alongCenter[index]
+  }
+  for (let index = 0; index < left.length; index += 1) {
+    const along = localAlong(index)
+    alongAtVertex[index] = along
+    topLeft[index] = options.heightAt(left[index], along, total)
+    topRight[index] = options.heightAt(right[index], along, total)
+  }
+
+  const segmentCount = left.length - 1
+  for (let index = 0; index < segmentCount; index += 1) {
+    const along0 = alongAtVertex[index]
+    const along1 = alongAtVertex[index + 1]
+    const width = options.halfWidth * 2
+    pushUvQuad(
+      topPositions,
+      topUvs,
+      { point: left[index], y: topLeft[index], u: 0, v: along0 / uvScale },
+      {
+        point: right[index],
+        y: topRight[index],
+        u: width / uvScale,
+        v: along0 / uvScale,
+      },
+      {
+        point: right[index + 1],
+        y: topRight[index + 1],
+        u: width / uvScale,
+        v: along1 / uvScale,
+      },
+      { point: left[index + 1], y: topLeft[index + 1], u: 0, v: along1 / uvScale },
+    )
+
+    const bottomAt = (
+      point: LocalPoint,
+      along: number,
+      topY: number,
+    ): number =>
+      options.bottomAt
+        ? options.bottomAt(point, along, total)
+        : topY - thicknessAt(point, along)
+
+    const pushSide = (
+      a: LocalPoint,
+      b: LocalPoint,
+      topA: number,
+      topB: number,
+      alongA: number,
+      alongB: number,
+    ) => {
+      const bottomA = bottomAt(a, alongA, topA)
+      const bottomB = bottomAt(b, alongB, topB)
+      pushUvQuad(
+        sidePositions,
+        sideUvs,
+        {
+          point: a,
+          y: bottomA,
+          u: alongA / sideUvScale,
+          v: 0,
+        },
+        {
+          point: b,
+          y: bottomB,
+          u: alongB / sideUvScale,
+          v: 0,
+        },
+        {
+          point: b,
+          y: topB,
+          u: alongB / sideUvScale,
+          v: (topB - bottomB) / sideUvScale,
+        },
+        {
+          point: a,
+          y: topA,
+          u: alongA / sideUvScale,
+          v: (topA - bottomA) / sideUvScale,
+        },
+      )
+    }
+
+    pushSide(
+      left[index],
+      left[index + 1],
+      topLeft[index],
+      topLeft[index + 1],
+      along0,
+      along1,
+    )
+    pushSide(
+      right[index + 1],
+      right[index],
+      topRight[index + 1],
+      topRight[index],
+      along1,
+      along0,
+    )
+  }
+
+  if (!isClosed) {
+    const lastIndex = left.length - 1
+    const pushCap = (
+      a: LocalPoint,
+      b: LocalPoint,
+      topA: number,
+      topB: number,
+      along: number,
+    ) => {
+      const bottomA = options.bottomAt
+        ? options.bottomAt(a, along, total)
+        : topA - thicknessAt(a, along)
+      const bottomB = options.bottomAt
+        ? options.bottomAt(b, along, total)
+        : topB - thicknessAt(b, along)
+      pushWorldQuad(
+        sidePositions,
+        world(a, bottomA),
+        world(b, bottomB),
+        world(b, topB),
+        world(a, topA),
+      )
+      // UVs de tapas someras (no críticas para textura).
+      sideUvs.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1)
+    }
+    pushCap(left[0], right[0], topLeft[0], topRight[0], 0)
+    pushCap(
+      right[lastIndex],
+      left[lastIndex],
+      topRight[lastIndex],
+      topLeft[lastIndex],
+      total,
+    )
+  }
+
+  return {
+    top: { positions: topPositions, uvs: topUvs },
+    sides: { positions: sidePositions, uvs: sideUvs },
+  }
+}
+
 /** Anillo extruido para glorietas: usa la cinta cerrada y la suaviza. */
 export function buildClosedRingMeshData(
   center: LocalPoint,
@@ -292,6 +563,28 @@ export function buildClosedRingMeshData(
     })
   }
   return buildRibbonMeshData(points, halfWidth, topY, thickness, true)
+}
+
+export function pointInRing(point: LocalPoint, ring: LocalPoint[]): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const a = ring[i]
+    const b = ring[j]
+    if (!a || !b) continue
+    const intersects =
+      a.y > point.y !== b.y > point.y &&
+      point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y || 1e-9) + a.x
+    if (intersects) inside = !inside
+  }
+  return inside
+}
+
+export function pointInRings(point: LocalPoint, rings: LocalPoint[][]): boolean {
+  if (rings.length === 0 || !pointInRing(point, rings[0])) return false
+  for (let index = 1; index < rings.length; index += 1) {
+    if (pointInRing(point, rings[index])) return false
+  }
+  return true
 }
 
 export function polygonArea(ring: LocalPoint[]): number {
@@ -335,7 +628,12 @@ export function buildFlatPolygonMeshData(
     if (!a || !b || !c) continue
     pushTriangle(positions, a, b, c, height)
   }
-  return { positions }
+  const uvs: number[] = []
+  const uvScale = 8
+  for (let index = 0; index < positions.length; index += 3) {
+    uvs.push(positions[index] / uvScale, positions[index + 2] / uvScale)
+  }
+  return { positions, uvs }
 }
 
 export function buildExtrudedPolygonMeshData(
@@ -345,19 +643,42 @@ export function buildExtrudedPolygonMeshData(
 ): RibbonMesh {
   const top = buildFlatPolygonMeshData(rings, baseY + height)
   const sides: number[] = []
+  const sideUvs: number[] = []
+  const topY = baseY + height
+  const uScale = 6
+  const vScale = 3
   for (const ring of rings) {
     if (ring.length < 2) continue
+    let running = 0
     for (let index = 0; index < ring.length; index += 1) {
       const a = ring[index]
       const b = ring[(index + 1) % ring.length]
-      if (pointDistance(a, b) < 0.01) continue
-      pushWallQuad(sides, a, b, baseY, baseY + height)
+      const length = pointDistance(a, b)
+      if (length < 0.01) continue
+      const uv = [
+        { point: a, y: baseY, u: running / uScale, v: 0 },
+        { point: b, y: baseY, u: (running + length) / uScale, v: 0 },
+        {
+          point: b,
+          y: topY,
+          u: (running + length) / uScale,
+          v: height / vScale,
+        },
+        { point: a, y: topY, u: running / uScale, v: height / vScale },
+      ] as const
+      pushUvQuad(sides, sideUvs, uv[0], uv[1], uv[2], uv[3])
+      running += length
     }
   }
-  return { top, sides: { positions: sides } }
+  return {
+    top,
+    sides: { positions: sides, uvs: sideUvs },
+  }
 }
 
 /** Genera cuerdas discontinuas a lo largo de una polilínea. */
+export type MarkingHeight = number | ((point: LocalPoint) => number)
+
 export function dashedPolylineQuads(
   points: LocalPoint[],
   options: {
@@ -365,7 +686,7 @@ export function dashedPolylineQuads(
     dashLength: number
     gapLength: number
     halfWidth: number
-    height: number
+    height: MarkingHeight
     closed?: boolean
   },
 ): MeshData {
@@ -423,15 +744,71 @@ export function dashedPolylineQuads(
       if (length < 0.05) continue
       const nx = (-dy / length) * options.halfWidth
       const ny = (dx / length) * options.halfWidth
-      pushQuad(
-        positions,
-        { x: a.x + nx, y: a.y + ny },
-        { x: a.x - nx, y: a.y - ny },
-        { x: b.x - nx, y: b.y - ny },
-        { x: b.x + nx, y: b.y + ny },
-        options.height,
-      )
+      const p1 = { x: a.x + nx, y: a.y + ny }
+      const p2 = { x: a.x - nx, y: a.y - ny }
+      const p3 = { x: b.x - nx, y: b.y - ny }
+      const p4 = { x: b.x + nx, y: b.y + ny }
+      if (typeof options.height === 'function') {
+        pushWorldQuad(
+          positions,
+          world(p1, options.height(p1)),
+          world(p2, options.height(p2)),
+          world(p3, options.height(p3)),
+          world(p4, options.height(p4)),
+        )
+      } else {
+        pushQuad(positions, p1, p2, p3, p4, options.height)
+      }
     }
+  }
+  return { positions }
+}
+
+/** Línea continua (borde de calzada, carril, riel) con altura opcional. */
+export function solidPolylineQuads(
+  points: LocalPoint[],
+  options: {
+    offset?: number
+    halfWidth: number
+    height: MarkingHeight
+    closed?: boolean
+  },
+): MeshData {
+  const closed = options.closed ?? isClosedPolyline(points)
+  const offset = options.offset ?? 0
+  let line = removeDuplicatePoints(points)
+  if (offset !== 0) {
+    const shifted = offsetPolyline(line, Math.abs(offset), closed)
+    line = offset >= 0 ? shifted.left : shifted.right
+  } else if (closed && line.length > 1) {
+    line = [...line, line[0]]
+  }
+  if (line.length < 2) return emptyMeshData()
+  const positions: number[] = []
+  const yAt = (point: LocalPoint): number =>
+    typeof options.height === 'function'
+      ? options.height(point)
+      : options.height
+  for (let index = 0; index < line.length - 1; index += 1) {
+    const a = line[index]
+    const b = line[index + 1]
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const length = Math.hypot(dx, dy)
+    if (length < 0.01) continue
+    const nx = (-dy / length) * options.halfWidth
+    const ny = (dx / length) * options.halfWidth
+    const p1 = { x: a.x + nx, y: a.y + ny }
+    const p2 = { x: a.x - nx, y: a.y - ny }
+    const p3 = { x: b.x - nx, y: b.y - ny }
+    const p4 = { x: b.x + nx, y: b.y + ny }
+    pushWorldQuad(
+      positions,
+      world(p1, yAt(p1)),
+      world(p2, yAt(p2)),
+      world(p3, yAt(p3)),
+      world(p4, yAt(p4)),
+    )
   }
   return { positions }
 }

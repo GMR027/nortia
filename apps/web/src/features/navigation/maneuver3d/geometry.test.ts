@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
   boundsOfPoints,
+  buildDrapedRibbonMeshData,
   buildExtrudedPolygonMeshData,
   buildFlatPolygonMeshData,
   buildRibbonMeshData,
   clipPolylineToBounds,
   dashedPolylineQuads,
+  densifyPolyline,
   offsetPolyline,
   pointDistance,
+  pointInRings,
   polygonArea,
   smoothPolyline,
+  solidPolylineQuads,
   triangulateRings,
 } from './geometry'
 import type { LocalPoint } from './types'
@@ -104,5 +108,86 @@ describe('geometría 3D de maniobra', () => {
     ]
     const holed = buildFlatPolygonMeshData(withHole, 0)
     expect(holed.positions.length).toBeGreaterThan(flat.positions.length)
+  })
+
+  it('densifica polilíneas largas para que sigan el relieve', () => {
+    const dense = densifyPolyline(
+      [
+        { x: 0, y: 0 },
+        { x: 0, y: 30 },
+      ],
+      7,
+    )
+    expect(dense.length).toBe(6)
+    for (let index = 0; index < dense.length - 1; index += 1) {
+      expect(pointDistance(dense[index], dense[index + 1])).toBeLessThanOrEqual(7.5)
+    }
+    expect(dense[0]).toEqual({ x: 0, y: 0 })
+    expect(dense.at(-1)).toEqual({ x: 0, y: 30 })
+  })
+
+  it('genera cintas drapeadas con alturas variables y UV métricos', () => {
+    const ribbon = buildDrapedRibbonMeshData(
+      [
+        { x: 0, y: 0 },
+        { x: 0, y: 20 },
+      ],
+      {
+        halfWidth: 3,
+        heightAt: (_point, along) => along * 0.1,
+        thickness: 0.4,
+        uvScale: 5,
+      },
+    )
+    expect(ribbon.top.positions.length).toBe(18)
+    expect(ribbon.top.uvs).toHaveLength(12)
+    expect(ribbon.sides.positions.length).toBeGreaterThan(0)
+    const heights = ribbon.top.positions.filter((_, index) => index % 3 === 1)
+    expect(Math.min(...heights)).toBe(0)
+    expect(Math.max(...heights)).toBeCloseTo(2, 5)
+  })
+
+  it('dibuja líneas continuas y discontinuas siguiendo una función de altura', () => {
+    const line = [
+      { x: -20, y: 0 },
+      { x: 20, y: 0 },
+    ]
+    const solid = solidPolylineQuads(line, {
+      offset: 2,
+      halfWidth: 0.2,
+      height: (point) => point.x * 0.01,
+    })
+    expect(solid.positions.length).toBe(18)
+    for (let index = 0; index < solid.positions.length; index += 3) {
+      expect(solid.positions[index + 1]).toBeCloseTo(
+        solid.positions[index] * 0.01,
+        5,
+      )
+    }
+
+    const dashes = dashedPolylineQuads(line, {
+      halfWidth: 0.15,
+      dashLength: 2,
+      gapLength: 2,
+      height: (point) => point.x * 0.01 + 1,
+    })
+    expect(dashes.positions.length).toBeGreaterThan(0)
+    const ys = dashes.positions.filter((_, index) => index % 3 === 1)
+    expect(Math.min(...ys)).toBeGreaterThan(0.5)
+  })
+
+  it('detecta puntos dentro de polígonos con huecos', () => {
+    const rings = [
+      square,
+      [
+        { x: 3, y: 3 },
+        { x: 3, y: 7 },
+        { x: 7, y: 7 },
+        { x: 7, y: 3 },
+      ],
+    ]
+    expect(pointInRings({ x: 1, y: 1 }, rings)).toBe(true)
+    expect(pointInRings({ x: 5, y: 5 }, rings)).toBe(false)
+    expect(pointInRings({ x: 20, y: 5 }, rings)).toBe(false)
   })
 })
