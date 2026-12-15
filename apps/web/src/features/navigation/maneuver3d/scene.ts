@@ -235,7 +235,7 @@ export function prepareManeuverScene(
     throw new Error('La ventana de maniobra no tiene suficientes puntos')
   }
 
-  const centeredSmooth = smoothPolyline(localRoute, 3)
+  const centeredSmooth = smoothPolyline(localRoute, 4)
   const routeCore = centeredSmooth
   const first = centeredSmooth[0]
   const second = centeredSmooth[1]

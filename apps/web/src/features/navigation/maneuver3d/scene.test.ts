@@ -37,7 +37,7 @@ describe('escena 3D de maniobra', () => {
       bridge.options,
     )
     expect(scene.kind).toBe('bridge')
-    expect(scene.roads.length).toBe(2)
+    expect(scene.roads.length).toBe(3)
     expect(scene.buildings.length).toBe(2)
     expect(scene.focus.x).toBeLessThan(0)
     expect(scene.focus.y).toBeLessThan(0)

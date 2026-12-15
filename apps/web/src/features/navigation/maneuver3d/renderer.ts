@@ -21,14 +21,18 @@ import {
 } from 'three'
 import type { ManeuverSceneGeometry } from '../maneuverMap'
 import {
+  boundsOfPoints,
   buildExtrudedPolygonMeshData,
   buildFlatPolygonMeshData,
   buildRibbonMeshData,
   dashedPolylineQuads,
   mergeMeshData,
+  offsetPolyline,
   pointDistance,
+  polygonArea,
   type MeshData,
 } from './geometry'
+import { clamp } from '../geo'
 import { MANEUVER_3D_PALETTE } from './palette'
 import {
   prepareManeuverScene,
@@ -69,6 +73,33 @@ function appendColored(
     )
     target.colors.push(color.r, color.g, color.b)
   }
+}
+
+/** Sombrea ligeramente la base para dar sensación de contacto y volumen. */
+function appendColoredGradientY(
+  target: ColoredPositions,
+  mesh: MeshData,
+  color: Color,
+  bottomY: number,
+  topY: number,
+  minFactor: number,
+): void {
+  const span = Math.max(0.001, topY - bottomY)
+  for (let index = 0; index < mesh.positions.length; index += 3) {
+    const y = mesh.positions[index + 1]
+    const t = clamp((y - bottomY) / span, 0, 1)
+    const factor = minFactor + (1 - minFactor) * t
+    target.positions.push(
+      mesh.positions[index],
+      mesh.positions[index + 1],
+      mesh.positions[index + 2],
+    )
+    target.colors.push(color.r * factor, color.g * factor, color.b * factor)
+  }
+}
+
+function brighten(color: Color, factor: number): Color {
+  return new Color(color.r * factor, color.g * factor, color.b * factor)
 }
 
 function toBufferGeometry(
@@ -168,13 +199,19 @@ function roadDashOffsets(road: PreparedRoad): number[] {
 function buildBridgePillars(scene: PreparedManeuverScene): ColoredPositions {
   const pillars: ColoredPositions = { positions: [], colors: [] }
   const deckBottom = ROAD_TOP_Y + BRIDGE_LIFT - BRIDGE_DECK_THICKNESS
+  const capHeight = 1.0
+  const shaftTop = deckBottom - capHeight
   const samples = samplePolyline(scene.route.core, 25, 22, 16)
   const pillarColor = new Color(MANEUVER_3D_PALETTE.bridgePillar)
-  samples.forEach(({ point, tangent }, index) => {
+
+  const rectangleRing = (
+    point: LocalPoint,
+    tangent: LocalPoint,
+    across: number,
+    along: number,
+  ): LocalPoint[] => {
     const normal = { x: -tangent.y, y: tangent.x }
-    const along = 1.45
-    const across = 2.7
-    const ring: LocalPoint[] = [
+    return [
       {
         x: point.x + normal.x * across + tangent.x * along,
         y: point.y + normal.y * across + tangent.y * along,
@@ -192,12 +229,173 @@ function buildBridgePillars(scene: PreparedManeuverScene): ColoredPositions {
         y: point.y - normal.y * across + tangent.y * along,
       },
     ]
-    const extruded = buildExtrudedPolygonMeshData([ring], 0, deckBottom)
+  }
+
+  samples.forEach(({ point, tangent }, index) => {
     const color = shade(pillarColor, 0.08, index % 3 === 0 ? 0.35 : 0.55)
-    appendColored(pillars, extruded.top, color)
-    appendColored(pillars, extruded.sides, shade(color, 0.25, 0.2))
+    const shaft = buildExtrudedPolygonMeshData(
+      [rectangleRing(point, tangent, 2.1, 1.35)],
+      0,
+      shaftTop,
+    )
+    appendColoredGradientY(pillars, shaft.sides, color, 0, shaftTop, 0.74)
+    appendColored(pillars, shaft.top, color)
+
+    const cap = buildExtrudedPolygonMeshData(
+      [rectangleRing(point, tangent, 3.35, 1.9)],
+      shaftTop,
+      capHeight,
+    )
+    appendColored(pillars, cap.top, brighten(color, 1.08))
+    appendColoredGradientY(
+      pillars,
+      cap.sides,
+      brighten(color, 1.04),
+      shaftTop,
+      deckBottom,
+      0.82,
+    )
   })
   return pillars
+}
+
+function closestOnPolyline(
+  points: LocalPoint[],
+  target: LocalPoint,
+): {
+  along: number
+  distance: number
+  total: number
+} {
+  let running = 0
+  let best = { along: 0, distance: Number.POSITIVE_INFINITY, total: 0 }
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const a = points[index]
+    const b = points[index + 1]
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const lengthSq = dx * dx + dy * dy
+    const length = Math.sqrt(lengthSq)
+    const t =
+      lengthSq > 0
+        ? clamp(
+            ((target.x - a.x) * dx + (target.y - a.y) * dy) / lengthSq,
+            0,
+            1,
+          )
+        : 0
+    const px = a.x + dx * t
+    const py = a.y + dy * t
+    const distance = Math.hypot(target.x - px, target.y - py)
+    if (distance < best.distance) {
+      best = { along: running + length * t, distance, total: 0 }
+    }
+    running += length
+  }
+  return { ...best, total: running }
+}
+
+function sampleAtDistance(
+  points: LocalPoint[],
+  distance: number,
+): { point: LocalPoint; tangent: LocalPoint } | null {
+  let running = 0
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const a = points[index]
+    const b = points[index + 1]
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const length = Math.hypot(dx, dy)
+    if (length < 0.01) continue
+    if (distance <= running + length || index === points.length - 2) {
+      if (distance < 0 || distance > running + length) return null
+      const t = clamp((distance - running) / length, 0, 1)
+      return {
+        point: { x: a.x + dx * t, y: a.y + dy * t },
+        tangent: { x: dx / length, y: dy / length },
+      }
+    }
+    running += length
+  }
+  return null
+}
+
+function buildCrosswalkMesh(scene: PreparedManeuverScene): MeshData {
+  if (scene.kind !== 'turn' && scene.kind !== 'lanes') {
+    return { positions: [] }
+  }
+  const positions: number[] = []
+  let painted = 0
+
+  const addCrosswalk = (
+    point: LocalPoint,
+    tangent: LocalPoint,
+    halfWidth: number,
+  ) => {
+    const stripeHalfWidth = halfWidth - 0.85
+    if (stripeHalfWidth < 1.3) return
+    const normal = { x: -tangent.y, y: tangent.x }
+    const stripeCount = 5
+    const stripeLength = 0.55
+    const stripeGap = 0.55
+    const total = stripeCount * stripeLength + (stripeCount - 1) * stripeGap
+    for (let index = 0; index < stripeCount; index += 1) {
+      const offset =
+        -total / 2 + stripeLength / 2 + index * (stripeLength + stripeGap)
+      const center = {
+        x: point.x + tangent.x * offset,
+        y: point.y + tangent.y * offset,
+      }
+      const a = {
+        x: center.x - tangent.x * (stripeLength / 2) - normal.x * stripeHalfWidth,
+        y: center.y - tangent.y * (stripeLength / 2) - normal.y * stripeHalfWidth,
+      }
+      const b = {
+        x: center.x + tangent.x * (stripeLength / 2) - normal.x * stripeHalfWidth,
+        y: center.y + tangent.y * (stripeLength / 2) - normal.y * stripeHalfWidth,
+      }
+      const c = {
+        x: center.x + tangent.x * (stripeLength / 2) + normal.x * stripeHalfWidth,
+        y: center.y + tangent.y * (stripeLength / 2) + normal.y * stripeHalfWidth,
+      }
+      const d = {
+        x: center.x - tangent.x * (stripeLength / 2) + normal.x * stripeHalfWidth,
+        y: center.y - tangent.y * (stripeLength / 2) + normal.y * stripeHalfWidth,
+      }
+      const quad = buildFlatPolygonMeshData([[a, b, c, d]], ROAD_MARKING_Y + 0.004)
+      positions.push(...quad.positions)
+    }
+    painted += 1
+  }
+
+  const candidates = scene.roads
+    .filter(
+      (road) =>
+        !road.closed &&
+        road.brunnel !== 'tunnel' &&
+        (road.roadClass === 'primary' ||
+          road.roadClass === 'secondary' ||
+          road.roadClass === 'tertiary'),
+    )
+    .map((road) => ({ road, closest: closestOnPolyline(road.points, scene.focus) }))
+    .filter(({ road, closest }) => closest.distance <= road.halfWidth * 0.9 + 2.5)
+    .sort((a, b) => a.closest.distance - b.closest.distance)
+
+  for (const { road, closest } of candidates) {
+    if (painted >= 8) break
+    const offset = Math.max(8.5, road.halfWidth + 3.2)
+    for (const direction of [-1, 1]) {
+      if (painted >= 8) break
+      const sample = sampleAtDistance(
+        road.points,
+        closest.along + direction * offset,
+      )
+      if (!sample) continue
+      addCrosswalk(sample.point, sample.tangent, road.halfWidth)
+    }
+  }
+
+  return { positions }
 }
 
 function createSceneObjects(scene: PreparedManeuverScene) {
@@ -278,14 +476,38 @@ function createSceneObjects(scene: PreparedManeuverScene) {
     { name: 'shadow-receiver', receiveShadow: true },
   )
 
-  // Vialidades de contexto.
+  // Vialidades de contexto con banqueta/guarnición ligera.
   const roadTops: ColoredPositions = { positions: [], colors: [] }
   const roadSides: ColoredPositions = { positions: [], colors: [] }
   const markingPositions: number[] = []
   const topColor = new Color(palette.roadTop)
   const sideColor = new Color(palette.roadSide)
+  const curbTopColor = new Color(palette.roadCurbTop)
+  const curbSideColor = new Color(palette.roadCurbSide)
+  const curbTopY = ROAD_TOP_Y - 0.1
+  const curbExtra = 1.2
 
   scene.roads.forEach((road) => {
+    const curb = buildRibbonMeshData(
+      road.points,
+      road.halfWidth + curbExtra,
+      curbTopY,
+      curbTopY,
+    )
+    appendColored(
+      roadTops,
+      curb.top,
+      shade(curbTopColor, 0.04, ((road.seed + 0.5) * 0.173) % 1),
+    )
+    appendColoredGradientY(
+      roadSides,
+      curb.sides,
+      shade(curbSideColor, 0.03, 0.5),
+      0,
+      curbTopY,
+      0.76,
+    )
+
     const ribbon = buildRibbonMeshData(
       road.points,
       road.halfWidth,
@@ -294,7 +516,14 @@ function createSceneObjects(scene: PreparedManeuverScene) {
     )
     const roadTopTone = shade(topColor, 0.04, (road.seed * 0.173) % 1)
     appendColored(roadTops, ribbon.top, roadTopTone)
-    appendColored(roadSides, ribbon.sides, shade(sideColor, 0.03, 0.5))
+    appendColoredGradientY(
+      roadSides,
+      ribbon.sides,
+      shade(sideColor, 0.03, 0.5),
+      0,
+      ROAD_TOP_Y,
+      0.78,
+    )
 
     for (const offset of roadDashOffsets(road)) {
       const dashes = dashedPolylineQuads(road.points, {
@@ -308,16 +537,46 @@ function createSceneObjects(scene: PreparedManeuverScene) {
     }
   })
 
-  // Puente: tablero elevado y pilas.
+  const crosswalkPositions = buildCrosswalkMesh(scene).positions
+
+  // Puente: tablero elevado, barreras y pilas.
   if (isBridge) {
+    const deckTopY = ROAD_TOP_Y + BRIDGE_LIFT
     const deck = buildRibbonMeshData(
       scene.route.ribbon,
       BRIDGE_DECK_HALF_WIDTH,
-      ROAD_TOP_Y + BRIDGE_LIFT,
+      deckTopY,
       BRIDGE_DECK_THICKNESS,
     )
     appendColored(roadTops, deck.top, new Color(palette.bridgeDeckTop))
-    appendColored(roadSides, deck.sides, new Color(palette.bridgeDeckSide))
+    appendColoredGradientY(
+      roadSides,
+      deck.sides,
+      new Color(palette.bridgeDeckSide),
+      deckTopY - BRIDGE_DECK_THICKNESS,
+      deckTopY,
+      0.76,
+    )
+    const barrierEdges = offsetPolyline(
+      scene.route.ribbon,
+      BRIDGE_DECK_HALF_WIDTH - 0.32,
+    )
+    for (const edge of [barrierEdges.left, barrierEdges.right]) {
+      const barrier = buildRibbonMeshData(edge, 0.24, deckTopY + 0.82, 0.82)
+      appendColored(
+        roadTops,
+        barrier.top,
+        new Color(palette.bridgeBarrierTop),
+      )
+      appendColoredGradientY(
+        roadSides,
+        barrier.sides,
+        new Color(palette.bridgeBarrierSide),
+        deckTopY,
+        deckTopY + 0.82,
+        0.78,
+      )
+    }
   }
 
   if (roadTops.positions.length > 0) {
@@ -349,8 +608,21 @@ function createSceneObjects(scene: PreparedManeuverScene) {
         color: new Color(palette.laneMarking),
         transparent: true,
         opacity: 0.88,
+        side: DoubleSide,
       }),
       { name: 'lane-markings' },
+    )
+  }
+  if (crosswalkPositions.length > 0) {
+    addMesh(
+      toBufferGeometry({ positions: crosswalkPositions }),
+      new MeshBasicMaterial({
+        color: new Color(palette.crosswalk),
+        transparent: true,
+        opacity: 0.95,
+        side: DoubleSide,
+      }),
+      { name: 'crosswalks' },
     )
   }
 
@@ -358,8 +630,10 @@ function createSceneObjects(scene: PreparedManeuverScene) {
   const buildingTops: ColoredPositions = { positions: [], colors: [] }
   const buildingSides: ColoredPositions = { positions: [], colors: [] }
   const buildingTopBase = new Color(palette.buildingTop)
+  const buildingTopAccent = new Color(palette.buildingTopAccent)
   const buildingSideBase = new Color(palette.buildingSide)
   scene.buildings.forEach((building) => {
+    const topY = building.minHeight + building.height
     const mesh = buildExtrudedPolygonMeshData(
       building.rings,
       building.minHeight,
@@ -371,11 +645,116 @@ function createSceneObjects(scene: PreparedManeuverScene) {
       mesh.top,
       shade(buildingTopBase, 0.14, seed),
     )
-    appendColored(
+    appendColoredGradientY(
       buildingSides,
       mesh.sides,
       shade(buildingSideBase, 0.18, (seed + 0.33) % 1),
+      building.minHeight,
+      topY,
+      0.70,
     )
+
+    // Un segundo nivel ligeramente retranqueado da lectura de azotea.
+    const outer = building.rings[0]
+    const bounds = boundsOfPoints(outer)
+    const width = bounds.maxX - bounds.minX
+    const depth = bounds.maxY - bounds.minY
+    if (
+      outer.length >= 3 &&
+      width > 7 &&
+      depth > 7 &&
+      Math.abs(polygonArea(outer)) > 60
+    ) {
+      const centroid = outer.reduce(
+        (sum, point) => ({ x: sum.x + point.x, y: sum.y + point.y }),
+        { x: 0, y: 0 },
+      )
+      centroid.x /= outer.length
+      centroid.y /= outer.length
+      const inset = 0.82
+      const insetRings = building.rings.map((ring) =>
+        ring.map((point) => ({
+          x: centroid.x + (point.x - centroid.x) * inset,
+          y: centroid.y + (point.y - centroid.y) * inset,
+        })),
+      )
+      const tierHeight = 0.65 + seed * 0.45
+      const tier = buildExtrudedPolygonMeshData(
+        insetRings,
+        topY,
+        tierHeight,
+      )
+      appendColored(
+        buildingTops,
+        tier.top,
+        shade(buildingTopAccent, 0.1, seed),
+      )
+      appendColoredGradientY(
+        buildingSides,
+        tier.sides,
+        shade(buildingSideBase, 0.14, (seed + 0.42) % 1),
+        topY,
+        topY + tierHeight,
+        0.82,
+      )
+
+      // Un pequeño volumen de azotea en edificios grandes aporta detalle.
+      const tierTopY = topY + tierHeight
+      if (outer.length >= 2 && Math.abs(polygonArea(outer)) > 135) {
+        const first = outer[0]
+        const second = outer[1]
+        const edgeLength = Math.max(
+          0.001,
+          Math.hypot(second.x - first.x, second.y - first.y),
+        )
+        const ux = { x: (second.x - first.x) / edgeLength, y: (second.y - first.y) / edgeLength }
+        const vx = { x: -ux.y, y: ux.x }
+        const unitHalfWidth = Math.min(2.2, width * 0.1)
+        const unitHalfDepth = Math.min(1.6, depth * 0.1)
+        const shift = Math.min(width, depth) * 0.14 * (seed > 0.5 ? 1 : -1)
+        const center = {
+          x: centroid.x + ux.x * shift,
+          y: centroid.y + ux.y * shift,
+        }
+        const corners: LocalPoint[] = [
+          {
+            x: center.x + ux.x * unitHalfWidth + vx.x * unitHalfDepth,
+            y: center.y + ux.y * unitHalfWidth + vx.y * unitHalfDepth,
+          },
+          {
+            x: center.x + ux.x * unitHalfWidth - vx.x * unitHalfDepth,
+            y: center.y + ux.y * unitHalfWidth - vx.y * unitHalfDepth,
+          },
+          {
+            x: center.x - ux.x * unitHalfWidth - vx.x * unitHalfDepth,
+            y: center.y - ux.y * unitHalfWidth - vx.y * unitHalfDepth,
+          },
+          {
+            x: center.x - ux.x * unitHalfWidth + vx.x * unitHalfDepth,
+            y: center.y - ux.y * unitHalfWidth + vx.y * unitHalfDepth,
+          },
+        ]
+        const unitHeight = 0.55 + seed * 0.65
+        const unit = buildExtrudedPolygonMeshData(
+          [corners],
+          tierTopY,
+          unitHeight,
+        )
+        appendColored(
+          buildingTops,
+          unit.top,
+          brighten(shade(buildingTopAccent, 0.1, seed), 1.06),
+        )
+        appendColoredGradientY(
+          buildingSides,
+          unit.sides,
+          shade(buildingSideBase, 0.14, (seed + 0.55) % 1),
+          tierTopY,
+          tierTopY + unitHeight,
+          0.85,
+        )
+      }
+    }
   })
   if (buildingTops.positions.length > 0) {
     addMesh(
@@ -432,23 +811,29 @@ function createSceneObjects(scene: PreparedManeuverScene) {
   const routeTopMesh = mergeMeshData(routeRibbon.top, arrowExtruded.top)
   const routeSideMesh = mergeMeshData(routeRibbon.sides, arrowExtruded.sides)
 
-  const glowRibbon = buildRibbonMeshData(
-    scene.route.ribbon,
-    scene.options.routeHalfWidthM + 1.7,
-    routeTopY - 0.05,
-    0.01,
-  )
-  addMesh(
-    toBufferGeometry(glowRibbon.top),
-    new MeshBasicMaterial({
-      color: new Color(palette.routeGlow),
-      transparent: true,
-      opacity: 0.13,
-      depthWrite: false,
-      side: DoubleSide,
-    }),
-    { name: 'route-glow', renderOrder: 1 },
-  )
+  for (const [extraWidth, opacity, order] of [
+    [1.1, 0.16, 1],
+    [2.4, 0.09, 1],
+    [4.0, 0.045, 1],
+  ] as const) {
+    const glowRibbon = buildRibbonMeshData(
+      scene.route.ribbon,
+      scene.options.routeHalfWidthM + extraWidth,
+      routeTopY - 0.05,
+      0.01,
+    )
+    addMesh(
+      toBufferGeometry(glowRibbon.top),
+      new MeshBasicMaterial({
+        color: new Color(palette.routeGlow),
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        side: DoubleSide,
+      }),
+      { name: 'route-glow', renderOrder: order },
+    )
+  }
   addMesh(
     toBufferGeometry(routeSideMesh),
     new MeshLambertMaterial({
@@ -477,9 +862,9 @@ function createSceneObjects(scene: PreparedManeuverScene) {
 
 function defaultTilt(kind: ManeuverSceneGeometry['kind'], override?: number) {
   if (override !== undefined) return override
-  if (kind === 'bridge' || kind === 'tunnel') return 56
-  if (kind === 'roundabout') return 17
-  return 26
+  if (kind === 'bridge' || kind === 'tunnel') return 58
+  if (kind === 'roundabout') return 18
+  return 32
 }
 
 function fitCamera(

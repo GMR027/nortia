@@ -285,20 +285,35 @@ function buildBridgeFixture(): {
   })
 
   const groundRoadLocal: LocalPoint[] = [
-    { x: -170, y: 6 },
-    { x: -90, y: 8 },
-    { x: -30, y: 12 },
-    { x: 10, y: 18 },
-    { x: 60, y: 24 },
-    { x: 120, y: 30 },
-    { x: 180, y: 36 },
+    { x: -170, y: -8 },
+    { x: -120, y: 0 },
+    { x: -70, y: 10 },
+    { x: -25, y: 15 },
+    { x: 20, y: 18 },
+    { x: 65, y: 26 },
+    { x: 110, y: 28 },
+    { x: 155, y: 20 },
+    { x: 190, y: 6 },
   ]
   const sideRoadLocal: LocalPoint[] = [
-    { x: -100, y: -35 },
-    { x: -55, y: -25 },
-    { x: -15, y: -18 },
-    { x: 30, y: -12 },
-    { x: 100, y: -2 },
+    { x: -110, y: -42 },
+    { x: -65, y: -32 },
+    { x: -25, y: -20 },
+    { x: 18, y: -10 },
+    { x: 62, y: -4 },
+    { x: 108, y: -8 },
+    { x: 155, y: -22 },
+  ]
+  const rampLocal: LocalPoint[] = [
+    { x: -185, y: 36 },
+    { x: -130, y: 34 },
+    { x: -80, y: 30 },
+    { x: -35, y: 28 },
+    { x: 10, y: 36 },
+    { x: 45, y: 52 },
+    { x: 70, y: 76 },
+    { x: 86, y: 108 },
+    { x: 96, y: 140 },
   ]
   const roads: VectorRoad[] = [
     {
@@ -314,6 +329,13 @@ function buildBridgeFixture(): {
       brunnel: null,
       layer: 0,
       ramp: false,
+    },
+    {
+      roadClass: 'secondary',
+      points: fixtureToLngLat(projection, rampLocal),
+      brunnel: null,
+      layer: 0,
+      ramp: true,
     },
   ]
   const buildings: VectorBuilding[] = [
@@ -369,7 +391,7 @@ export const MANEUVER_3D_SCENARIOS: Scenario[] = [
     options: {
       approachWindowM: 54,
       exitWindowM: 50,
-      tiltDeg: 26,
+      tiltDeg: 34,
     },
   },
   {
@@ -401,7 +423,7 @@ export const MANEUVER_3D_SCENARIOS: Scenario[] = [
     options: {
       approachWindowM: 400,
       exitWindowM: 0,
-      tiltDeg: 54,
+      tiltDeg: 58,
       routeHalfWidthM: 1.9,
     },
   },

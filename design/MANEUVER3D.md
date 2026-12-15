@@ -39,8 +39,15 @@ Las capturas de la última corrida están en `design/maneuver3d-samples/`:
    elevada, brillo y viñeta en el contenedor. Devuelve una imagen PNG y libera
    el contexto WebGL; no deja un mapa oculto ni un segundo contexto vivo.
 
-Paleta base: fondo `#051425`, vialidad `#40546a`, edificios `#2f455c` /
-`#182b3e`, ruta `#f2c200`, marcas viales `#d7e2ef`.
+Detalles visuales pulidos: banqueta/guarnición alrededor de cada vialidad,
+pasos peatonales de cebra en giros y carriles, degradado vertical en muros y
+bases (contacto), azoteas en dos niveles con volumen de azotea, barandales y
+pilas con dado en puentes, resplandor ámbar en tres capas y encuadre con mayor
+ángulo isométrico en giros y puentes.
+
+Paleta base: fondo `#051425`, vialidad `#40546a`, guarnición `#2d4359`,
+edificios `#2f455c` / `#2b3b50` (azotea) / `#182b3e` (muro), ruta `#f2c200`,
+marcas viales `#d7e2ef` y cebra `#e4edf7`.
 
 ## Pruebas
 
@@ -65,5 +72,6 @@ Paleta base: fondo `#051425`, vialidad `#40546a`, edificios `#2f455c` /
 - Falta definir en la integración: lectura de teselas desde la caché offline
   (`nortia://vector`), tiempo máximo de espera y caída a solo-ruta o al motor
   2D actual, caché por escena/tamaño, DPR máximo en móvil y prueba en GPU real.
-- Posibles mejoras de estilo si se integra: pasos peatonales en giros, detalle
-  de techos y variación de manzanas.
+- Siguientes mejoras opcionales si se integra: árboles/mobiliario ligero en
+  manzanas con parque, variación de textura en azoteas y portal de túnel
+  dedicado.
