@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nortia · Banco de pruebas vista de maniobra 3D</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 32px;
+        background: #07111c;
+        color: #f4f1e8;
+        font-family: Inter, system-ui, sans-serif;
+      }
+      header {
+        max-width: 1360px;
+        margin: 0 auto 28px;
+      }
+      header h1 {
+        margin: 0 0 8px;
+        font-size: 26px;
+        font-weight: 650;
+      }
+      header p {
+        margin: 0;
+        color: #aab6c2;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      #app {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, 640px);
+        gap: 28px;
+        justify-content: center;
+        max-width: 1360px;
+        margin: 0 auto;
+      }
+      .card h2 {
+        margin: 0 0 4px;
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .card p {
+        margin: 0 0 12px;
+        color: #aab6c2;
+        font-size: 13px;
+        line-height: 1.45;
+        min-height: 38px;
+      }
+      .frame {
+        position: relative;
+        width: 640px;
+        height: 640px;
+        border-radius: 22px;
+        overflow: hidden;
+        background: #051425;
+        border: 1px solid rgba(170, 182, 194, 0.16);
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
+      }
+      .frame img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .frame::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 22px;
+        background: radial-gradient(
+          circle at 50% 46%,
+          transparent 48%,
+          rgba(2, 9, 17, 0.36) 100%
+        );
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+        pointer-events: none;
+      }
+      .status {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        color: #aab6c2;
+        font-size: 14px;
+        text-align: center;
+      }
+      .stats {
+        margin: 10px 0 0;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #0b1a2b;
+        color: #8fa3b5;
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 11px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Vista de maniobra · motor 3D (banco de pruebas aislado)</h1>
+      <p>
+        PoC del motor procedural de vialidades en estilo Stitch. No toca la
+        vista de maniobra actual ni el motor 2D; solo sirve para evaluar si vale
+        la pena integrarlo detrás del interruptor de Mapa 3D inmersivo.
+      </p>
+    </header>
+    <div id="app"></div>
+    <script type="module" src="/src/features/navigation/maneuver3d/harness.ts"></script>
+  </body>
+</html>
