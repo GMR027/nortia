@@ -1,15 +1,16 @@
-# Motor 3D de la vista de maniobra (PoC aislado, nivel de detalle InfraWorks)
+# Motor 3D de la vista de maniobra (nivel de detalle InfraWorks)
 
 Rama: `feat/maneuver-3d-engine` (creada después de guardar los cambios
 anteriores en `main`, commit `dd9ab2c`). Commits del motor: `6bd1408`
-(versión inicial), `c713e2f` (primer pulido) y el commit de esta iteración
-(relieve real, capas adicionales y acabado diurno realista).
+(versión inicial), `c713e2f` (primer pulido), `d378c5f` (relieve real, capas
+adicionales y acabado diurno) y el commit de integración a la app.
 
-**Estado:** motor y banco de pruebas siguen **aislados**. No están conectados
-a `JunctionView`, `ManeuverScene` ni `ManeuverMapEngine`, así que la vista de
-maniobra actual no cambia. La integración queda pendiente de revisar las
-muestras y solo se activaría con **Mapa 3D inmersivo** encendido
-(`useImmersive3D().enabled`).
+**Estado:** **integrado en `JunctionView`**, condicionado a
+`useImmersive3D().enabled` (preferencia **Mapa 3D inmersivo** + WebGL +
+perfil de rendimiento alto). Si el interruptor está apagado, o si el equipo no
+cumple la condición, se usa el motor 2D actual sin cambios. Si el motor 3D
+falla (sin red/caché, timeout o WebGL), `JunctionView` cae automáticamente al
+motor 2D de siempre y, si este también falla, a `JunctionScene`.
 
 ## Cómo ver las muestras
 
@@ -30,6 +31,44 @@ Las capturas de la última corrida están en `design/maneuver3d-samples/`:
   tres ramales elevados con pilas, ferrocarril, estanque, arbolado, edificios
   y cámara en perspectiva con cielo procedural.
 - `glorieta-diorama.png`: la misma glorieta con el tema oscuro `diorama`.
+- `integracion-giro.png` e `integracion-puente.png`: capturas reales de
+  `JunctionView` con el motor 3D activado (cabecera, barra de progreso y
+  insignia 3D incluidas).
+
+## Integración en la app
+
+- `JunctionView.tsx` consulta `useImmersive3D().enabled` y llama a
+  `useManeuver3DCapture`; solo si hay captura 3D se muestra
+  `Maneuver3DScene` (imagen PNG con insignia “3D” y atribución en
+  `title`/`aria-label`). En cualquier otro caso se ejecuta el flujo 2D de
+  siempre (`useManeuverMapCapture` + `ManeuverScene`).
+- La maqueta de Ajustes (`preview`) mantiene el motor 2D porque su geometría
+  de muestra no sigue calles reales.
+- `maneuver3dEngine.ts` carga Three.js, el renderer, las teselas y el terreno
+  **bajo demanda** (chunks separados: `renderer` ~605 KB, `vectorTiles`
+  ~16 KB, `terrain` ~4 KB), con timeout de 6.5 s, DPR máximo 2, límite de
+  1600 px por lado y cachés en memoria (4 capturas y 48 teselas). La clave de
+  captura incluye maniobra, estado online/offline y tamaño del recuadro.
+- **Caché offline**: `offline/tileReader.ts` lee las teselas vectoriales y DEM
+  ya descargadas por Nortia desde Cache API (`nortia://vector`,
+  `nortia://dem`), respetando el usuario activo del protocolo offline. El
+  motor intenta zoom 14 y cae a 13 y 12 si la región se descargó con menos
+  zoom; si no hay teselas ni red, devuelve `null` y se usa el motor 2D.
+- El estado online/offline forma parte de la clave: al recuperar conexión o
+  perderla se regenera la lámina con la fuente correspondiente.
+- `capturePlan.ts` concentra la lógica pura (clave, parseo de coordenadas de
+  tesela, límites de tamaño/DPR, opciones y selección de renderer) con pruebas
+  unitarias.
+- Banco de pruebas de integración:
+  `http://localhost:5173/dev/junction3d.html?scene=turn|bridge|roundabout&immersive=1&perf=detailed`.
+  Con `immersive=0` o `perf=fast` se puede comprobar que se mantiene el motor
+  2D.
+
+Limitaciones actuales de la vista 3D integrada: es una lámina estática (se
+regenera al cambiar de maniobra, tamaño o conectividad), no dibuja el marcador
+móvil del vehículo sobre la imagen 3D; la barra de progreso sigue funcionando.
+La siguiente iteración natural es añadir ese marcador proyectando la ruta
+sobre la cámara 3D.
 
 ## Fuentes de datos
 
@@ -116,7 +155,7 @@ Sentinel-2 cloudless) y activos 3D/PBR CC0.
 - Unitarias: `geometry.test.ts`, `projection.test.ts`, `scene.test.ts`,
   `terrain.test.ts`, `vectorTiles.test.ts` (con tesela real completa de La Paz
   como fixture).
-- `pnpm --filter @nortia/web test`: **211 pruebas en 44 archivos**, todas pasan.
+- `pnpm --filter @nortia/web test`: **219 pruebas en 46 archivos**, todas pasan.
 - `pnpm --filter @nortia/web typecheck` y `pnpm --filter @nortia/web build`:
   pasan. El motor no entra al bundle principal mientras no se importe desde la
   app.
@@ -132,7 +171,19 @@ Sentinel-2 cloudless) y activos 3D/PBR CC0.
 En GPU real el render debería ser una fracción de esos tiempos; el costo
 principal en software son las sombras y las ~130 k caras del intercambio.
 
-## Hallazgos para decidir la integración
+## Verificación de la integración
+
+- Con `immersive=1` y perfil `detailed` se muestra `data-renderer="3d"` y la
+  imagen 3D en giro real, puente e intercambio; con `immersive=0` o perfil
+  `fast` se mantiene `data-renderer="map"` (motor 2D actual).
+- En modo offline con teselas vectoriales y DEM en Cache API se generó la
+  lámina 3D sin peticiones externas (`renderer="3d"`, `online=false`).
+- Con la red externa bloqueada, el 3D falló y `JunctionView` cayó al motor 2D
+  (`data-renderer="map"`) en ~1.4 s, sin quedarse cargando.
+- `pnpm --filter @nortia/web build`: pasa; Three.js queda en un chunk aparte
+  (`renderer-*.js` ~605 KB) que solo se carga al activar el 3D.
+
+## Hallazgos y siguientes pasos
 
 - El lenguaje visual ya no es solo un diorama oscuro: el tema `infra` tiene
   relieve, vegetación, edificación con fachadas, puentes con pilas y barandales,
@@ -146,7 +197,7 @@ principal en software son las sombras y las ~130 k caras del intercambio.
 - El relieve Mapzen es contexto visual: su atribución incluye ETOPO1, que no
   debe usarse para navegación. Para producción conviene un DEM autorizado
   (INEGI CEM en México o Copernicus GLO-30).
-- Falta definir en la integración: lectura de teselas desde la caché offline
-  (`nortia://vector`), tiempo máximo de espera y caída a solo-ruta o al motor
-  2D actual, caché de DEM e imágenes por escena/tamaño, DPR máximo en móvil,
-  atribución visible en la UI y prueba en GPU real.
+- Pendientes recomendados: probar en GPU real y móvil de gama alta, medir
+  tiempo de generación con red móvil, añadir marcador móvil del vehículo en la
+  lámina 3D y decidir si se muestra atribución completa en un enlace visible
+  además del título de la insignia 3D.

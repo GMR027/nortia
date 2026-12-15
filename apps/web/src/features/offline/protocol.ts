@@ -1,6 +1,7 @@
 import { addProtocol } from 'maplibre-gl'
 import { nortiaUrlToCacheKey } from './cacheKeys'
 import { readOfflineIndex, readyOfflineEntriesForUser } from './localIndex'
+import { setOfflineTileReaderUser } from './tileReader'
 import { sanitizeTerrariumDemTile } from '../map/terrainTiles'
 
 type OfflineDebugStats = {
@@ -41,6 +42,7 @@ export function forgetOfflineCache(name: string): void {
 
 export function setOfflineProtocolUser(userId: string | null): void {
   stats.activeUser = userId
+  setOfflineTileReaderUser(userId)
   publishDebug()
 }
 

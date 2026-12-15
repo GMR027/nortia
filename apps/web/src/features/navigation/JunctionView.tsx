@@ -4,9 +4,11 @@ import { useReducedMotion } from 'framer-motion'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useOnlineStatus } from '../offline/useOnlineStatus'
+import { useImmersive3D } from '../map/useImmersive3D'
 import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { formatDistance } from '../routing/format'
 import { JunctionScene } from './JunctionScene'
+import { Maneuver3DScene } from './Maneuver3DScene'
 import { ManeuverIcon } from './ManeuverIcon'
 import { ManeuverProgressBar } from './ManeuverProgressBar'
 import { ManeuverScene } from './ManeuverScene'
@@ -14,6 +16,8 @@ import {
   maneuverProgressFraction,
   type ManeuverSceneGeometry,
 } from './maneuverMap'
+import { resolveJunctionSceneRenderer } from './maneuver3d/capturePlan'
+import { useManeuver3DCapture } from './useManeuver3DCapture'
 import { useManeuverMapCapture } from './useManeuverMapCapture'
 import type { JunctionCandidate, LaneState } from './junctionView'
 import type { ManeuverIconName } from './navigation'
@@ -100,6 +104,7 @@ export function JunctionView({
 }: JunctionViewProps) {
   const { t } = useTranslation('navigation')
   const online = useOnlineStatus()
+  const { enabled: immersive3D } = useImmersive3D()
   const systemReduceMotion = useReducedMotion()
   const { preferences } = useUserPreferences()
   const reduceMotion =
@@ -129,8 +134,22 @@ export function JunctionView({
     return () => observer.disconnect()
   }, [])
 
-  const { capture, failed } = useManeuverMapCapture({
+  // Mapa 3D inmersivo activo: intentamos primero el motor 3D procedural.
+  // Si falla (sin red/caché, timeout o WebGL), caemos al motor 2D de siempre.
+  // La maqueta de Ajustes usa una geometría de muestra que no sigue calles
+  // reales; ahí conservamos el motor 2D para no desalinear la ruta.
+  const allow3D = immersive3D && !preview
+  const threeD = useManeuver3DCapture({
     geometry: sceneRequest,
+    width: sceneSize.width,
+    height: sceneSize.height,
+    online,
+    enabled: allow3D,
+  })
+  const capture3D = threeD.capture
+  const use2DFallback = !allow3D || threeD.failed
+  const { capture, failed } = useManeuverMapCapture({
+    geometry: use2DFallback ? sceneRequest : null,
     width: sceneSize.width,
     height: sceneSize.height,
     online,
@@ -152,11 +171,12 @@ export function JunctionView({
     candidate.distance,
     stableInitialDistance ?? progressRef.current.initial,
   )
-  const renderer = capture
-    ? 'map'
-    : !sceneRequest || failed
-      ? 'fallback'
-      : 'loading'
+  const renderer = resolveJunctionSceneRenderer({
+    hasScene: Boolean(sceneRequest),
+    capture3D: Boolean(capture3D),
+    capture2D: Boolean(capture),
+    failed2D: failed,
+  })
   const distance = formatDistance(candidate.distance)
   const unit = distance.unit === 'm' ? t('unitM') : t('unitKm')
   const distanceText =
@@ -271,7 +291,12 @@ export function JunctionView({
           data-renderer={renderer}
           className={sceneFrameClass}
         >
-          {capture ? (
+          {capture3D ? (
+            <Maneuver3DScene
+              capture={capture3D}
+              label={candidate.instruction || label}
+            />
+          ) : capture ? (
             <ManeuverScene
               capture={capture}
               kind={candidate.kind}

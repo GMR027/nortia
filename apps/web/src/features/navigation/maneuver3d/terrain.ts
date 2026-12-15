@@ -109,7 +109,9 @@ export function decodeTerrariumRgba(
     const r = rgba[offset] ?? 0
     const g = rgba[offset + 1] ?? 0
     const b = rgba[offset + 2] ?? 0
-    elevations[index] = r * 256 + g + b / 256 - 32768
+    // Igual que el protocolo de terreno de Nortia: la batimetría negativa
+    // extrema de Terrarium se sanea a nivel del mar para evitar acantilados.
+    elevations[index] = Math.max(0, r * 256 + g + b / 256 - 32768)
   }
   return elevations
 }

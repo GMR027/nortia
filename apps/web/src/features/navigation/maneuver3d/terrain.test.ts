@@ -36,12 +36,15 @@ describe('terreno DEM para el motor 3D', () => {
       new Uint8ClampedArray([
         ...terrariumPixel(10.5),
         ...terrariumPixel(1234.25),
+        ...terrariumPixel(-250),
       ]),
-      2,
+      3,
       1,
     )
     expect(elevations[0]).toBeCloseTo(10.5, 2)
     expect(elevations[1]).toBeCloseTo(1234.25, 2)
+    // Batimetría negativa extrema se sanea a nivel del mar.
+    expect(elevations[2]).toBe(0)
   })
 
   it('interpola bilinealmente y respeta el orden norte-sur de la malla', () => {
