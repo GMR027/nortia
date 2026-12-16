@@ -57,6 +57,12 @@ Las capturas de la última corrida están en `design/maneuver3d-samples/`:
   zoom; si no hay teselas ni red, devuelve `null` y se usa el motor 2D.
 - El estado online/offline forma parte de la clave: al recuperar conexión o
   perderla se regenera la lámina con la fuente correspondiente.
+- **Estabilidad del perfil automático**: `usePerformanceProfile` medía FPS por
+  cada componente nuevo; al montar `JunctionView` esa medición coincidía con
+  la captura 3D, bajaba el perfil y desactivaba `useImmersive3D().enabled`
+  (la vista pasaba de 3D a 2D). Ahora la medición es compartida por toda la
+  app, espera 900 ms de calentamiento y toma la mejor de tres muestras cortas
+  (`profileForFps`), de modo que un pico de carga no cambia el perfil.
 - **Marcador del vehículo en 3D**: el renderer proyecta la ruta visible a la
   cámara (hasta ~280 puntos normalizados con su distancia absoluta) y los
   guarda en la captura. `Maneuver3DScene` interpola la posición y el rumbo del
@@ -161,7 +167,7 @@ Sentinel-2 cloudless) y activos 3D/PBR CC0.
 - Unitarias: `geometry.test.ts`, `projection.test.ts`, `scene.test.ts`,
   `terrain.test.ts`, `vectorTiles.test.ts` (con tesela real completa de La Paz
   como fixture).
-- `pnpm --filter @nortia/web test`: **220 pruebas en 46 archivos**, todas pasan.
+- `pnpm --filter @nortia/web test`: **221 pruebas en 46 archivos**, todas pasan.
 - `pnpm --filter @nortia/web typecheck` y `pnpm --filter @nortia/web build`:
   pasan. El motor no entra al bundle principal mientras no se importe desde la
   app.
@@ -182,6 +188,9 @@ principal en software son las sombras y las ~130 k caras del intercambio.
 - Con `immersive=1` y perfil `detailed` se muestra `data-renderer="3d"` y la
   imagen 3D en giro real, puente e intercambio; con `immersive=0` o perfil
   `fast` se mantiene `data-renderer="map"` (motor 2D actual).
+- Con perfil `auto`, hardware de gama alta y un pico de bloqueo de 700 ms
+  durante el arranque, la vista se queda en 3D con perfil `high` (antes el
+  perfil bajaba y pasaba a 2D).
 - El marcador del vehículo aparece sobre la ruta 3D y avanza con
   `vehicleDistanceAlong` (probado en `0`, `15`, `30`, `45` y `80` m; en la
   salida gira ~92° siguiendo la curva).

@@ -31,6 +31,13 @@ export function profileForMode(
   return automatic
 }
 
+/** Traduce una medición de FPS a perfil automático. */
+export function profileForFps(fps: number): PerformanceProfile {
+  if (fps < 28) return 'low'
+  if (fps < 45) return 'medium'
+  return 'high'
+}
+
 export function readPerformanceMode(): PerformanceMode {
   if (typeof window === 'undefined') return 'auto'
 

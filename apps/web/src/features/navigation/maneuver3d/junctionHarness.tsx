@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../../../index.css'
 import '../../../i18n'
@@ -86,6 +86,18 @@ const initialDistance = initialParam !== null ? Number(initialParam) : 120
 
 function Harness() {
   const immersive = useImmersive3D()
+  const cycle = params.get('cycle') === '1'
+  const cycleIds = ['roundabout', 'turn', 'bridge'] as const
+  const [cycleIndex, setCycleIndex] = useState(0)
+  useEffect(() => {
+    if (!cycle) return
+    const timer = window.setInterval(
+      () => setCycleIndex((index) => (index + 1) % cycleIds.length),
+      4500,
+    )
+    return () => window.clearInterval(timer)
+  }, [cycle])
+  const current = cycle ? scenarios[cycleIds[cycleIndex]] : selected
   return (
     <div
       className="w-full bg-map-primary p-3"
@@ -103,12 +115,12 @@ function Harness() {
         style={{ height: '100%', maxWidth: 520 }}
       >
         <JunctionView
-          candidate={selected.candidate}
+          candidate={current.candidate}
           fullscreen={false}
           layout="top_bottom"
           onFullscreen={() => undefined}
           onPeekMap={() => undefined}
-          sceneRequest={selected.geometry}
+          sceneRequest={current.geometry}
           vehicleDistanceAlong={Number.isFinite(vehicleDistance) ? vehicleDistance : null}
           initialDistance={Number.isFinite(initialDistance) ? initialDistance : 120}
         />
