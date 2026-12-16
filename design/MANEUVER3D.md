@@ -57,6 +57,13 @@ Las capturas de la última corrida están en `design/maneuver3d-samples/`:
   zoom; si no hay teselas ni red, devuelve `null` y se usa el motor 2D.
 - El estado online/offline forma parte de la clave: al recuperar conexión o
   perderla se regenera la lámina con la fuente correspondiente.
+- **Encuadre de maniobras largas**: en carriles/rampas reales el final de la
+  maniobra (`endDistance`) puede quedar cientos de metros después de la
+  acción. Antes la ventana incluía todo ese tramo y la cámara se alejaba
+  demasiado (rutas casi invisibles). Ahora giros y carriles encuadran
+  `acción ± ventana` (≈104 m visibles); glorietas, puentes y túneles conservan
+  su tramo completo. Probado con una maniobra de carriles de 300→600 m: la
+  ruta ocupa ~60 % del alto del cuadro y el marcador sigue sobre ella.
 - **Estabilidad del perfil automático**: `usePerformanceProfile` medía FPS por
   cada componente nuevo; al montar `JunctionView` esa medición coincidía con
   la captura 3D, bajaba el perfil y desactivaba `useImmersive3D().enabled`
@@ -167,7 +174,7 @@ Sentinel-2 cloudless) y activos 3D/PBR CC0.
 - Unitarias: `geometry.test.ts`, `projection.test.ts`, `scene.test.ts`,
   `terrain.test.ts`, `vectorTiles.test.ts` (con tesela real completa de La Paz
   como fixture).
-- `pnpm --filter @nortia/web test`: **221 pruebas en 46 archivos**, todas pasan.
+- `pnpm --filter @nortia/web test`: **222 pruebas en 46 archivos**, todas pasan.
 - `pnpm --filter @nortia/web typecheck` y `pnpm --filter @nortia/web build`:
   pasan. El motor no entra al bundle principal mientras no se importe desde la
   app.

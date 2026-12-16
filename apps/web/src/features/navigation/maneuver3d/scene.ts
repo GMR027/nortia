@@ -426,10 +426,18 @@ export function prepareManeuverScene(
     geometry.approachBearing,
   )
 
+  const keepManeuverSpan =
+    geometry.kind === 'roundabout' ||
+    geometry.kind === 'bridge' ||
+    geometry.kind === 'tunnel'
   const windowFrom = geometry.actionDistance - resolved.approachWindowM
+  // En giros y carriles/rampas el final de la maniobra puede estar cientos de
+  // metros después. Encuadramos alrededor de la acción para que la vista no
+  // se aleje y la ruta siga leyéndose; glorietas y puentes conservan su span.
   const windowTo =
-    Math.max(geometry.actionDistance, geometry.endDistance) +
-    resolved.exitWindowM
+    (keepManeuverSpan
+      ? Math.max(geometry.actionDistance, geometry.endDistance)
+      : geometry.actionDistance) + resolved.exitWindowM
   const windowRoute = sliceRouteWindow(route, windowFrom, windowTo)
   const localRoute = windowRoute.map((point) =>
     projection.project(point.lng, point.lat),
