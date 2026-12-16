@@ -5,6 +5,7 @@ import {
   prepareManeuverScene,
   sampleLocalTerrain,
 } from './scene'
+import { buildTerrainGrid } from './terrain'
 
 const roundabout = MANEUVER_3D_SCENARIOS.find(
   (scenario) => scenario.id === 'fixture-roundabout',
@@ -119,6 +120,44 @@ describe('escena 3D de maniobra', () => {
       { roads: [], buildings: [], areas: [] },
     )
     expect(ringScene.route.endDistance).toBeGreaterThanOrEqual(180)
+  })
+
+  it('recorta picos del DEM antes de construir el terreno local', () => {
+    const geometry: ManeuverSceneGeometry = {
+      id: 'spike-scene',
+      kind: 'turn',
+      route: [
+        { lng: -110.3128, lat: 24.1398, distance: 0 },
+        { lng: -110.3128, lat: 24.141, distance: 133 },
+        { lng: -110.3128, lat: 24.1422, distance: 266 },
+      ],
+      actionDistance: 133,
+      endDistance: 266,
+      approachBearing: 0,
+    }
+    // DEM plano a 30 m con un pico aislado de 80 m cerca de la acción.
+    const terrain = buildTerrainGrid({
+      bounds: {
+        minLng: -110.322,
+        maxLng: -110.303,
+        minLat: 24.133,
+        maxLat: 24.148,
+      },
+      cols: 65,
+      rows: 65,
+      sampler: (u, v) =>
+        Math.abs(u - 0.52) < 0.012 && Math.abs(v - 0.5) < 0.012 ? 80 : 30,
+    })
+    const scene = prepareManeuverScene(
+      geometry,
+      { roads: [], buildings: [], areas: [] },
+      {},
+      terrain,
+    )
+    expect(scene.terrain.source).toBe('synthetic')
+    // El pico de +50 m relativo queda recortado a unos pocos metros.
+    expect(scene.terrain.maxHeight).toBeLessThan(6)
+    expect(scene.terrain.maxHeight).toBeGreaterThanOrEqual(0)
   })
 
   it('respeta opciones de ventana y permite escena solo de ruta', () => {

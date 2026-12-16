@@ -17,7 +17,7 @@ import {
   routePointAtDistance,
   sliceRouteWindow,
 } from './projection'
-import { sampleTerrainElevation } from './terrain'
+import { sampleTerrainElevation, softenTerrainPeaks } from './terrain'
 import type {
   Bounds2D,
   CameraMode,
@@ -274,6 +274,16 @@ function buildLocalTerrainField(
       }
     }
     heights.set(smoothed)
+    // Los DEM abiertos traen picos aislados que el muestreo bilineal convierte
+    // en conos; los recortamos contra una base suave antes de dibujar.
+    heights.set(
+      softenTerrainPeaks(
+        heights,
+        cols,
+        rows,
+        Math.max(1, (stepX + stepY) / 2),
+      ),
+    )
   }
 
   const range = computeHeightRange({ heights })

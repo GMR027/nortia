@@ -152,6 +152,68 @@ export function sampleTerrainElevation(
   return top + (bottom - top) * fy
 }
 
+function slidingExtreme(
+  values: Float32Array,
+  cols: number,
+  rows: number,
+  radius: number,
+  mode: 'min' | 'max',
+): Float32Array {
+  const offsets: Array<[number, number]> = []
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    for (let dx = -radius; dx <= radius; dx += 1) {
+      if (dx * dx + dy * dy <= radius * radius) offsets.push([dx, dy])
+    }
+  }
+  const result = new Float32Array(cols * rows)
+  const pick = (a: number, b: number) =>
+    mode === 'min' ? Math.min(a, b) : Math.max(a, b)
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      let best = values[row * cols + col] ?? 0
+      for (const [dx, dy] of offsets) {
+        const sampleCol = Math.max(0, Math.min(cols - 1, col + dx))
+        const sampleRow = Math.max(0, Math.min(rows - 1, row + dy))
+        best = pick(best, values[sampleRow * cols + sampleCol] ?? best)
+      }
+      result[row * cols + col] = best
+    }
+  }
+  return result
+}
+
+/**
+ * Elimina picos aislados o conos estrechos del terreno (típicos de ruido DEM)
+ * sin aplastar laderas, valles ni colinas anchas. Usa una apertura morfológica
+ * (erosión + dilatación con disco) como base local y recorta solo el exceso
+ * positivo.
+ */
+export function softenTerrainPeaks(
+  heights: Float32Array,
+  cols: number,
+  rows: number,
+  stepMeters: number,
+  maxExcess = 1.2,
+): Float32Array {
+  if (cols < 3 || rows < 3 || heights.length !== cols * rows) {
+    return heights.slice()
+  }
+  // Radio de ~30 m: borra conos de varias celdas del DEM sin tocar colinas.
+  const radius = Math.min(
+    7,
+    Math.max(3, Math.round(30 / Math.max(1, stepMeters))),
+  )
+  const eroded = slidingExtreme(heights, cols, rows, radius, 'min')
+  const opened = slidingExtreme(eroded, cols, rows, radius, 'max')
+  const result = new Float32Array(heights.length)
+  for (let index = 0; index < heights.length; index += 1) {
+    const height = heights[index] ?? 0
+    // Solo recortamos picos hacia arriba; valles, ríos y laderas se respetan.
+    result[index] = Math.min(height, (opened[index] ?? height) + maxExcess)
+  }
+  return result
+}
+
 export function createFlatTerrain(
   bounds: LngLatBounds = { minLng: 0, maxLng: 0, minLat: 0, maxLat: 0 },
 ): TerrainData {

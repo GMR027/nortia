@@ -6,6 +6,7 @@ import {
   decodeTerrariumRgba,
   fetchManeuverTerrain,
   sampleTerrainElevation,
+  softenTerrainPeaks,
 } from './terrain'
 
 function terrariumPixel(elevation: number): [number, number, number, number] {
@@ -97,6 +98,55 @@ describe('terreno DEM para el motor 3D', () => {
         },
       }),
     ).rejects.toThrow('sin red')
+  })
+
+  it('recorta picos aislados o conos estrechos sin aplastar laderas ni colinas', () => {
+    const cols = 41
+    const rows = 41
+    const step = 8
+    const flat = new Float32Array(cols * rows).fill(10)
+    // Pico de 30 m en una celda y cono de 22 m de radio 3 celdas.
+    const single = flat.slice()
+    single[20 * cols + 20] = 40
+    const cone = flat.slice()
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        const dx = (col - 20) * step
+        const dy = (row - 20) * step
+        const distance = Math.hypot(dx, dy)
+        const radius = 24
+        if (distance <= radius) {
+          cone[row * cols + col] = 10 + 22 * (1 - distance / radius)
+        }
+      }
+    }
+    const singleSoft = softenTerrainPeaks(single, cols, rows, step)
+    const singlePeak = Math.max(...singleSoft) - 10
+    expect(singlePeak).toBeLessThan(3)
+    const coneSoft = softenTerrainPeaks(cone, cols, rows, step)
+    const conePeak = Math.max(...coneSoft) - 10
+    expect(conePeak).toBeLessThan(4)
+    expect(conePeak).toBeLessThan(21)
+
+    // Una ladera lineal y una colina amplia se conservan.
+    const slope = new Float32Array(cols * rows)
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        slope[row * cols + col] = 10 + col * 0.25
+      }
+    }
+    const slopeSoft = softenTerrainPeaks(slope, cols, rows, step)
+    expect(slopeSoft[20 * cols + 30]).toBeCloseTo(10 + 30 * 0.25, 1)
+    const hill = new Float32Array(cols * rows)
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        const dx = (col - 20) * step
+        const dy = (row - 20) * step
+        hill[row * cols + col] = 10 + 18 * Math.exp(-(dx * dx + dy * dy) / (2 * 75 * 75))
+      }
+    }
+    const hillSoft = softenTerrainPeaks(hill, cols, rows, step)
+    expect(hillSoft[20 * cols + 20] - 10).toBeGreaterThan(16.5)
   })
 
   it('crea un terreno plano de respaldo', () => {

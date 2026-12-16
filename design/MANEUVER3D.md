@@ -57,6 +57,12 @@ Las capturas de la última corrida están en `design/maneuver3d-samples/`:
   zoom; si no hay teselas ni red, devuelve `null` y se usa el motor 2D.
 - El estado online/offline forma parte de la clave: al recuperar conexión o
   perderla se regenera la lámina con la fuente correspondiente.
+- **Limpieza de picos del DEM**: los DEM abiertos traen valores atípicos
+  aislados que el muestreo bilineal convierte en conos o picos que atraviesan
+  vialidades. `softenTerrainPeaks` aplica una apertura morfológica (disco de
+  ~30 m) al campo de altura local y recorta solo el exceso positivo (1.2 m),
+  conservando laderas, valles, ríos y colinas anchas. Probado con picos
+  sintéticos de +35 m y con una escena real de La Paz.
 - **Encuadre de maniobras largas**: en carriles/rampas reales el final de la
   maniobra (`endDistance`) puede quedar cientos de metros después de la
   acción. Antes la ventana incluía todo ese tramo y la cámara se alejaba
@@ -174,7 +180,7 @@ Sentinel-2 cloudless) y activos 3D/PBR CC0.
 - Unitarias: `geometry.test.ts`, `projection.test.ts`, `scene.test.ts`,
   `terrain.test.ts`, `vectorTiles.test.ts` (con tesela real completa de La Paz
   como fixture).
-- `pnpm --filter @nortia/web test`: **222 pruebas en 46 archivos**, todas pasan.
+- `pnpm --filter @nortia/web test`: **224 pruebas en 46 archivos**, todas pasan.
 - `pnpm --filter @nortia/web typecheck` y `pnpm --filter @nortia/web build`:
   pasan. El motor no entra al bundle principal mientras no se importe desde la
   app.
