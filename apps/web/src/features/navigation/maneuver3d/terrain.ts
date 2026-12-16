@@ -1,4 +1,5 @@
 import type { ManeuverSceneGeometry } from '../maneuverMap'
+import { decodePngToRgba } from '../../../lib/png'
 import type { LngLatBounds, TerrainData } from './types'
 import {
   latToTile,
@@ -41,18 +42,26 @@ async function defaultFetcher(
   return response.arrayBuffer()
 }
 
-/** Decodifica un PNG a RGBA usando el canvas del navegador. */
+/** Decodifica un PNG a RGBA sin pasar por canvas cuando es posible. */
 export async function decodePngRgba(
   buffer: ArrayBuffer,
 ): Promise<DecodedRgbaTile> {
+  const lossless = await decodePngToRgba(buffer)
+  if (lossless) return lossless
+
   const blob = new Blob([buffer], { type: 'image/png' })
   if (typeof createImageBitmap === 'function') {
-    const bitmap = await createImageBitmap(blob)
+    const bitmap = await createImageBitmap(blob, {
+      colorSpaceConversion: 'none',
+    })
     try {
       const canvas = document.createElement('canvas')
       canvas.width = bitmap.width
       canvas.height = bitmap.height
-      const context = canvas.getContext('2d', { willReadFrequently: true })
+      const context = canvas.getContext('2d', {
+        willReadFrequently: true,
+        colorSpace: 'srgb',
+      })
       if (!context) throw new Error('Canvas 2D no disponible para el DEM')
       context.drawImage(bitmap, 0, 0)
       const image = context.getImageData(0, 0, bitmap.width, bitmap.height)

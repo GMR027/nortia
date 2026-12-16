@@ -180,7 +180,7 @@ Sentinel-2 cloudless) y activos 3D/PBR CC0.
 - Unitarias: `geometry.test.ts`, `projection.test.ts`, `scene.test.ts`,
   `terrain.test.ts`, `vectorTiles.test.ts` (con tesela real completa de La Paz
   como fixture).
-- `pnpm --filter @nortia/web test`: **224 pruebas en 46 archivos**, todas pasan.
+- `pnpm --filter @nortia/web test`: **228 pruebas en 47 archivos**, todas pasan.
 - `pnpm --filter @nortia/web typecheck` y `pnpm --filter @nortia/web build`:
   pasan. El motor no entra al bundle principal mientras no se importe desde la
   app.
@@ -213,6 +213,26 @@ principal en software son las sombras y las ~130 k caras del intercambio.
   (`data-renderer="map"`) en ~1.4 s, sin quedarse cargando.
 - `pnpm --filter @nortia/web build`: pasa; Three.js queda en un chunk aparte
   (`renderer-*.js` ~605 KB) que solo se carga al activar el 3D.
+
+## Relieve del mapa principal (corrección de picos)
+
+Los picos y hoyos del mapa principal venían de `sanitizeTerrariumDemTile`
+(`features/map/terrainTiles.ts`): al ajustar teselas DEM con mar/batimetría
+negativa, las decodificaba y recodificaba pasando por canvas. En equipos con
+gestión de color activa, ese viaje podía alterar un byte RGB y Terrarium lo
+interpretaba como cientos de metros de elevación (picos y fosas).
+
+Ahora:
+
+- `lib/png.ts` decodifica y codifica PNG RGB/RGBA de 8 bits en memoria
+  (`DecompressionStream`/`CompressionStream`) sin canvas ni pérdida de bytes.
+- Las teselas limpias se devuelven tal cual; las modificadas se recodifican a
+  PNG sin pérdida.
+- `sanitizeTerrariumPixels` sigue poniendo el mar a nivel 0 y además recorta
+  picos positivos anómalos (>8 m sobre la mediana de sus vecinos, dos pasadas)
+  sin erosionar la costa.
+- El motor 3D (`maneuver3d/terrain.ts`) usa el mismo decodificador PNG sin
+  canvas para leer el DEM.
 
 ## Hallazgos y siguientes pasos
 
