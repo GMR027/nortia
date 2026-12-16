@@ -67,6 +67,7 @@
   "junctionTunnelHint": "Stay on the route inside the tunnel.",
   "junctionBridgeHint": "Stay on the route across the bridge.",
   "junctionTurnHint": "The amber arrow shows where the route continues.",
+  "junction3dCredit": "© OSM · Mapzen",
   "junction3dAttribution": "3D view with OpenStreetMap and OpenFreeMap data and Mapzen Terrain Tiles relief (visual context only, not for navigation).",
   "locationConsent": "You turned off location in Settings › Privacy. Turn it on to navigate."
 }

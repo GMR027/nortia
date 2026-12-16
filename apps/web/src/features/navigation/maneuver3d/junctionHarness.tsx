@@ -79,6 +79,10 @@ const scenarios: Record<
 }
 
 const selected = scenarios[sceneId] ?? scenarios.roundabout
+const vehicleParam = params.get('vehicle')
+const vehicleDistance = vehicleParam !== null ? Number(vehicleParam) : 10
+const initialParam = params.get('initial')
+const initialDistance = initialParam !== null ? Number(initialParam) : 120
 
 function Harness() {
   const immersive = useImmersive3D()
@@ -105,8 +109,8 @@ function Harness() {
           onFullscreen={() => undefined}
           onPeekMap={() => undefined}
           sceneRequest={selected.geometry}
-          vehicleDistanceAlong={10}
-          initialDistance={120}
+          vehicleDistanceAlong={Number.isFinite(vehicleDistance) ? vehicleDistance : null}
+          initialDistance={Number.isFinite(initialDistance) ? initialDistance : 120}
         />
       </div>
     </div>

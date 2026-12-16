@@ -7,6 +7,7 @@ import {
   maneuver3DRenderOptions,
   parseTileCoordinates,
   resolve3DRenderRequest,
+  type ProjectedRoutePoint,
   type TileCoordinates,
 } from './maneuver3d/capturePlan'
 import type { ManeuverVectorData, SceneStats, TerrainData } from './maneuver3d/types'
@@ -27,6 +28,8 @@ export type Maneuver3DCapture = {
   viewHeight: number
   /** PNG en data URL listo para `<img>`. */
   imageUrl: string
+  /** Ruta visible proyectada a la cámara 3D, en píxeles lógicos del cuadro. */
+  routePath: ProjectedRoutePoint[]
   stats?: SceneStats & { renderMs: number }
 }
 
@@ -317,6 +320,11 @@ export async function captureManeuver3D(
       viewWidth: renderRequest.width,
       viewHeight: renderRequest.height,
       imageUrl: result.dataUrl,
+      routePath: result.routePath.map((point) => ({
+        distance: point.distance,
+        x: point.u * renderRequest.width,
+        y: point.v * renderRequest.height,
+      })),
       stats: result.stats,
     }
     rememberCapture(capture)

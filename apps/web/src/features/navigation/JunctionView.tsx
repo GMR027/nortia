@@ -295,6 +295,7 @@ export function JunctionView({
             <Maneuver3DScene
               capture={capture3D}
               label={candidate.instruction || label}
+              vehicleDistance={vehicleDistanceAlong}
             />
           ) : capture ? (
             <ManeuverScene

@@ -39,9 +39,10 @@ Las capturas de la última corrida están en `design/maneuver3d-samples/`:
 
 - `JunctionView.tsx` consulta `useImmersive3D().enabled` y llama a
   `useManeuver3DCapture`; solo si hay captura 3D se muestra
-  `Maneuver3DScene` (imagen PNG con insignia “3D” y atribución en
-  `title`/`aria-label`). En cualquier otro caso se ejecuta el flujo 2D de
-  siempre (`useManeuverMapCapture` + `ManeuverScene`).
+  `Maneuver3DScene`: imagen PNG, insignia visible `3D · © OSM · Mapzen`
+  (atribución completa en `title`/`aria-label`) y marcador del vehículo
+  superpuesto en SVG. En cualquier otro caso se ejecuta el flujo 2D de siempre
+  (`useManeuverMapCapture` + `ManeuverScene`).
 - La maqueta de Ajustes (`preview`) mantiene el motor 2D porque su geometría
   de muestra no sigue calles reales.
 - `maneuver3dEngine.ts` carga Three.js, el renderer, las teselas y el terreno
@@ -56,19 +57,24 @@ Las capturas de la última corrida están en `design/maneuver3d-samples/`:
   zoom; si no hay teselas ni red, devuelve `null` y se usa el motor 2D.
 - El estado online/offline forma parte de la clave: al recuperar conexión o
   perderla se regenera la lámina con la fuente correspondiente.
+- **Marcador del vehículo en 3D**: el renderer proyecta la ruta visible a la
+  cámara (hasta ~280 puntos normalizados con su distancia absoluta) y los
+  guarda en la captura. `Maneuver3DScene` interpola la posición y el rumbo del
+  vehículo según `vehicleDistanceAlong` y dibuja el mismo marcador (halo blanco
+  + flecha roja) sobre la lámina 3D; se mueve con el GPS sin volver a
+  renderizar la escena.
 - `capturePlan.ts` concentra la lógica pura (clave, parseo de coordenadas de
-  tesela, límites de tamaño/DPR, opciones y selección de renderer) con pruebas
-  unitarias.
+  tesela, límites de tamaño/DPR, opciones, ubicación del vehículo sobre la
+  ruta proyectada y selección de renderer) con pruebas unitarias.
 - Banco de pruebas de integración:
   `http://localhost:5173/dev/junction3d.html?scene=turn|bridge|roundabout&immersive=1&perf=detailed`.
   Con `immersive=0` o `perf=fast` se puede comprobar que se mantiene el motor
-  2D.
+  2D; con `vehicle=15`, `vehicle=45`, etc. se prueba el marcador del vehículo
+  sobre la ruta 3D.
 
-Limitaciones actuales de la vista 3D integrada: es una lámina estática (se
-regenera al cambiar de maniobra, tamaño o conectividad), no dibuja el marcador
-móvil del vehículo sobre la imagen 3D; la barra de progreso sigue funcionando.
-La siguiente iteración natural es añadir ese marcador proyectando la ruta
-sobre la cámara 3D.
+La lámina 3D se regenera al cambiar de maniobra, tamaño o conectividad; el
+marcador del vehículo y la barra de progreso se actualizan en vivo sin
+regenerar la escena.
 
 ## Fuentes de datos
 
@@ -155,7 +161,7 @@ Sentinel-2 cloudless) y activos 3D/PBR CC0.
 - Unitarias: `geometry.test.ts`, `projection.test.ts`, `scene.test.ts`,
   `terrain.test.ts`, `vectorTiles.test.ts` (con tesela real completa de La Paz
   como fixture).
-- `pnpm --filter @nortia/web test`: **219 pruebas en 46 archivos**, todas pasan.
+- `pnpm --filter @nortia/web test`: **220 pruebas en 46 archivos**, todas pasan.
 - `pnpm --filter @nortia/web typecheck` y `pnpm --filter @nortia/web build`:
   pasan. El motor no entra al bundle principal mientras no se importe desde la
   app.
@@ -176,6 +182,9 @@ principal en software son las sombras y las ~130 k caras del intercambio.
 - Con `immersive=1` y perfil `detailed` se muestra `data-renderer="3d"` y la
   imagen 3D en giro real, puente e intercambio; con `immersive=0` o perfil
   `fast` se mantiene `data-renderer="map"` (motor 2D actual).
+- El marcador del vehículo aparece sobre la ruta 3D y avanza con
+  `vehicleDistanceAlong` (probado en `0`, `15`, `30`, `45` y `80` m; en la
+  salida gira ~92° siguiendo la curva).
 - En modo offline con teselas vectoriales y DEM en Cache API se generó la
   lámina 3D sin peticiones externas (`renderer="3d"`, `online=false`).
 - Con la red externa bloqueada, el 3D falló y `JunctionView` cayó al motor 2D
@@ -198,6 +207,6 @@ principal en software son las sombras y las ~130 k caras del intercambio.
   debe usarse para navegación. Para producción conviene un DEM autorizado
   (INEGI CEM en México o Copernicus GLO-30).
 - Pendientes recomendados: probar en GPU real y móvil de gama alta, medir
-  tiempo de generación con red móvil, añadir marcador móvil del vehículo en la
-  lámina 3D y decidir si se muestra atribución completa en un enlace visible
-  además del título de la insignia 3D.
+  tiempo de generación con red móvil y, si se requiere atribución completa
+  clicable, enlazar la insignia `3D · © OSM · Mapzen` con la pantalla de
+  créditos.

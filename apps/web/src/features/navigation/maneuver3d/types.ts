@@ -144,10 +144,21 @@ export type SceneStats = {
   prepareMs: number
 }
 
+export type ManeuverRouteProjection = {
+  /** Distancia absoluta sobre la ruta completa. */
+  distance: number
+  /** Coordenada normalizada 0..1 respecto al ancho de la lámina. */
+  u: number
+  /** Coordenada normalizada 0..1 respecto al alto de la lámina. */
+  v: number
+}
+
 export type RenderResult = {
   dataUrl: string
   width: number
   height: number
+  /** Trazado de la ruta visible proyectado a la cámara 3D. */
+  routePath: ManeuverRouteProjection[]
   stats: SceneStats & { renderMs: number }
 }
 

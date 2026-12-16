@@ -66,6 +66,7 @@ import { createManeuverTextures, type ManeuverTextures } from './textures'
 import type {
   Bounds2D,
   LocalPoint,
+  ManeuverRouteProjection,
   ManeuverVectorData,
   RenderOptions,
   RenderResult,
@@ -2588,6 +2589,7 @@ type BuiltScene = {
   cameraMode: 'ortho' | 'perspective'
   focusWorld: Vector3
   cameraDistance: number
+  routePath: ManeuverRouteProjection[]
   glare?: Mesh
 }
 
@@ -3310,6 +3312,52 @@ function createSceneObjects(
     }),
     { name: 'route-top', receiveShadow: false },
   )
+  // Proyección de la ruta visible a la cámara 3D para superponer el vehículo.
+  const routePath: ManeuverRouteProjection[] = []
+  {
+    const core = scene.route.core
+    const coreStart = core[0]
+    const coreEnd = core[core.length - 1]
+    if (coreStart && coreEnd && routeTotal > 0.05) {
+      const startAlong = nearestAlongOnPolyline(ribbon, coreStart).along
+      const endAlong = nearestAlongOnPolyline(ribbon, coreEnd).along
+      const span = endAlong - startAlong
+      if (span > 0.05) {
+        const startDistance = scene.route.startDistance
+        const endDistance = scene.route.endDistance
+        const steps = Math.max(2, Math.min(280, Math.ceil(span / 1.5)))
+        for (let index = 0; index <= steps; index += 1) {
+          const t = index / steps
+          const sample = sampleAtAlong(
+            ribbon,
+            startAlong + span * t,
+            routeCumulative,
+          )
+          if (!sample) continue
+          const surfaceY =
+            routeSurfaceAt(sample.point, sample.along) + 0.04
+          const projected = new Vector3(
+            sample.point.x,
+            surfaceY,
+            -sample.point.y,
+          ).project(camera)
+          if (
+            !Number.isFinite(projected.x) ||
+            !Number.isFinite(projected.y)
+          ) {
+            continue
+          }
+          routePath.push({
+            distance:
+              startDistance + (endDistance - startDistance) * t,
+            u: projected.x * 0.5 + 0.5,
+            v: -projected.y * 0.5 + 0.5,
+          })
+        }
+      }
+    }
+  }
+
   // ── Edificios ──
   buildBuildings(scene, palette, { buildingTops, buildingSides, windows })
 
@@ -3541,6 +3589,7 @@ function createSceneObjects(
     cameraMode,
     focusWorld,
     cameraDistance,
+    routePath,
   }
 }
 
@@ -3643,6 +3692,7 @@ export function renderManeuver3D(
     dataUrl,
     width,
     height,
+    routePath: built.routePath,
     stats: {
       ...prepared.stats,
       trees: built.trees,

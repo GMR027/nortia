@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ManeuverSceneGeometry } from '../maneuverMap'
 import {
+  locateVehicleOnProjectedPath,
   maneuver3DCaptureKey,
   maneuver3DRenderOptions,
   parseTileCoordinates,
@@ -63,6 +64,34 @@ describe('plan de captura 3D para la app', () => {
 
     const lowDpr = resolve3DRenderRequest(640, 640, 0.75)
     expect(lowDpr.pixelRatio).toBe(1)
+  })
+
+  it('interpola el vehículo sobre la ruta proyectada y calcula su rumbo', () => {
+    const path = [
+      { distance: 100, x: 0, y: 10 },
+      { distance: 110, x: 20, y: 10 },
+      { distance: 120, x: 20, y: 40 },
+    ]
+    expect(locateVehicleOnProjectedPath([], 100)).toBeNull()
+    expect(locateVehicleOnProjectedPath([path[0]], 100)).toEqual({
+      x: 0,
+      y: 10,
+      angle: 0,
+    })
+    const right = locateVehicleOnProjectedPath(path, 105)!
+    expect(right.x).toBeCloseTo(10, 5)
+    expect(right.y).toBeCloseTo(10, 5)
+    expect(right.angle).toBeCloseTo(90, 5)
+    const down = locateVehicleOnProjectedPath(path, 115)!
+    expect(down.x).toBeCloseTo(20, 5)
+    expect(down.y).toBeCloseTo(25, 5)
+    expect(down.angle).toBeCloseTo(180, 5)
+    // Fuera de rango se queda en los extremos de la ruta visible.
+    expect(locateVehicleOnProjectedPath(path, 0)).toMatchObject({ x: 0, y: 10 })
+    expect(locateVehicleOnProjectedPath(path, 999)).toMatchObject({
+      x: 20,
+      y: 40,
+    })
   })
 
   it('prioriza la lámina 3D y conserva la lógica actual del motor 2D', () => {

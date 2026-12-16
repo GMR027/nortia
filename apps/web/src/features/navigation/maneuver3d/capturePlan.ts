@@ -88,6 +88,59 @@ export function resolve3DRenderRequest(
   return { width: scaledWidth, height: scaledHeight, pixelRatio }
 }
 
+export type ProjectedRoutePoint = {
+  distance: number
+  x: number
+  y: number
+}
+
+export type ProjectedVehicle = {
+  x: number
+  y: number
+  /** Grados de rotación para el marcador (0 apunta hacia arriba). */
+  angle: number
+}
+
+/**
+ * Ubica el vehículo sobre la ruta proyectada de la lámina 3D.
+ * Interpola por distancia y calcula el rumbo con el segmento actual.
+ */
+export function locateVehicleOnProjectedPath(
+  points: ProjectedRoutePoint[],
+  distance: number,
+): ProjectedVehicle | null {
+  if (points.length === 0) return null
+  if (points.length === 1) {
+    return { x: points[0].x, y: points[0].y, angle: 0 }
+  }
+  const first = points[0]
+  const last = points[points.length - 1]
+  const target = Math.min(last.distance, Math.max(first.distance, distance))
+  let index = 0
+  while (
+    index < points.length - 2 &&
+    points[index + 1].distance < target
+  ) {
+    index += 1
+  }
+  const a = points[index]
+  const b = points[index + 1] ?? a
+  const span = b.distance - a.distance
+  const t = span > 1e-9 ? (target - a.distance) / span : 0
+  const clampedT = Math.min(1, Math.max(0, t))
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const angle =
+    span > 1e-9 && Math.hypot(dx, dy) > 1e-6
+      ? (Math.atan2(dy, dx) * 180) / Math.PI + 90
+      : 0
+  return {
+    x: a.x + dx * clampedT,
+    y: a.y + dy * clampedT,
+    angle,
+  }
+}
+
 export type JunctionSceneRenderer = '3d' | 'map' | 'fallback' | 'loading'
 
 /**

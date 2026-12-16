@@ -93,6 +93,10 @@ export type PreparedRoute = {
   core: LocalPoint[]
   arrow: LocalPoint[]
   arrowTip: LocalPoint
+  /** Distancia absoluta sobre la ruta completa al inicio de la ventana. */
+  startDistance: number
+  /** Distancia absoluta sobre la ruta completa al final de la ventana. */
+  endDistance: number
 }
 
 /**
@@ -720,6 +724,9 @@ export function prepareManeuverScene(
     prepareMs,
   }
 
+  const firstWindowDistance = windowRoute[0]?.distance ?? windowFrom
+  const lastWindowDistance =
+    windowRoute[windowRoute.length - 1]?.distance ?? windowTo
   return {
     kind: geometry.kind,
     route: {
@@ -727,6 +734,8 @@ export function prepareManeuverScene(
       core: routeCore,
       arrow,
       arrowTip: tip,
+      startDistance: firstWindowDistance,
+      endDistance: Math.max(firstWindowDistance, lastWindowDistance),
     },
     roads,
     buildings,

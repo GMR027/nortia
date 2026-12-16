@@ -67,6 +67,7 @@
   "junctionTunnelHint": "Mantén la ruta dentro del túnel.",
   "junctionBridgeHint": "Mantén la ruta sobre el puente.",
   "junctionTurnHint": "La flecha ámbar indica hacia dónde sigue la ruta.",
+  "junction3dCredit": "© OSM · Mapzen",
   "junction3dAttribution": "Vista 3D con datos de OpenStreetMap, OpenFreeMap y relieve Mapzen Terrain Tiles (contexto visual, no para navegación).",
   "locationConsent": "Has desactivado la ubicación en Ajustes › Privacidad. Actívala para navegar."
 }
