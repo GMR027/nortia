@@ -15,8 +15,19 @@ registerTerrainProtocol()
 registerOfflineServiceWorker()
 initInstallPrompt()
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const rootElement = document.getElementById('root')!
+const simulationRequested =
+  import.meta.env.DEV &&
+  new URLSearchParams(window.location.search).get('simulation') === '1'
+
+if (simulationRequested) {
+  void import('./features/navigation/navigationSimulation').then(
+    ({ startNavigationSimulation }) => startNavigationSimulation(rootElement),
+  )
+} else {
+  createRoot(rootElement).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}

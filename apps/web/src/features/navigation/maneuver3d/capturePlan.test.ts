@@ -6,7 +6,6 @@ import {
   maneuver3DRenderOptions,
   parseTileCoordinates,
   resolve3DRenderRequest,
-  resolveJunctionSceneRenderer,
 } from './capturePlan'
 
 const geometry: ManeuverSceneGeometry = {
@@ -92,50 +91,6 @@ describe('plan de captura 3D para la app', () => {
       x: 20,
       y: 40,
     })
-  })
-
-  it('prioriza la lámina 3D y conserva la lógica actual del motor 2D', () => {
-    expect(
-      resolveJunctionSceneRenderer({
-        hasScene: true,
-        capture3D: true,
-        capture2D: true,
-        failed2D: false,
-      }),
-    ).toBe('3d')
-    expect(
-      resolveJunctionSceneRenderer({
-        hasScene: true,
-        capture3D: false,
-        capture2D: true,
-        failed2D: false,
-      }),
-    ).toBe('map')
-    expect(
-      resolveJunctionSceneRenderer({
-        hasScene: true,
-        capture3D: false,
-        capture2D: false,
-        failed2D: false,
-      }),
-    ).toBe('loading')
-    // Si el 3D falla y el 2D también, queda JunctionScene de respaldo.
-    expect(
-      resolveJunctionSceneRenderer({
-        hasScene: true,
-        capture3D: false,
-        capture2D: false,
-        failed2D: true,
-      }),
-    ).toBe('fallback')
-    expect(
-      resolveJunctionSceneRenderer({
-        hasScene: false,
-        capture3D: false,
-        capture2D: false,
-        failed2D: false,
-      }),
-    ).toBe('fallback')
   })
 
   it('usa más contexto en puentes y túneles que en giros', () => {

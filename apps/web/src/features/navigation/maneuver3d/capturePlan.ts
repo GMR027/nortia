@@ -141,24 +141,6 @@ export function locateVehicleOnProjectedPath(
   }
 }
 
-export type JunctionSceneRenderer = '3d' | 'map' | 'fallback' | 'loading'
-
-/**
- * Decide qué lámina mostrar en JunctionView. La 3D solo aparece si hay
- * captura 3D; si no, se conserva el orden actual del motor 2D.
- */
-export function resolveJunctionSceneRenderer(params: {
-  hasScene: boolean
-  capture3D: boolean
-  capture2D: boolean
-  failed2D: boolean
-}): JunctionSceneRenderer {
-  if (params.capture3D) return '3d'
-  if (params.capture2D) return 'map'
-  if (!params.hasScene || params.failed2D) return 'fallback'
-  return 'loading'
-}
-
 /** Opciones visuales para la maniobra real (independientes del tamaño). */
 export function maneuver3DRenderOptions(
   geometry: ManeuverSceneGeometry,

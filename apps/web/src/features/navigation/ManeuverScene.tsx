@@ -1,6 +1,10 @@
+import { useId } from 'react'
 import { clamp } from './geo'
 import type { ManeuverCapture, Point2D } from './maneuverMap'
-import { useEffect, useRef, useState } from 'react'
+import { useSmoothedVehicle } from './useSmoothedVehicle'
+import { MarkerVisual } from '../marker/MarkerVisual'
+import { useMarkerSettings } from '../marker/useMarkerSettings'
+import type { MarkerAnchor } from '../marker/types'
 
 type ManeuverSceneProps = {
   capture: ManeuverCapture
@@ -8,64 +12,72 @@ type ManeuverSceneProps = {
   direction: string
   label: string
   vehicleDistance: number | null
+  vehicleAccuracy?: number | null
   reduceMotion: boolean
 }
 
-function shortestAngleDelta(from: number, to: number): number {
-  return ((to - from + 540) % 360) - 180
+type RouteCue = {
+  x: number
+  y: number
+  angle: number
 }
 
-function useSmoothedVehicle(
-  target: Point2D & { angle: number } | null,
-  reduceMotion: boolean,
-) {
-  const [current, setCurrent] = useState(target)
-  const currentRef = useRef(target)
+function directionCues(points: Point2D[], spacing: number): RouteCue[] {
+  if (points.length < 2) return []
+  const segments: Array<{
+    start: Point2D
+    end: Point2D
+    length: number
+    startDistance: number
+    angle: number
+  }> = []
+  let total = 0
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const start = points[index]
+    const end = points[index + 1]
+    const dx = end.x - start.x
+    const dy = end.y - start.y
+    const length = Math.hypot(dx, dy)
+    if (length < 0.1) continue
+    segments.push({
+      start,
+      end,
+      length,
+      startDistance: total,
+      angle: (Math.atan2(dy, dx) * 180) / Math.PI + 90,
+    })
+    total += length
+  }
+  if (total < 55) return []
 
-  useEffect(() => {
-    if (!target) {
-      setCurrent(null)
-      currentRef.current = null
-      return
-    }
+  const cues: RouteCue[] = []
+  // Mantiene despejados el auto y el cruce; las marcas aparecen en la
+  // aproximación y continúan sobre la salida para comunicar el sentido.
+  for (
+    let target = Math.min(42, total * 0.22);
+    target < total - 20 && cues.length < 12;
+    target += spacing
+  ) {
+    const segment = segments.find(
+      (candidate) =>
+        target >= candidate.startDistance &&
+        target <= candidate.startDistance + candidate.length,
+    )
+    if (!segment) continue
+    const fraction = (target - segment.startDistance) / segment.length
+    cues.push({
+      x: segment.start.x + (segment.end.x - segment.start.x) * fraction,
+      y: segment.start.y + (segment.end.y - segment.start.y) * fraction,
+      angle: segment.angle,
+    })
+  }
+  return cues
+}
 
-    const from = currentRef.current
-    if (!from || reduceMotion) {
-      const next = { x: target.x, y: target.y, angle: target.angle }
-      currentRef.current = next
-      setCurrent(next)
-      return
-    }
-
-    let frame = 0
-    const start = performance.now()
-    const duration = 420
-    const fromX = from.x
-    const fromY = from.y
-    const fromAngle = from.angle
-    const deltaAngle = shortestAngleDelta(fromAngle, target.angle)
-    const dx = target.x - fromX
-    const dy = target.y - fromY
-    const dAngle = deltaAngle
-
-    const tick = (now: number) => {
-      const progress = clamp((now - start) / duration, 0, 1)
-      const eased = 1 - (1 - progress) ** 3
-      const next = {
-        x: fromX + dx * eased,
-        y: fromY + dy * eased,
-        angle: fromAngle + dAngle * eased,
-      }
-      currentRef.current = next
-      setCurrent(next)
-      if (progress < 1) frame = window.requestAnimationFrame(tick)
-    }
-
-    frame = window.requestAnimationFrame(tick)
-    return () => window.cancelAnimationFrame(frame)
-  }, [reduceMotion, target?.angle, target?.x, target?.y])
-
-  return current
+function markerAnchorTransform(anchor: MarkerAnchor): string {
+  if (anchor === 'top') return 'translate(-50%, 0)'
+  if (anchor === 'bottom') return 'translate(-50%, -100%)'
+  return 'translate(-50%, -50%)'
 }
 
 export function ManeuverScene({
@@ -74,12 +86,16 @@ export function ManeuverScene({
   direction,
   label,
   vehicleDistance,
+  vehicleAccuracy = null,
   reduceMotion,
 }: ManeuverSceneProps) {
+  const markerId = useId().replace(/:/g, '')
+  const { settings: markerSettings, imageUrl: markerImageUrl } =
+    useMarkerSettings()
   const { viewWidth, viewHeight, route, routePath } = capture
   const minDim = Math.min(viewWidth, viewHeight)
-  const routeCore = clamp(minDim * 0.034, 11, 24)
-  const routeCasing = routeCore + clamp(minDim * 0.016, 5, 10)
+  const routeCore = clamp(minDim * 0.033, 10, 23)
+  const routeCasing = routeCore + clamp(minDim * 0.015, 5, 9)
 
   const firstDistance = route[0]?.distance ?? 0
   const lastDistance = route[route.length - 1]?.distance ?? firstDistance
@@ -90,6 +106,7 @@ export function ManeuverScene({
   )
   const target = route.length > 0 ? route : null
   let vehicleTarget: (Point2D & { angle: number }) | null = null
+  let visiblePoints: Point2D[] = route
   let visibleRoutePath = routePath
   if (target) {
     let index = 0
@@ -111,9 +128,8 @@ export function ManeuverScene({
       angle: (Math.atan2(dy, dx) * 180) / Math.PI + 90,
     }
 
-    // La ruta visible empieza en el auto, como en la pantalla Mercedes:
-    // no dejamos una cola azul detrás del vehículo.
-    const visiblePoints: Point2D[] = [vehicleTarget]
+    // La ruta visible empieza en el auto, no deja una cola detrás del marcador.
+    visiblePoints = [vehicleTarget]
     for (let pointIndex = index + 1; pointIndex < target.length; pointIndex += 1) {
       visiblePoints.push(target[pointIndex])
     }
@@ -126,40 +142,101 @@ export function ManeuverScene({
   }
   const vehicle = useSmoothedVehicle(vehicleTarget, reduceMotion)
 
+  const arrowSize = clamp(minDim * 0.034, 12, 24)
+  const haloRadius = clamp(minDim * 0.088, 29, 59)
+  const dotRadius = clamp(routeCore * 0.62, 7, 14)
+  const markerSize = 58 * markerSettings.scale
+  const cues = directionCues(visiblePoints, clamp(minDim * 0.14, 34, 58))
+  const actionDistanceFromVehicle =
+    capture.actionPoint && vehicle
+      ? Math.hypot(
+          capture.actionPoint.x - vehicle.x,
+          capture.actionPoint.y - vehicle.y,
+        )
+      : Number.POSITIVE_INFINITY
   const showTurnDot =
     capture.actionPoint &&
     kind !== 'tunnel' &&
     kind !== 'bridge' &&
-    !(kind === 'turn' && direction === 'straight')
-
-  const arrowSize = clamp(minDim * 0.034, 12, 24)
-  const carSize = clamp(minDim * 0.068, 20, 42)
-  const haloRadius = clamp(minDim * 0.088, 28, 58)
-  const dotRadius = clamp(routeCore * 0.62, 7, 14)
+    !(kind === 'turn' && direction === 'straight') &&
+    actionDistanceFromVehicle > haloRadius * 1.15
 
   return (
-    <svg
-      viewBox={`0 0 ${viewWidth} ${viewHeight}`}
-      preserveAspectRatio="xMidYMid slice"
+    <div
       role="img"
       aria-label={label}
-      className="block h-full w-full"
+      className="relative h-full w-full overflow-hidden"
       data-testid="maneuver-map-scene"
     >
-      <image
-        href={capture.imageUrl}
-        x="0"
-        y="0"
-        width={viewWidth}
-        height={viewHeight}
-        preserveAspectRatio="none"
+      <img
+        src={capture.imageUrl}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="absolute inset-0 h-full w-full select-none object-cover"
       />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,transparent_58%,rgba(36,59,74,.12)_100%)]"
+      />
+      <svg
+        viewBox={`0 0 ${viewWidth} ${viewHeight}`}
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+      >
+        <defs>
+          <linearGradient id={`${markerId}-route`} x1="0" y1="0" x2="0.9" y2="1">
+            <stop offset="0%" stopColor="#52b7ff" />
+            <stop offset="45%" stopColor="#2878f5" />
+            <stop offset="100%" stopColor="#1749ba" />
+          </linearGradient>
+          <radialGradient id={`${markerId}-map-vignette`}>
+            <stop offset="48%" stopColor="#243b4a" stopOpacity="0" />
+            <stop offset="100%" stopColor="#243b4a" stopOpacity="0.12" />
+          </radialGradient>
+          <filter
+            id={`${markerId}-route-glow`}
+            x="-30%"
+            y="-30%"
+            width="160%"
+            height="160%"
+          >
+            <feGaussianBlur stdDeviation={Math.max(3, routeCore * 0.48)} />
+          </filter>
+        </defs>
+        <rect
+          x="0"
+          y="0"
+          width={viewWidth}
+          height={viewHeight}
+          fill={`url(#${markerId}-map-vignette)`}
+        />
 
       <path
         d={visibleRoutePath}
         fill="none"
-        stroke="#ffffff"
-        strokeOpacity="0.94"
+        stroke="#318cff"
+        strokeOpacity="0.42"
+        strokeWidth={routeCasing * 2.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        filter={`url(#${markerId}-route-glow)`}
+      />
+      <path
+        d={visibleRoutePath}
+        fill="none"
+        stroke="#112746"
+        strokeOpacity="0.86"
+        strokeWidth={routeCasing + 4}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d={visibleRoutePath}
+        fill="none"
+        stroke="#f8fcff"
+        strokeOpacity="0.97"
         strokeWidth={routeCasing}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -167,7 +244,7 @@ export function ManeuverScene({
       <path
         d={visibleRoutePath}
         fill="none"
-        stroke="#1e50b5"
+        stroke={`url(#${markerId}-route)`}
         strokeWidth={routeCore}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -175,62 +252,96 @@ export function ManeuverScene({
       <path
         d={visibleRoutePath}
         fill="none"
-        stroke="#7eb3ff"
-        strokeOpacity="0.55"
-        strokeWidth={Math.max(1.5, routeCore * 0.16)}
+        stroke="#c6edff"
+        strokeOpacity="0.68"
+        strokeWidth={Math.max(1.6, routeCore * 0.13)}
         strokeLinecap="round"
         strokeLinejoin="round"
+        strokeDasharray={`${routeCore * 0.18} ${routeCore * 1.65}`}
+        className={reduceMotion ? undefined : 'junction-dash-flow'}
       />
+
+      {cues.map((cue, index) => (
+        <path
+          key={`cue-${index}`}
+          d="M 0 -7 L 5.2 0 L 1.65 0 L 0 -2.35 L -1.65 0 L -5.2 0 Z"
+          transform={`translate(${cue.x.toFixed(2)} ${cue.y.toFixed(2)}) rotate(${cue.angle.toFixed(2)})`}
+          fill="#effaff"
+          fillOpacity="0.9"
+          stroke="#1761be"
+          strokeOpacity="0.55"
+          strokeWidth="0.8"
+          data-testid="maneuver-route-cue"
+        />
+      ))}
 
       {showTurnDot && capture.actionPoint ? (
         <g
           transform={`translate(${capture.actionPoint.x} ${capture.actionPoint.y})`}
+          data-testid="maneuver-action-marker"
         >
+          <circle r={dotRadius * 2.35} fill="rgba(255,196,45,0.2)" />
           <circle
-            r={dotRadius + 2.5}
-            fill="#ffffff"
-            opacity="0.95"
+            r={dotRadius * 1.55}
+            fill="#fffdf7"
+            stroke="#e9ad21"
+            strokeWidth={Math.max(1.5, dotRadius * 0.2)}
           />
-          <circle r={dotRadius} fill="#8ec5ff" />
+          <circle r={dotRadius * 0.72} fill="#f3b91e" />
+          <circle
+            r={dotRadius * 2.1}
+            fill="none"
+            stroke="#fff9e6"
+            strokeOpacity="0.9"
+            strokeWidth="1.25"
+            strokeDasharray="2.5 4"
+          />
         </g>
       ) : null}
 
-      <path
-        d={`M 0 ${-arrowSize * 1.25} L ${arrowSize} ${arrowSize * 0.7} L 0 ${arrowSize * 0.18} L ${-arrowSize} ${arrowSize * 0.7} Z`}
+      <g
         transform={`translate(${capture.arrow.x} ${capture.arrow.y}) rotate(${capture.arrow.angle})`}
-        fill="#1e50b5"
-        stroke="#ffffff"
-        strokeWidth={Math.max(1.5, arrowSize * 0.14)}
-        strokeLinejoin="round"
-      />
+        data-testid="maneuver-destination-arrow"
+      >
+        <path
+          d={`M 0 ${-arrowSize * 1.28} L ${arrowSize * 0.96} ${arrowSize * 0.65} L 0 ${arrowSize * 0.12} L ${-arrowSize * 0.96} ${arrowSize * 0.65} Z`}
+          fill="#102746"
+          stroke="#ffffff"
+          strokeWidth={Math.max(2, arrowSize * 0.22)}
+          strokeLinejoin="round"
+        />
+        <path
+          d={`M 0 ${-arrowSize * 0.94} L ${arrowSize * 0.57} ${arrowSize * 0.4} L 0 ${arrowSize * 0.08} L ${-arrowSize * 0.57} ${arrowSize * 0.4} Z`}
+          fill="#42a7ff"
+        />
+      </g>
 
+      </svg>
       {vehicle ? (
-        <g
+        <div
           data-testid="maneuver-vehicle-marker"
           data-vehicle-distance={targetDistance.toFixed(2)}
-          transform={`translate(${vehicle.x} ${vehicle.y}) rotate(${vehicle.angle})`}
+          data-marker-preset={markerSettings.preset}
+          data-marker-anchor={markerSettings.anchor}
+          data-marker-scale={markerSettings.scale}
+          className="pointer-events-none absolute z-[2]"
+          style={{
+            left: `${(vehicle.x / viewWidth) * 100}%`,
+            top: `${(vehicle.y / viewHeight) * 100}%`,
+            width: markerSize,
+            height: markerSize,
+            transform: markerAnchorTransform(markerSettings.anchor),
+          }}
         >
-          <circle
-            r={haloRadius}
-            fill="rgba(255,255,255,0.28)"
-            stroke="rgba(88,96,105,0.45)"
-            strokeWidth={Math.max(1.4, minDim * 0.0035)}
+          <MarkerVisual
+            settings={markerSettings}
+            imageUrl={markerImageUrl}
+            bearing={markerSettings.rotation ? vehicle.angle : null}
+            accuracy={vehicleAccuracy}
+            night={false}
           />
-          <path
-            d={`M 0 ${-carSize} L ${carSize * 0.62} ${carSize * 0.72} L 0 ${carSize * 0.36} L ${-carSize * 0.62} ${carSize * 0.72} Z`}
-            fill="#e5484d"
-            stroke="#ffffff"
-            strokeWidth={Math.max(2, carSize * 0.12)}
-            strokeLinejoin="round"
-          />
-          <path
-            d={`M 0 ${-carSize} L 0 ${carSize * 0.36}`}
-            stroke="#ffb3b6"
-            strokeWidth={Math.max(1, carSize * 0.07)}
-            opacity="0.75"
-          />
-        </g>
+        </div>
       ) : null}
-    </svg>
+    </div>
   )
 }

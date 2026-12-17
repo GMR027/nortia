@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { ValhallaTrip } from '@nortia/shared'
-import { angleDifference, distanceMeters, projectOnSegment } from './geo'
+import {
+  angleDifference,
+  bearingRelativeToMap,
+  distanceMeters,
+  projectOnSegment,
+} from './geo'
 import { metersPerPixel, scaleBarFor } from './mapScale'
 import {
   OFF_ROUTE_CHECK_INTERVAL_MS,
@@ -68,6 +73,13 @@ const trip: ValhallaTrip = {
 }
 
 describe('navegación', () => {
+  it('orienta el marcador GPS respecto al giro de cámara del mapa', () => {
+    expect(bearingRelativeToMap(90, 90)).toBe(0)
+    expect(bearingRelativeToMap(0, 90)).toBe(-90)
+    expect(bearingRelativeToMap(350, 10)).toBe(-20)
+    expect(bearingRelativeToMap(Number.NaN, 0)).toBe(0)
+  })
+
   it('recorta la ruta hasta el progreso para el seguimiento inmersivo', () => {
     const route = buildNavigationRoute(trip)
     const full = trimTripShapes(trip, 0)

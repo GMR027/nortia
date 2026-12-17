@@ -436,6 +436,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
             onExitFullscreen={() => setExpanded(false)}
             sceneRequest={junctionScene}
             vehicleDistanceAlong={progress?.distanceAlong ?? null}
+            vehicleAccuracy={location.position?.accuracy ?? null}
             initialDistance={junction.initialDistance}
           />
         ) : null

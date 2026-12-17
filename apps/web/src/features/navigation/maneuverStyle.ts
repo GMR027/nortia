@@ -17,19 +17,23 @@ type LooseStyle = {
 }
 
 const PALETTE = {
-  background: '#e6e3db',
-  wood: '#d4dfca',
-  grass: '#dbe4d1',
-  sand: '#e8e1cd',
-  residential: '#d4d0c5',
-  park: '#d2dfc8',
-  water: '#9bc3d4',
-  waterOutline: '#7faabc',
-  waterway: '#9bc3d4',
-  building: '#c8c3b7',
-  buildingOutline: '#aba496',
-  road: '#fcfbf8',
-  roadCasing: '#8f897d',
+  background: '#edf0ed',
+  wood: '#cbdcc9',
+  grass: '#dbe7d7',
+  sand: '#e9e1d1',
+  residential: '#e8e8e1',
+  park: '#c6dfca',
+  water: '#99c9d9',
+  waterOutline: '#75adbf',
+  waterway: '#8fc0d0',
+  building: '#c3ced0',
+  buildingOutline: '#899ba0',
+  buildingShadow: '#697981',
+  road: '#fffefa',
+  roadCasing: '#89969b',
+  roadCasingSecondary: '#a1aaa9',
+  roadCasingLocal: '#b2b9b6',
+  roadCasingMinor: '#c2c7c2',
 } as const
 
 const ROAD_FILL_WIDTHS: Record<string, unknown> = {
@@ -42,9 +46,9 @@ const ROAD_FILL_WIDTHS: Record<string, unknown> = {
     16,
     17,
     18,
-    28,
+    25,
     20,
-    36,
+    31,
   ],
   'road-secondary': [
     'interpolate',
@@ -55,9 +59,9 @@ const ROAD_FILL_WIDTHS: Record<string, unknown> = {
     16,
     13,
     18,
-    22,
     20,
-    28,
+    20,
+    24,
   ],
   'road-tertiary': [
     'interpolate',
@@ -68,9 +72,9 @@ const ROAD_FILL_WIDTHS: Record<string, unknown> = {
     16,
     10,
     18,
-    17,
+    15,
     20,
-    22,
+    19,
   ],
   'road-minor': [
     'interpolate',
@@ -81,9 +85,9 @@ const ROAD_FILL_WIDTHS: Record<string, unknown> = {
     16,
     8,
     18,
-    13,
+    12,
     20,
-    17,
+    15,
   ],
 }
 
@@ -97,9 +101,9 @@ const ROAD_CASING_WIDTHS: Record<string, unknown> = {
     16,
     23,
     18,
-    36,
+    32,
     20,
-    46,
+    40,
   ],
   'road-secondary-casing': [
     'interpolate',
@@ -110,9 +114,9 @@ const ROAD_CASING_WIDTHS: Record<string, unknown> = {
     16,
     19,
     18,
-    30,
+    26,
     20,
-    38,
+    33,
   ],
   'road-tertiary-casing': [
     'interpolate',
@@ -123,9 +127,9 @@ const ROAD_CASING_WIDTHS: Record<string, unknown> = {
     16,
     16,
     18,
-    25,
+    22,
     20,
-    31,
+    28,
   ],
   'road-minor-casing': [
     'interpolate',
@@ -136,9 +140,9 @@ const ROAD_CASING_WIDTHS: Record<string, unknown> = {
     16,
     12,
     18,
-    19,
+    17,
     20,
-    25,
+    22,
   ],
 }
 
@@ -176,6 +180,69 @@ export function buildManeuverStyle(online: boolean): StyleSpecification {
       !REMOVED_LAYER_TYPES.has(layer.type) &&
       (layer.type !== 'symbol' || ROAD_LABEL_IDS.has(layer.id)),
   )
+
+  const buildingIndex = layers.findIndex((layer) => layer.id === 'building')
+  if (buildingIndex >= 0) {
+    const building = layers[buildingIndex]
+    if (building) {
+      const shadow = JSON.parse(JSON.stringify(building)) as LooseLayer
+      shadow.id = 'maneuver-building-shadow'
+      shadow.paint = {
+        ...(shadow.paint ?? {}),
+        'fill-color': PALETTE.buildingShadow,
+        'fill-opacity': 0.26,
+        'fill-outline-color': PALETTE.buildingShadow,
+        'fill-translate': [1.8, 3],
+        'fill-translate-anchor': 'viewport',
+      }
+      layers.splice(buildingIndex, 0, shadow)
+    }
+  }
+
+  const roadShadows: LooseLayer[] = []
+  for (const layer of layers) {
+    if (!layer.id.endsWith('-casing')) continue
+    const shadow = JSON.parse(JSON.stringify(layer)) as LooseLayer
+    shadow.id = `maneuver-${layer.id}-shadow`
+    shadow.paint = {
+      ...(shadow.paint ?? {}),
+      'line-color': '#65747b',
+      'line-opacity': 0.23,
+      'line-blur': 2,
+      'line-translate': [0.8, 2.4],
+      'line-translate-anchor': 'viewport',
+    }
+    roadShadows.push(shadow)
+  }
+  for (const shadow of roadShadows) {
+    const originalId = shadow.id.replace('maneuver-', '').replace('-shadow', '')
+    const index = layers.findIndex((layer) => layer.id === originalId)
+    if (index >= 0) layers.splice(index, 0, shadow)
+  }
+
+  const majorRoadIndex = layers.findIndex((layer) => layer.id === 'road-major')
+  const majorRoad = layers[majorRoadIndex]
+  if (majorRoadIndex >= 0 && majorRoad) {
+    const laneGuide = JSON.parse(JSON.stringify(majorRoad)) as LooseLayer
+    laneGuide.id = 'maneuver-road-major-lane-guide'
+    laneGuide.paint = {
+      ...(laneGuide.paint ?? {}),
+      'line-color': '#d8d6cf',
+      'line-width': [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        14,
+        0.45,
+        18,
+        0.9,
+      ],
+      'line-opacity': 0.84,
+      'line-dasharray': [2.4, 4.8],
+      'line-blur': 0,
+    }
+    layers.splice(majorRoadIndex + 1, 0, laneGuide)
+  }
 
   for (const layer of layers) {
     layer.paint = { ...(layer.paint ?? {}) }
@@ -216,12 +283,34 @@ export function buildManeuverStyle(online: boolean): StyleSpecification {
         layer.paint['line-color'] = PALETTE.waterway
         break
       case 'building':
-        layer.paint['fill-color'] = PALETTE.building
-        layer.paint['fill-opacity'] = 0.96
+        layer.paint['fill-color'] = [
+          'interpolate',
+          ['linear'],
+          ['to-number', ['coalesce', ['get', 'render_height'], 6]],
+          0,
+          '#d4dcda',
+          6,
+          '#c7d1d1',
+          16,
+          '#bac8ca',
+          40,
+          '#aebfc2',
+        ]
+        layer.paint['fill-opacity'] = 0.94
         layer.paint['fill-outline-color'] = PALETTE.buildingOutline
         break
       case 'building-outline':
-        layer.paint['line-color'] = PALETTE.buildingOutline
+        layer.paint['line-color'] = '#8f9ea3'
+        layer.paint['line-width'] = [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          14,
+          0.35,
+          18,
+          0.85,
+        ]
+        layer.paint['line-opacity'] = 0.72
         break
       case 'road-label-major':
       case 'road-label-secondary':
@@ -303,9 +392,16 @@ export function buildManeuverStyle(online: boolean): StyleSpecification {
           layer.layout['line-cap'] = 'round'
           layer.layout['line-join'] = 'round'
         } else if (layer.id in ROAD_CASING_WIDTHS) {
-          layer.paint['line-color'] = PALETTE.roadCasing
+          layer.paint['line-color'] =
+            layer.id === 'road-major-casing'
+              ? PALETTE.roadCasing
+              : layer.id === 'road-secondary-casing'
+                ? PALETTE.roadCasingSecondary
+                : layer.id === 'road-tertiary-casing'
+                  ? PALETTE.roadCasingLocal
+                  : PALETTE.roadCasingMinor
           layer.paint['line-width'] = ROAD_CASING_WIDTHS[layer.id]
-          layer.paint['line-opacity'] = 1
+          layer.paint['line-opacity'] = 0.96
           layer.layout['line-cap'] = 'round'
           layer.layout['line-join'] = 'round'
         }

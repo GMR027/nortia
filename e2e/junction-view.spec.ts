@@ -483,8 +483,14 @@ test('vista de maniobra: captura el mapa real y la barra se reduce al acercarse'
   await expect(fill).toHaveAttribute('data-progress', '1.000')
   const before = Number(await fill.getAttribute('data-progress'))
   const marker = page.getByTestId('maneuver-vehicle-marker')
-  const markerBefore = await marker.getAttribute('transform')
+  const markerBefore = await marker.getAttribute('data-vehicle-distance')
   expect(markerBefore).toBeTruthy()
+  await expect(marker).toHaveAttribute('data-marker-preset', 'arrow_red')
+  await expect(marker.getByTestId('user-marker').locator('img')).toBeVisible()
+  await expect(
+    junction.getByTestId('maneuver-route-cue').first(),
+  ).toBeVisible()
+  await expect(junction.getByTestId('maneuver-destination-arrow')).toBeVisible()
 
   await move(page, START.lat + 0.0018)
 
@@ -494,7 +500,7 @@ test('vista de maniobra: captura el mapa real y la barra se reduce al acercarse'
     })
     .toBeLessThan(before)
   await expect
-    .poll(async () => marker.getAttribute('transform'), { timeout: 10_000 })
+    .poll(async () => marker.getAttribute('data-vehicle-distance'), { timeout: 10_000 })
     .not.toBe(markerBefore)
   await expect(scene).toHaveAttribute('data-renderer', 'map')
 })

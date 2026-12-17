@@ -47,6 +47,20 @@ export function bearingDegrees(a: LatLng, b: LatLng): number {
   return (toDegrees(Math.atan2(y, x)) + 360) % 360
 }
 
+/**
+ * Convierte un rumbo geográfico a grados de pantalla para un mapa rotado.
+ * Los overlays HTML/SVG no giran junto con MapLibre, así que hay que restar
+ * el bearing de la cámara al rumbo GPS para que el marcador siga la calle
+ * que se ve vertical en pantalla.
+ */
+export function bearingRelativeToMap(
+  heading: number,
+  mapBearing: number,
+): number {
+  if (!Number.isFinite(heading) || !Number.isFinite(mapBearing)) return 0
+  return ((heading - mapBearing + 540) % 360) - 180
+}
+
 /** Diferencia absoluta entre dos rumbos, entre 0 y 180 grados. */
 export function angleDifference(a: number, b: number): number {
   return Math.abs(((a - b + 540) % 360) - 180)

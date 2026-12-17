@@ -43,8 +43,8 @@ describe('estilo de captura de maniobra', () => {
 
     expect(JSON.stringify(major?.paint?.['line-width'])).toContain('17')
     expect(JSON.stringify(minor?.paint?.['line-width'])).toContain('13')
-    expect(major?.paint?.['line-color']).toBe('#fcfbf8')
-    expect(minor?.paint?.['line-color']).toBe('#fcfbf8')
+    expect(major?.paint?.['line-color']).toBe('#fffefa')
+    expect(minor?.paint?.['line-color']).toBe('#fffefa')
   })
 
   it('mantiene visibles las manzanas y usa la paleta Mercedes', () => {
@@ -57,8 +57,32 @@ describe('estilo de captura de maniobra', () => {
       (layer) => layer.id === 'residential',
     )
 
-    expect(background?.paint?.['background-color']).toBe('#e6e3db')
-    expect(building?.paint?.['fill-color']).toBe('#c8c3b7')
+    expect(background?.paint?.['background-color']).toBe('#edf0ed')
+    expect(JSON.stringify(building?.paint?.['fill-color'])).toContain(
+      'render_height',
+    )
+    expect(building?.paint?.['fill-opacity']).toBe(0.94)
     expect(residential?.maxzoom).toBeUndefined()
+  })
+
+  it('añade sombras planas para edificios y jerarquía de calles', () => {
+    const style = buildManeuverStyle(true) as unknown as {
+      layers: LooseLayer[]
+    }
+    const buildingShadow = style.layers.find(
+      (layer) => layer.id === 'maneuver-building-shadow',
+    )
+    const majorRoadShadow = style.layers.find(
+      (layer) => layer.id === 'maneuver-road-major-casing-shadow',
+    )
+    const laneGuide = style.layers.find(
+      (layer) => layer.id === 'maneuver-road-major-lane-guide',
+    )
+
+    expect(buildingShadow?.type).toBe('fill')
+    expect(buildingShadow?.paint?.['fill-translate']).toEqual([1.8, 3])
+    expect(majorRoadShadow?.type).toBe('line')
+    expect(majorRoadShadow?.paint?.['line-blur']).toBe(2)
+    expect(laneGuide?.paint?.['line-dasharray']).toEqual([2.4, 4.8])
   })
 })

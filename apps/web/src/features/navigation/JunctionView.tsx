@@ -4,11 +4,9 @@ import { useReducedMotion } from 'framer-motion'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useOnlineStatus } from '../offline/useOnlineStatus'
-import { useImmersive3D } from '../map/useImmersive3D'
 import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { formatDistance } from '../routing/format'
 import { JunctionScene } from './JunctionScene'
-import { Maneuver3DScene } from './Maneuver3DScene'
 import { ManeuverIcon } from './ManeuverIcon'
 import { ManeuverProgressBar } from './ManeuverProgressBar'
 import { ManeuverScene } from './ManeuverScene'
@@ -16,8 +14,6 @@ import {
   maneuverProgressFraction,
   type ManeuverSceneGeometry,
 } from './maneuverMap'
-import { resolveJunctionSceneRenderer } from './maneuver3d/capturePlan'
-import { useManeuver3DCapture } from './useManeuver3DCapture'
 import { useManeuverMapCapture } from './useManeuverMapCapture'
 import type { JunctionCandidate, LaneState } from './junctionView'
 import type { ManeuverIconName } from './navigation'
@@ -36,6 +32,8 @@ type JunctionViewProps = {
   sceneRequest?: ManeuverSceneGeometry | null
   /** Distancia absoluta recorrida sobre la ruta para ubicar el auto. */
   vehicleDistanceAlong?: number | null
+  /** Precisión GPS del mismo marcador configurado para el mapa principal. */
+  vehicleAccuracy?: number | null
   /** Distancia fijada al abrir la vista para la barra de aproximación. */
   initialDistance?: number | null
 }
@@ -100,11 +98,11 @@ export function JunctionView({
   preview = false,
   sceneRequest = null,
   vehicleDistanceAlong = null,
+  vehicleAccuracy = null,
   initialDistance = null,
 }: JunctionViewProps) {
   const { t } = useTranslation('navigation')
   const online = useOnlineStatus()
-  const { enabled: immersive3D } = useImmersive3D()
   const systemReduceMotion = useReducedMotion()
   const { preferences } = useUserPreferences()
   const reduceMotion =
@@ -134,22 +132,8 @@ export function JunctionView({
     return () => observer.disconnect()
   }, [])
 
-  // Mapa 3D inmersivo activo: intentamos primero el motor 3D procedural.
-  // Si falla (sin red/caché, timeout o WebGL), caemos al motor 2D de siempre.
-  // La maqueta de Ajustes usa una geometría de muestra que no sigue calles
-  // reales; ahí conservamos el motor 2D para no desalinear la ruta.
-  const allow3D = immersive3D && !preview
-  const threeD = useManeuver3DCapture({
-    geometry: sceneRequest,
-    width: sceneSize.width,
-    height: sceneSize.height,
-    online,
-    enabled: allow3D,
-  })
-  const capture3D = threeD.capture
-  const use2DFallback = !allow3D || threeD.failed
   const { capture, failed } = useManeuverMapCapture({
-    geometry: use2DFallback ? sceneRequest : null,
+    geometry: sceneRequest,
     width: sceneSize.width,
     height: sceneSize.height,
     online,
@@ -171,12 +155,11 @@ export function JunctionView({
     candidate.distance,
     stableInitialDistance ?? progressRef.current.initial,
   )
-  const renderer = resolveJunctionSceneRenderer({
-    hasScene: Boolean(sceneRequest),
-    capture3D: Boolean(capture3D),
-    capture2D: Boolean(capture),
-    failed2D: failed,
-  })
+  const renderer = capture
+    ? 'map'
+    : !sceneRequest || failed
+      ? 'fallback'
+      : 'loading'
   const distance = formatDistance(candidate.distance)
   const unit = distance.unit === 'm' ? t('unitM') : t('unitKm')
   const distanceText =
@@ -228,7 +211,7 @@ export function JunctionView({
                 {exitLabel ? ` · ${exitLabel}` : ''}
               </h2>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center rounded-full bg-mercedes-accent px-3 py-1 text-sm font-bold leading-none text-accent-contrast shadow-[0_4px_12px_rgba(242,194,0,.28)]">
+                <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-mercedes-accent px-3 py-1 text-sm font-bold leading-none text-accent-contrast shadow-[0_4px_12px_rgba(242,194,0,.28)]">
                   {distanceText}
                 </span>
                 {candidate.instruction ? (
@@ -276,7 +259,9 @@ export function JunctionView({
                   className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border bg-map-primary/70 px-3 text-sm font-semibold text-map-text backdrop-blur transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
                   <Maximize2 aria-hidden="true" size={19} />
-                  <span className="whitespace-nowrap">{t('junctionFullscreen')}</span>
+                  <span className="hidden whitespace-nowrap sm:inline">
+                    {t('junctionFullscreen')}
+                  </span>
                 </button>
               )}
             </div>
@@ -291,19 +276,14 @@ export function JunctionView({
           data-renderer={renderer}
           className={sceneFrameClass}
         >
-          {capture3D ? (
-            <Maneuver3DScene
-              capture={capture3D}
-              label={candidate.instruction || label}
-              vehicleDistance={vehicleDistanceAlong}
-            />
-          ) : capture ? (
+          {capture ? (
             <ManeuverScene
               capture={capture}
               kind={candidate.kind}
               direction={candidate.direction}
               label={candidate.instruction || label}
               vehicleDistance={vehicleDistanceAlong}
+              vehicleAccuracy={vehicleAccuracy}
               reduceMotion={reduceMotion}
             />
           ) : renderer === 'fallback' ? (
@@ -311,9 +291,16 @@ export function JunctionView({
           ) : (
             <div
               aria-hidden="true"
-              className="h-full w-full bg-[#e6e3db]"
+              className="relative h-full w-full overflow-hidden bg-[radial-gradient(circle_at_50%_38%,#f8faf8_0%,#e4e9e5_58%,#d1dcd8_100%)]"
               data-testid="junction-scene-loading"
-            />
+            >
+              <div
+                className={`absolute inset-0 bg-[linear-gradient(125deg,transparent_30%,rgba(255,255,255,.55)_48%,transparent_66%)] ${
+                  reduceMotion ? '' : 'animate-pulse'
+                }`}
+              />
+              <span className="absolute left-1/2 top-1/2 size-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white/50 border-t-[#2f78ee] shadow-[0_3px_12px_rgba(31,71,107,.14)]" />
+            </div>
           )}
           <ManeuverProgressBar
             fraction={progressFraction}

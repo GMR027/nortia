@@ -25,7 +25,7 @@ import { applyImmersive3DStyle } from '../map/immersiveStyle'
 import { useImmersive3D } from '../map/useImmersive3D'
 import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { ROUTE_COLORS } from '../routing/constants'
-import type { LatLng } from './geo'
+import { bearingRelativeToMap, type LatLng } from './geo'
 import { trimTripShapes, type NavigationMapView } from './navigation'
 import { buildCorridorSegments } from './routeCorridor'
 import { applyTrafficSignalLayer } from './trafficSignalLayer'
@@ -252,6 +252,12 @@ export function NavigationMap({
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const { mapStyle } = useMapPreferences()
   const { enabled: immersive3D } = useImmersive3D()
+  // El marcador vive en una capa HTML que no gira con el mapa. Convierte el
+  // rumbo GPS a orientación de pantalla para que coincida con la calle vertical.
+  const markerBearing =
+    heading === null
+      ? null
+      : bearingRelativeToMap(heading, map?.getBearing() ?? 0)
   const { preferences } = useUserPreferences()
   const reduceMotion = preferences.a11yReduceMotion
   const signalsActive =
@@ -566,7 +572,7 @@ export function NavigationMap({
       <UserMarker
         map={map}
         position={position}
-        bearing={heading}
+        bearing={markerBearing}
         night={mapStyle === 'dark'}
         immersive={immersive3D}
       />
