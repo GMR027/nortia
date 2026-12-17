@@ -92,8 +92,8 @@ export function NavigationLayout({
               transition={transition}
               className={
                 topBottom
-                  ? 'h-[38dvh] min-h-[11rem] max-h-[62%] shrink-0 border-t border-map-border bg-map-primary-strong'
-                  : 'w-[38%] min-w-[18rem] shrink-0 border-l border-map-border bg-map-primary-strong'
+                  ? 'h-[36dvh] min-h-[11rem] max-h-[60%] shrink-0 border-t border-map-border bg-map-primary-strong'
+                  : 'w-[36%] min-w-[17rem] shrink-0 border-l border-map-border bg-map-primary-strong'
               }
             >
               {junction}

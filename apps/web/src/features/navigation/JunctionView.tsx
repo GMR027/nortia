@@ -175,6 +175,78 @@ export function JunctionView({
   const sceneFrameClass =
     'relative min-h-0 flex-1 overflow-hidden rounded-xl border border-map-border/80 bg-[#e6e3db] shadow-[0_12px_28px_rgba(0,0,0,.22)]'
 
+  const renderActions = (compact: boolean) => {
+    if (preview) return null
+    if (fullscreen) {
+      return (
+        <div
+          className={`relative flex shrink-0 items-center gap-2 ${
+            compact ? 'pointer-events-auto' : ''
+          }`}
+        >
+          {canExitFullscreen && onExitFullscreen ? (
+            <button
+              type="button"
+              onClick={onExitFullscreen}
+              aria-label={t('junctionExitFullscreen')}
+              title={t('junctionExitFullscreen')}
+              className={
+                compact
+                  ? 'grid size-10 place-items-center rounded-xl border border-white/25 bg-map-ink/70 text-white backdrop-blur-md transition-colors hover:bg-map-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+                  : 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border bg-map-primary/70 px-3 text-sm font-semibold text-map-text backdrop-blur transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+              }
+            >
+              <Minimize2 aria-hidden="true" size={19} />
+              {compact ? null : (
+                <span className="hidden sm:inline">
+                  {t('junctionExitFullscreen')}
+                </span>
+              )}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onPeekMap}
+            className={
+              compact
+                ? 'inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-mercedes-accent px-2.5 text-xs font-semibold text-accent-contrast shadow-[0_6px_16px_rgba(242,194,0,.25)] transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+                : 'inline-flex min-h-11 items-center gap-2 rounded-lg bg-mercedes-accent px-3 text-sm font-semibold text-accent-contrast shadow-[0_6px_16px_rgba(242,194,0,.25)] transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+            }
+          >
+            <Map aria-hidden="true" size={compact ? 17 : 19} />
+            {t('junctionMap')}
+          </button>
+        </div>
+      )
+    }
+    return (
+      <div
+        className={`relative flex shrink-0 items-center gap-2 ${
+          compact ? 'pointer-events-auto' : ''
+        }`}
+      >
+        <button
+          type="button"
+          onClick={onFullscreen}
+          aria-label={t('junctionFullscreen')}
+          title={t('junctionFullscreen')}
+          className={
+            compact
+              ? 'grid size-10 place-items-center rounded-xl border border-white/25 bg-map-ink/70 text-white backdrop-blur-md transition-colors hover:bg-map-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+              : 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border bg-map-primary/70 px-3 text-sm font-semibold text-map-text backdrop-blur transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+          }
+        >
+          <Maximize2 aria-hidden="true" size={19} />
+          {compact ? null : (
+            <span className="hidden whitespace-nowrap lg:inline">
+              {t('junctionFullscreen')}
+            </span>
+          )}
+        </button>
+      </div>
+    )
+  }
+
   return (
     <section
       data-testid="junction-view"
@@ -185,11 +257,11 @@ export function JunctionView({
       aria-label={`${label}. ${distanceText}. ${candidate.instruction}`}
       className={`relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-map-primary-strong text-map-text ${
         fullscreen && !preview
-          ? 'pt-[12rem] sm:pt-[9.5rem] [@media(max-height:540px)]:pt-[7.5rem]'
+          ? 'pt-[7.5rem] sm:pt-[9.5rem] [@media(max-height:540px)]:pt-[6.5rem]'
           : ''
       }`}
     >
-      <header className="relative overflow-hidden border-b border-map-border/70 px-3 py-2.5 sm:px-5 sm:py-3.5">
+      <header className="relative hidden overflow-hidden border-b border-map-border/70 px-3 py-2.5 sm:px-5 sm:py-3.5 [@media(min-width:640px)_and_(min-height:541px)]:block">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_10%_-20%,rgba(242,194,0,0.22),transparent_46%),linear-gradient(115deg,rgba(92,113,134,0.16),transparent_45%)]"
@@ -229,53 +301,11 @@ export function JunctionView({
             </div>
           </div>
 
-          {!preview ? (
-            <div className="relative flex shrink-0 items-center gap-2">
-              {fullscreen ? (
-                <>
-                  {canExitFullscreen && onExitFullscreen ? (
-                    <button
-                      type="button"
-                      onClick={onExitFullscreen}
-                      aria-label={t('junctionExitFullscreen')}
-                      title={t('junctionExitFullscreen')}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border bg-map-primary/70 px-3 text-sm font-semibold text-map-text backdrop-blur transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                    >
-                      <Minimize2 aria-hidden="true" size={19} />
-                      <span className="hidden sm:inline">
-                        {t('junctionExitFullscreen')}
-                      </span>
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={onPeekMap}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-mercedes-accent px-3 text-sm font-semibold text-accent-contrast shadow-[0_6px_16px_rgba(242,194,0,.25)] transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                  >
-                    <Map aria-hidden="true" size={19} />
-                    {t('junctionMap')}
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onFullscreen}
-                  aria-label={t('junctionFullscreen')}
-                  title={t('junctionFullscreen')}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border bg-map-primary/70 px-3 text-sm font-semibold text-map-text backdrop-blur transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                >
-                  <Maximize2 aria-hidden="true" size={19} />
-                  <span className="hidden whitespace-nowrap lg:inline">
-                    {t('junctionFullscreen')}
-                  </span>
-                </button>
-              )}
-            </div>
-          ) : null}
+          {renderActions(false)}
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 px-2.5 pb-2.5 pt-2 sm:gap-2.5 sm:px-4 sm:pb-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 p-1.5 sm:gap-2.5 sm:px-4 sm:pb-3 sm:pt-2">
         <div
           ref={sceneFrameRef}
           data-testid="junction-scene-frame"
@@ -313,6 +343,23 @@ export function JunctionView({
             label={distanceText}
             reduceMotion={reduceMotion}
           />
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2 [@media(min-width:640px)_and_(min-height:541px)]:hidden">
+            <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-xl border border-white/25 bg-map-ink/70 px-1.5 py-1 text-white shadow-[0_4px_14px_rgba(0,0,0,.28)] backdrop-blur-md">
+              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-mercedes-accent text-accent-contrast">
+                <ManeuverIcon name={iconNameFor(candidate)} size={18} />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[9px] font-semibold uppercase leading-none tracking-[0.12em] text-mercedes-accent">
+                  {label}
+                  {exitLabel ? ` · ${exitLabel}` : ''}
+                </p>
+                <p className="mt-0.5 whitespace-nowrap text-[11px] font-bold leading-none text-white">
+                  {distanceText}
+                </p>
+              </div>
+            </div>
+            {renderActions(true)}
+          </div>
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-white/10"

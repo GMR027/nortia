@@ -73,14 +73,14 @@ export function NavigationPanel({
     return (
       <section
         role="status"
-        className="flex items-center gap-3 rounded-2xl border border-map-border bg-map-elevated/95 p-3 text-map-text shadow-panel sm:p-4"
+        className="flex items-center gap-2.5 rounded-2xl border border-map-border bg-map-elevated/95 p-2.5 text-map-text shadow-panel sm:gap-3 sm:p-4"
       >
         <LoaderCircle
           aria-hidden="true"
-          size={24}
+          size={22}
           className="animate-spin text-mercedes-accent"
         />
-        <p className="text-base font-semibold">{t('locating')}</p>
+        <p className="text-sm font-semibold sm:text-base">{t('locating')}</p>
       </section>
     )
   }
@@ -119,17 +119,17 @@ export function NavigationPanel({
   return (
     <section className="overflow-hidden rounded-2xl border border-map-border bg-map-elevated/95 text-map-text shadow-panel backdrop-blur">
       <div className="flex items-stretch border-b border-map-border/70 bg-map-primary-strong/80">
-        <span className="inline-flex shrink-0 items-center gap-1.5 border-r border-map-border/70 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-map-text sm:px-3 sm:py-2 sm:text-sm">
+        <span className="inline-flex shrink-0 items-center gap-1 border-r border-map-border/70 px-2 py-1 text-[11px] font-semibold tabular-nums text-map-text sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm">
           <Clock3
             aria-hidden="true"
-            size={15}
-            className="text-mercedes-accent"
+            size={13}
+            className="text-mercedes-accent sm:size-[15px]"
           />
           {clock}
         </span>
         <p
           title={street}
-          className="min-w-0 flex-1 truncate px-2.5 py-1.5 text-xs font-semibold uppercase leading-5 tracking-[0.08em] text-map-text/90 sm:px-3 sm:py-2 sm:text-sm"
+          className="min-w-0 flex-1 truncate px-2 py-1 text-[11px] font-semibold uppercase leading-4 tracking-[0.08em] text-map-text/90 sm:px-3 sm:py-2 sm:text-sm sm:leading-5"
         >
           {street}
         </p>
@@ -138,26 +138,26 @@ export function NavigationPanel({
       <div
         role="status"
         aria-live="polite"
-        className="flex items-start gap-3 p-3 sm:gap-4 sm:p-4"
+        className="flex items-center gap-2 px-2.5 py-1.5 sm:items-start sm:gap-4 sm:p-4"
       >
-        <div className="grid size-12 shrink-0 place-items-center rounded-full bg-mercedes-accent text-accent-contrast ring-4 ring-mercedes-accent/15 sm:size-16">
+        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-mercedes-accent text-accent-contrast ring-2 ring-mercedes-accent/15 sm:size-16 sm:ring-4">
           <ManeuverIcon
             name={icon}
             size={34}
-            className="size-6 sm:size-[34px]"
+            className="size-5 sm:size-[34px]"
           />
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-mercedes-accent sm:text-xs">
+          <p className="text-[9px] font-semibold uppercase leading-none tracking-[0.14em] text-mercedes-accent sm:text-xs sm:tracking-[0.16em]">
             {t('nextManeuver')}
           </p>
-          <p className="mt-0.5 text-xl font-semibold leading-tight tabular-nums sm:text-title">
+          <p className="mt-0.5 text-base font-semibold leading-tight tabular-nums sm:text-title">
             {t('inDistance', {
               distance: `${distance.value} ${distanceUnit}`,
             })}
           </p>
-          <p className="mt-0.5 line-clamp-2 text-sm leading-snug sm:mt-1 sm:text-base">
+          <p className="line-clamp-1 text-xs leading-snug sm:line-clamp-2 sm:mt-1 sm:text-base">
             {instruction}
           </p>
         </div>

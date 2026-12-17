@@ -11,14 +11,14 @@ export function BatteryNotice({ onClose }: BatteryNoticeProps) {
   return (
     <div
       role="status"
-      className="flex w-full max-w-lg items-center gap-3 rounded-xl border border-mercedes-accent/40 bg-map-elevated/95 px-4 py-3 text-map-text shadow-panel"
+      className="flex w-full max-w-lg items-center gap-2 rounded-xl border border-mercedes-accent/40 bg-map-elevated/95 px-2.5 py-1 text-map-text shadow-panel sm:gap-3 sm:px-4 sm:py-3"
     >
       <BatteryWarning
         aria-hidden="true"
-        size={20}
-        className="shrink-0 text-mercedes-accent"
+        size={18}
+        className="shrink-0 text-mercedes-accent sm:size-5"
       />
-      <p className="min-w-0 flex-1 text-sm leading-snug">
+      <p className="min-w-0 flex-1 text-[11px] leading-snug sm:text-sm">
         {t('batteryNotice')}
       </p>
       <button
@@ -26,9 +26,9 @@ export function BatteryNotice({ onClose }: BatteryNoticeProps) {
         onClick={onClose}
         aria-label={t('closeBatteryNotice')}
         title={t('closeBatteryNotice')}
-        className="grid size-9 shrink-0 place-items-center rounded-md text-map-muted transition-colors hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="grid size-8 shrink-0 place-items-center rounded-md text-map-muted transition-colors hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:size-9"
       >
-        <X aria-hidden="true" size={18} />
+        <X aria-hidden="true" size={16} />
       </button>
     </div>
   )
