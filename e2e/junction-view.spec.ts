@@ -423,11 +423,17 @@ test('vista de maniobra: split automático en móvil queda arriba/abajo', async 
 
   const mapBox = await page.getByTestId('navigation-map-area').boundingBox()
   const junctionBox = await junction.boundingBox()
+  const frameBox = await page.getByTestId('junction-scene-frame').boundingBox()
   expect(mapBox).not.toBeNull()
   expect(junctionBox).not.toBeNull()
-  expect(junctionBox!.y).toBeGreaterThanOrEqual(
-    mapBox!.y + mapBox!.height - 2,
+  expect(frameBox).not.toBeNull()
+  // El mapa ocupa toda el área disponible y la vista de maniobra flota abajo.
+  expect(mapBox!.height).toBeGreaterThan(650)
+  expect(junctionBox!.y).toBeGreaterThan(mapBox!.y + mapBox!.height / 2)
+  expect(junctionBox!.y + junctionBox!.height).toBeLessThanOrEqual(
+    mapBox!.y + mapBox!.height + 2,
   )
+  expect(frameBox!.height).toBeGreaterThan(200)
 
   await page.getByRole('button', { name: 'Ver a pantalla completa' }).click()
   await expect(page.locator('main')).toHaveAttribute(
@@ -466,15 +472,16 @@ test('vista de maniobra: split automático en móvil horizontal usa lado a lado'
   expect(frameBox).not.toBeNull()
   expect(footerBox).not.toBeNull()
   expect(endBox).not.toBeNull()
-  expect(junctionBox!.x).toBeGreaterThanOrEqual(
-    mapBox!.x + mapBox!.width - 2,
-  )
+  expect(mapBox!.width).toBeGreaterThan(800)
+  expect(junctionBox!.x).toBeGreaterThan(844 / 2)
+  expect(junctionBox!.y).toBeGreaterThanOrEqual(mapBox!.y - 2)
   expect(junctionBox!.y + junctionBox!.height).toBeLessThanOrEqual(
     footerBox!.y + 2,
   )
-  expect(frameBox!.height).toBeGreaterThan(120)
+  expect(frameBox!.height).toBeGreaterThan(220)
   expect(endBox!.x + endBox!.width).toBeLessThanOrEqual(844)
   expect(footerBox!.y + footerBox!.height).toBeLessThanOrEqual(391)
+  expect(footerBox!.height).toBeLessThan(95)
 })
 
 test('vista de maniobra: pantalla completa conserva instrucción y hace peek', async ({

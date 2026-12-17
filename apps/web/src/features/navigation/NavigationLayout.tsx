@@ -33,7 +33,6 @@ export function NavigationLayout({
   const split = showJunction && !fullscreen
   const transition = reduceMotion ? { duration: 0 } : spring
   const topBottom = split && layout === 'top_bottom'
-  const sideBySide = split && layout === 'side_by_side'
 
   return (
     <main
@@ -44,37 +43,25 @@ export function NavigationLayout({
       data-junction-fullscreen={fullscreen ? 'true' : 'false'}
     >
       <div
-        className={
-          topBottom
-            ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
-            : 'flex min-h-0 flex-1 overflow-hidden'
-        }
+        data-testid="navigation-map-area"
+        className="relative min-h-0 flex-1 overflow-hidden"
       >
-        <div
-          data-testid="navigation-map-area"
-          className={`relative min-h-0 overflow-hidden ${
-            sideBySide ? 'min-w-0 flex-1' : 'flex-1'
-          }`}
-        >
-          {map}
+        <div className="absolute inset-0">{map}</div>
 
-          {showJunction && fullscreen ? (
-            <AnimatePresence>
-              <motion.div
-                key="junction-fullscreen"
-                initial={reduceMotion ? false : { opacity: 0, scale: 0.985 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0 }}
-                transition={transition}
-                className="absolute inset-0 z-20"
-              >
-                {junction}
-              </motion.div>
-            </AnimatePresence>
-          ) : null}
-
-          {children}
-        </div>
+        {showJunction && fullscreen ? (
+          <AnimatePresence>
+            <motion.div
+              key="junction-fullscreen"
+              initial={reduceMotion ? false : { opacity: 0, scale: 0.985 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={transition}
+              className="absolute inset-0 z-20"
+            >
+              {junction}
+            </motion.div>
+          </AnimatePresence>
+        ) : null}
 
         {split ? (
           <AnimatePresence>
@@ -92,14 +79,16 @@ export function NavigationLayout({
               transition={transition}
               className={
                 topBottom
-                  ? 'h-[36dvh] min-h-[11rem] max-h-[60%] shrink-0 border-t border-map-border bg-map-primary-strong'
-                  : 'w-[36%] min-w-[17rem] shrink-0 border-l border-map-border bg-map-primary-strong'
+                  ? 'absolute inset-x-0 bottom-0 z-10 h-[32dvh] min-h-[10rem] max-h-[56%] overflow-hidden rounded-t-2xl border-t border-map-border bg-map-primary-strong shadow-[0_-12px_30px_rgba(0,0,0,.28)]'
+                  : 'absolute bottom-2 right-2 top-2 z-10 w-[34%] min-w-[16rem] overflow-hidden rounded-2xl border border-map-border bg-map-primary-strong shadow-[0_12px_30px_rgba(0,0,0,.32)]'
               }
             >
               {junction}
             </motion.div>
           </AnimatePresence>
         ) : null}
+
+        {children}
       </div>
 
       {footer}

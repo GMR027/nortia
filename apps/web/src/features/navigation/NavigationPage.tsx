@@ -334,6 +334,8 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     viewportWidth,
     viewportHeight,
   )
+  const splitSideBySide =
+    junctionVisible && !fullscreen && layout === 'side_by_side'
 
   useEffect(() => {
     if (!arrived || arrivedAnnouncedRef.current) return
@@ -470,7 +472,14 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
         <RouteProgressBar progress={progress?.progress ?? 0} />
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:justify-start sm:p-4">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] [@media(min-width:640px)_and_(min-height:541px)]:justify-start [@media(min-width:640px)_and_(min-height:541px)]:p-4"
+        style={
+          splitSideBySide
+            ? { paddingRight: 'calc(34% + 1rem)' }
+            : undefined
+        }
+      >
         <div className="pointer-events-auto w-full max-w-xl">
           <NavigationPanel
             progress={progress}
@@ -478,12 +487,24 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
             locationError={location.error}
             onRetryLocation={location.retry}
           />
+          {batteryNotice ? (
+            <div className="mt-1.5">
+              <BatteryNotice onClose={() => setBatteryNotice(false)} />
+            </div>
+          ) : null}
           <OfflineBanner className="mt-2" />
         </div>
       </div>
 
       {mapControlsVisible ? (
-        <div className="absolute right-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-2 sm:right-4">
+        <div
+          className="absolute right-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-2 [@media(min-width:640px)_and_(min-height:541px)]:right-4"
+          style={
+            splitSideBySide
+              ? { right: 'calc(34% + 1rem)' }
+              : undefined
+          }
+        >
           <button
             type="button"
             onClick={() => {
@@ -530,12 +551,6 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
 
       {!fullscreen ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-3">
-          {batteryNotice ? (
-            <div className="pointer-events-auto w-full max-w-lg">
-              <BatteryNotice onClose={() => setBatteryNotice(false)} />
-            </div>
-          ) : null}
-
           {offRoute ? (
             <div className="pointer-events-auto flex w-full justify-center">
               <OffRouteCard

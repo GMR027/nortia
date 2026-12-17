@@ -49,12 +49,12 @@ export function NavigationPanel({
     return (
       <section
         role="alert"
-        className="rounded-2xl border border-danger/50 bg-map-elevated/95 p-3 text-map-text shadow-panel sm:p-4"
+        className="rounded-2xl border border-danger/50 bg-map-elevated/95 p-3 text-map-text shadow-panel [@media(min-width:640px)_and_(min-height:541px)]:p-4"
       >
-        <h2 className="text-title font-semibold leading-tight">
+        <h2 className="text-lg font-semibold leading-tight [@media(min-width:640px)_and_(min-height:541px)]:text-title">
           {t('locationErrorTitle')}
         </h2>
-        <p className="mt-1 text-sm leading-snug text-map-muted sm:text-base">
+        <p className="mt-1 text-sm leading-snug text-map-muted [@media(min-width:640px)_and_(min-height:541px)]:text-base">
           {t(LOCATION_ERROR_KEYS[locationError])}
         </p>
         <button
@@ -73,14 +73,16 @@ export function NavigationPanel({
     return (
       <section
         role="status"
-        className="flex items-center gap-2.5 rounded-2xl border border-map-border bg-map-elevated/95 p-2.5 text-map-text shadow-panel sm:gap-3 sm:p-4"
+        className="flex items-center gap-2.5 rounded-2xl border border-map-border bg-map-elevated/95 p-2.5 text-map-text shadow-panel [@media(min-width:640px)_and_(min-height:541px)]:gap-3 [@media(min-width:640px)_and_(min-height:541px)]:p-4"
       >
         <LoaderCircle
           aria-hidden="true"
           size={22}
           className="animate-spin text-mercedes-accent"
         />
-        <p className="text-sm font-semibold sm:text-base">{t('locating')}</p>
+        <p className="text-sm font-semibold [@media(min-width:640px)_and_(min-height:541px)]:text-base">
+          {t('locating')}
+        </p>
       </section>
     )
   }
@@ -89,16 +91,20 @@ export function NavigationPanel({
     return (
       <section
         role="status"
-        className="flex items-center gap-4 rounded-2xl border border-mercedes-accent/50 bg-map-elevated/95 p-4 text-map-text shadow-panel"
+        className="flex items-center gap-3 rounded-2xl border border-mercedes-accent/50 bg-map-elevated/95 p-3 text-map-text shadow-panel [@media(min-width:640px)_and_(min-height:541px)]:gap-4 [@media(min-width:640px)_and_(min-height:541px)]:p-4"
       >
-        <div className="grid size-16 shrink-0 place-items-center rounded-full bg-mercedes-accent text-accent-contrast">
-          <ManeuverIcon name="destination" size={34} />
+        <div className="grid size-11 shrink-0 place-items-center rounded-full bg-mercedes-accent text-accent-contrast [@media(min-width:640px)_and_(min-height:541px)]:size-16">
+          <ManeuverIcon
+            name="destination"
+            size={34}
+            className="size-6 [@media(min-width:640px)_and_(min-height:541px)]:size-[34px]"
+          />
         </div>
         <div>
-          <h2 className="text-title font-semibold leading-tight">
+          <h2 className="text-lg font-semibold leading-tight [@media(min-width:640px)_and_(min-height:541px)]:text-title">
             {t('arrivedTitle')}
           </h2>
-          <p className="mt-1 text-base leading-snug text-map-muted">
+          <p className="mt-1 text-sm leading-snug text-map-muted [@media(min-width:640px)_and_(min-height:541px)]:text-base">
             {t('arrivedBody')}
           </p>
         </div>
@@ -118,18 +124,18 @@ export function NavigationPanel({
 
   return (
     <section className="overflow-hidden rounded-2xl border border-map-border bg-map-elevated/95 text-map-text shadow-panel backdrop-blur">
-      <div className="flex items-stretch border-b border-map-border/70 bg-map-primary-strong/80">
-        <span className="inline-flex shrink-0 items-center gap-1 border-r border-map-border/70 px-2 py-1 text-[11px] font-semibold tabular-nums text-map-text sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm">
+      <div className="flex items-stretch border-b border-map-border/70 bg-map-primary-strong/80 [@media(max-height:540px)]:hidden">
+        <span className="inline-flex shrink-0 items-center gap-1 border-r border-map-border/70 px-2 py-1 text-[11px] font-semibold tabular-nums text-map-text [@media(min-width:640px)_and_(min-height:541px)]:gap-1.5 [@media(min-width:640px)_and_(min-height:541px)]:px-3 [@media(min-width:640px)_and_(min-height:541px)]:py-2 [@media(min-width:640px)_and_(min-height:541px)]:text-sm">
           <Clock3
             aria-hidden="true"
             size={13}
-            className="text-mercedes-accent sm:size-[15px]"
+            className="text-mercedes-accent [@media(min-width:640px)_and_(min-height:541px)]:size-[15px]"
           />
           {clock}
         </span>
         <p
           title={street}
-          className="min-w-0 flex-1 truncate px-2 py-1 text-[11px] font-semibold uppercase leading-4 tracking-[0.08em] text-map-text/90 sm:px-3 sm:py-2 sm:text-sm sm:leading-5"
+          className="min-w-0 flex-1 truncate px-2 py-1 text-[11px] font-semibold uppercase leading-4 tracking-[0.08em] text-map-text/90 [@media(min-width:640px)_and_(min-height:541px)]:px-3 [@media(min-width:640px)_and_(min-height:541px)]:py-2 [@media(min-width:640px)_and_(min-height:541px)]:text-sm [@media(min-width:640px)_and_(min-height:541px)]:leading-5"
         >
           {street}
         </p>
@@ -138,26 +144,26 @@ export function NavigationPanel({
       <div
         role="status"
         aria-live="polite"
-        className="flex items-center gap-2 px-2.5 py-1.5 sm:items-start sm:gap-4 sm:p-4"
+        className="flex items-center gap-2 px-2.5 py-1.5 [@media(min-width:640px)_and_(min-height:541px)]:items-start [@media(min-width:640px)_and_(min-height:541px)]:gap-4 [@media(min-width:640px)_and_(min-height:541px)]:p-4"
       >
-        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-mercedes-accent text-accent-contrast ring-2 ring-mercedes-accent/15 sm:size-16 sm:ring-4">
+        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-mercedes-accent text-accent-contrast ring-2 ring-mercedes-accent/15 [@media(min-width:640px)_and_(min-height:541px)]:size-16 [@media(min-width:640px)_and_(min-height:541px)]:ring-4">
           <ManeuverIcon
             name={icon}
             size={34}
-            className="size-5 sm:size-[34px]"
+            className="size-5 [@media(min-width:640px)_and_(min-height:541px)]:size-[34px]"
           />
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[9px] font-semibold uppercase leading-none tracking-[0.14em] text-mercedes-accent sm:text-xs sm:tracking-[0.16em]">
+          <p className="text-[9px] font-semibold uppercase leading-none tracking-[0.14em] text-mercedes-accent [@media(min-width:640px)_and_(min-height:541px)]:text-xs [@media(min-width:640px)_and_(min-height:541px)]:tracking-[0.16em]">
             {t('nextManeuver')}
           </p>
-          <p className="mt-0.5 text-base font-semibold leading-tight tabular-nums sm:text-title">
+          <p className="mt-0.5 text-base font-semibold leading-tight tabular-nums [@media(min-width:640px)_and_(min-height:541px)]:text-title">
             {t('inDistance', {
               distance: `${distance.value} ${distanceUnit}`,
             })}
           </p>
-          <p className="line-clamp-1 text-xs leading-snug sm:line-clamp-2 sm:mt-1 sm:text-base">
+          <p className="line-clamp-1 text-xs leading-snug [@media(min-width:640px)_and_(min-height:541px)]:mt-1 [@media(min-width:640px)_and_(min-height:541px)]:line-clamp-2 [@media(min-width:640px)_and_(min-height:541px)]:text-base">
             {instruction}
           </p>
         </div>
