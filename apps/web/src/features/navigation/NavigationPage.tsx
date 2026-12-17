@@ -93,6 +93,9 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window === 'undefined' ? 1024 : window.innerWidth,
   )
+  const [viewportHeight, setViewportHeight] = useState(() =>
+    typeof window === 'undefined' ? 768 : window.innerHeight,
+  )
   const lastAutoAttemptRef = useRef<number | null>(null)
   const recalculatingRef = useRef(false)
   const progressRef = useRef<ReturnType<typeof getNavigationProgress> | null>(
@@ -177,7 +180,10 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   }, [location.position])
 
   useEffect(() => {
-    const onResize = () => setViewportWidth(window.innerWidth)
+    const onResize = () => {
+      setViewportWidth(window.innerWidth)
+      setViewportHeight(window.innerHeight)
+    }
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
@@ -323,7 +329,11 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     (junctionMode === 'fullscreen' || (junctionMode === 'split' && expanded))
   const mapControlsVisible = !fullscreen
   const canExitFullscreen = expanded && junctionMode === 'split'
-  const layout = resolveJunctionLayout(junctionLayoutPreference, viewportWidth)
+  const layout = resolveJunctionLayout(
+    junctionLayoutPreference,
+    viewportWidth,
+    viewportHeight,
+  )
 
   useEffect(() => {
     if (!arrived || arrivedAnnouncedRef.current) return
@@ -460,7 +470,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
         <RouteProgressBar progress={progress?.progress ?? 0} />
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+1rem)] sm:justify-start sm:p-4">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:justify-start sm:p-4">
         <div className="pointer-events-auto w-full max-w-xl">
           <NavigationPanel
             progress={progress}

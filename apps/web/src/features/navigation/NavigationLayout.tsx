@@ -46,8 +46,8 @@ export function NavigationLayout({
       <div
         className={
           topBottom
-            ? 'flex min-h-0 flex-1 flex-col'
-            : 'flex min-h-0 flex-1'
+            ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+            : 'flex min-h-0 flex-1 overflow-hidden'
         }
       >
         <div
@@ -92,8 +92,8 @@ export function NavigationLayout({
               transition={transition}
               className={
                 topBottom
-                  ? 'h-[42dvh] min-h-[17rem] shrink-0 border-t border-map-border bg-map-primary-strong'
-                  : 'w-[38%] min-w-[20rem] shrink-0 border-l border-map-border bg-map-primary-strong'
+                  ? 'h-[38dvh] min-h-[11rem] max-h-[62%] shrink-0 border-t border-map-border bg-map-primary-strong'
+                  : 'w-[38%] min-w-[18rem] shrink-0 border-l border-map-border bg-map-primary-strong'
               }
             >
               {junction}

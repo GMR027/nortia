@@ -439,6 +439,44 @@ test('vista de maniobra: split automático en móvil queda arriba/abajo', async 
   ).toBeVisible()
 })
 
+test('vista de maniobra: split automático en móvil horizontal usa lado a lado', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 844, height: 390 })
+  await prepare(page, {}, START.lat + 0.0014)
+  await openNavigation(page)
+
+  const junction = page.getByTestId('junction-view')
+  await expect(junction).toBeVisible({ timeout: 10_000 })
+  await expect(page.locator('main')).toHaveAttribute(
+    'data-junction-layout',
+    'side_by_side',
+  )
+
+  const mapBox = await page.getByTestId('navigation-map-area').boundingBox()
+  const junctionBox = await junction.boundingBox()
+  const frameBox = await page.getByTestId('junction-scene-frame').boundingBox()
+  const footerBox = await page.locator('footer').boundingBox()
+  const endBox = await page
+    .getByRole('button', { name: 'Terminar' })
+    .boundingBox()
+  expect(mapBox).not.toBeNull()
+  expect(junctionBox).not.toBeNull()
+  expect(frameBox).not.toBeNull()
+  expect(footerBox).not.toBeNull()
+  expect(endBox).not.toBeNull()
+  expect(junctionBox!.x).toBeGreaterThanOrEqual(
+    mapBox!.x + mapBox!.width - 2,
+  )
+  expect(junctionBox!.y + junctionBox!.height).toBeLessThanOrEqual(
+    footerBox!.y + 2,
+  )
+  expect(frameBox!.height).toBeGreaterThan(120)
+  expect(endBox!.x + endBox!.width).toBeLessThanOrEqual(844)
+  expect(footerBox!.y + footerBox!.height).toBeLessThanOrEqual(391)
+})
+
 test('vista de maniobra: pantalla completa conserva instrucción y hace peek', async ({
   page,
 }) => {

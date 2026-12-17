@@ -49,12 +49,12 @@ export function NavigationPanel({
     return (
       <section
         role="alert"
-        className="rounded-2xl border border-danger/50 bg-map-elevated/95 p-4 text-map-text shadow-panel"
+        className="rounded-2xl border border-danger/50 bg-map-elevated/95 p-3 text-map-text shadow-panel sm:p-4"
       >
         <h2 className="text-title font-semibold leading-tight">
           {t('locationErrorTitle')}
         </h2>
-        <p className="mt-1 text-base leading-snug text-map-muted">
+        <p className="mt-1 text-sm leading-snug text-map-muted sm:text-base">
           {t(LOCATION_ERROR_KEYS[locationError])}
         </p>
         <button
@@ -73,7 +73,7 @@ export function NavigationPanel({
     return (
       <section
         role="status"
-        className="flex items-center gap-3 rounded-2xl border border-map-border bg-map-elevated/95 p-4 text-map-text shadow-panel"
+        className="flex items-center gap-3 rounded-2xl border border-map-border bg-map-elevated/95 p-3 text-map-text shadow-panel sm:p-4"
       >
         <LoaderCircle
           aria-hidden="true"
@@ -119,7 +119,7 @@ export function NavigationPanel({
   return (
     <section className="overflow-hidden rounded-2xl border border-map-border bg-map-elevated/95 text-map-text shadow-panel backdrop-blur">
       <div className="flex items-stretch border-b border-map-border/70 bg-map-primary-strong/80">
-        <span className="inline-flex shrink-0 items-center gap-1.5 border-r border-map-border/70 px-3 py-2 text-sm font-semibold tabular-nums text-map-text">
+        <span className="inline-flex shrink-0 items-center gap-1.5 border-r border-map-border/70 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-map-text sm:px-3 sm:py-2 sm:text-sm">
           <Clock3
             aria-hidden="true"
             size={15}
@@ -129,7 +129,7 @@ export function NavigationPanel({
         </span>
         <p
           title={street}
-          className="min-w-0 flex-1 truncate px-3 py-2 text-sm font-semibold uppercase leading-5 tracking-[0.08em] text-map-text/90"
+          className="min-w-0 flex-1 truncate px-2.5 py-1.5 text-xs font-semibold uppercase leading-5 tracking-[0.08em] text-map-text/90 sm:px-3 sm:py-2 sm:text-sm"
         >
           {street}
         </p>
@@ -138,22 +138,28 @@ export function NavigationPanel({
       <div
         role="status"
         aria-live="polite"
-        className="flex items-start gap-4 p-4"
+        className="flex items-start gap-3 p-3 sm:gap-4 sm:p-4"
       >
-        <div className="grid size-16 shrink-0 place-items-center rounded-full bg-mercedes-accent text-accent-contrast ring-4 ring-mercedes-accent/15">
-          <ManeuverIcon name={icon} size={34} />
+        <div className="grid size-12 shrink-0 place-items-center rounded-full bg-mercedes-accent text-accent-contrast ring-4 ring-mercedes-accent/15 sm:size-16">
+          <ManeuverIcon
+            name={icon}
+            size={34}
+            className="size-6 sm:size-[34px]"
+          />
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-mercedes-accent">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-mercedes-accent sm:text-xs">
             {t('nextManeuver')}
           </p>
-          <p className="mt-0.5 text-title font-semibold leading-tight tabular-nums">
+          <p className="mt-0.5 text-xl font-semibold leading-tight tabular-nums sm:text-title">
             {t('inDistance', {
               distance: `${distance.value} ${distanceUnit}`,
             })}
           </p>
-          <p className="mt-1 text-base leading-snug">{instruction}</p>
+          <p className="mt-0.5 line-clamp-2 text-sm leading-snug sm:mt-1 sm:text-base">
+            {instruction}
+          </p>
         </div>
       </div>
     </section>

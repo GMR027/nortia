@@ -68,16 +68,16 @@ export function NavigationBottomBar({
   const compassLabel = northUp ? t('followHeading') : t('faceNorth')
 
   return (
-    <footer className="border-t border-map-border bg-map-primary-strong/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 text-map-text shadow-panel backdrop-blur sm:px-4">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
+    <footer className="shrink-0 border-t border-map-border bg-map-primary-strong/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.6rem)] pt-2.5 text-map-text shadow-panel backdrop-blur sm:px-4 sm:pt-3 [@media(max-height:540px)]:pb-1 [@media(max-height:540px)]:pt-1.5">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:gap-x-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-4 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:gap-x-3">
           <button
             type="button"
             onClick={onToggleNorth}
             aria-pressed={northUp}
             aria-label={compassLabel}
             title={compassLabel}
-            className="relative grid size-12 shrink-0 place-items-center rounded-full border border-map-border bg-map-primary text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className="relative grid size-12 shrink-0 place-items-center rounded-full border border-map-border bg-map-primary text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [@media(max-height:540px)]:size-10"
           >
             <svg
               aria-hidden="true"
@@ -103,7 +103,7 @@ export function NavigationBottomBar({
             aria-label={t('scaleAria', {
               scale: `${scale.value} ${scaleUnit}`,
             })}
-            className="flex shrink-0 flex-col items-start gap-1"
+            className="flex shrink-0 flex-col items-start gap-1 [@media(max-height:540px)]:hidden"
           >
             <span className="text-[11px] font-semibold leading-none tabular-nums text-map-muted">
               {scale.value} {scaleUnit}
@@ -125,7 +125,7 @@ export function NavigationBottomBar({
               <p className="text-xs font-medium leading-none text-map-muted">
                 {t('remaining')}
               </p>
-              <p className="mt-1 text-lg font-semibold leading-none tabular-nums">
+              <p className="mt-1 text-base font-semibold leading-none tabular-nums sm:text-lg">
                 {distance.value} {distanceUnit}
               </p>
             </div>
@@ -141,7 +141,7 @@ export function NavigationBottomBar({
               <p className="text-xs font-medium leading-none text-map-muted">
                 {t('eta')}
               </p>
-              <p className="mt-1 text-lg font-semibold leading-none tabular-nums">
+              <p className="mt-1 text-base font-semibold leading-none tabular-nums sm:text-lg">
                 {eta}
               </p>
               <p className="mt-1 text-[11px] leading-none text-map-muted">
@@ -158,7 +158,7 @@ export function NavigationBottomBar({
           ) : null}
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={onToggleMuted}
@@ -172,14 +172,14 @@ export function NavigationBottomBar({
                   : t('mute')
                 : t('voiceUnavailable')
             }
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border px-3 text-base font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border px-3 text-base font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 [@media(max-height:540px)]:min-h-10 [@media(max-height:540px)]:px-2.5"
           >
             {muted ? (
               <VolumeX aria-hidden="true" size={20} />
             ) : (
               <Volume2 aria-hidden="true" size={20} />
             )}
-            <span className="hidden sm:inline">
+            <span className="hidden sm:inline [@media(max-height:540px)]:hidden">
               {muted ? t('unmute') : t('mute')}
             </span>
           </button>
@@ -187,15 +187,19 @@ export function NavigationBottomBar({
           <button
             type="button"
             onClick={onEnd}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-danger/50 px-3 text-base font-semibold text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            aria-label={t('end')}
+            title={t('end')}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-danger/50 px-3 text-base font-semibold text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [@media(max-height:540px)]:min-h-10 [@media(max-height:540px)]:px-2.5"
           >
             <Square aria-hidden="true" size={18} />
-            {t('end')}
+            <span className="hidden sm:inline [@media(max-height:540px)]:hidden">
+              {t('end')}
+            </span>
           </button>
         </div>
       </div>
 
-      <div className="mx-auto mt-2 max-w-5xl text-center">
+      <div className="mx-auto mt-1.5 max-w-5xl text-center sm:mt-2 [@media(max-height:540px)]:mt-1">
         <a
           href="https://www.openstreetmap.org/copyright"
           target="_blank"

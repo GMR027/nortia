@@ -9,7 +9,7 @@ import { CreditsDialog } from './CreditsDialog'
 const controlButtonClass =
   'grid min-h-12 min-w-12 place-items-center rounded-xl border border-map-border bg-map-primary-strong/95 px-2 text-base font-semibold text-map-text shadow-panel backdrop-blur transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50'
 
-export function MapControls() {
+export function MapControls({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation(['map', 'legal'])
   const { map } = useMap()
   const { selectedPOI } = usePOI()
@@ -38,9 +38,9 @@ export function MapControls() {
   return (
     <>
       <div
-        className={`absolute right-3 top-[24.5rem] z-30 flex-col gap-2 sm:top-1/2 sm:-translate-y-1/2 ${
-          selectedPOI ? 'hidden sm:flex' : 'flex'
-        }`}
+        className={`absolute right-3 z-30 flex-col gap-2 sm:top-1/2 sm:-translate-y-1/2 ${
+          compact ? 'top-20' : 'top-[24.5rem]'
+        } ${selectedPOI ? 'hidden sm:flex' : 'flex'}`}
       >
         <button
           type="button"

@@ -1,5 +1,13 @@
-import { useState } from 'react'
-import { Bookmark, LoaderCircle, MapPinned, Navigation, Route } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import {
+  Bookmark,
+  ChevronUp,
+  LoaderCircle,
+  MapPinned,
+  Menu,
+  Navigation,
+  Route,
+} from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { INITIAL_CITY } from '@nortia/shared'
 import { LocaleSwitcher } from '@nortia/shared/i18n'
@@ -85,12 +93,32 @@ const panelLinkClass =
 const panelActionClass =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-map-border bg-map-primary px-3 text-sm font-medium text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:px-3.5'
 
+function useIsMobileViewport(): boolean {
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(max-width: 639px)').matches
+      : false,
+  )
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 639px)')
+    const update = () => setIsMobile(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+
+  return isMobile
+}
+
 export function MapPage() {
   const { t } = useTranslation(['map', 'places', 'routing', 'tracks'])
   const navigate = useNavigate()
   const { isGuest, isVerified } = useAuth()
   const { selectedPoint } = useMap()
   const [prompt, setPrompt] = useState<SavePromptMode | null>(null)
+  const isMobile = useIsMobileViewport()
+  const [panelOpen, setPanelOpen] = useState(false)
   const {
     count,
     loading,
@@ -103,12 +131,16 @@ export function MapPage() {
   } = usePOI()
   const { open: plannerOpen, openPlanner } = useRoutePlanner()
 
+  const showPanel = !isMobile || panelOpen
+
   const handleOpenPlanner = () => {
+    setPanelOpen(false)
     if (filtersOpen) closeFilters()
     openPlanner()
   }
 
   const handleSave = () => {
+    setPanelOpen(false)
     if (isGuest) {
       setPrompt('guest')
       return
@@ -145,29 +177,46 @@ export function MapPage() {
       <SavedPlacesLayer />
       <RouteLayer />
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-4 sm:justify-start sm:p-5">
-        <section className="pointer-events-auto w-full max-w-[540px] rounded-2xl border border-map-border bg-map-elevated/95 p-4 text-map-text shadow-panel backdrop-blur sm:p-5">
-          <AnnouncementBanner className="mb-3" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-start p-3 sm:p-5">
+        {showPanel ? (
+          <section
+            id="map-panel"
+            className="pointer-events-auto w-full max-w-[540px] rounded-2xl border border-map-border bg-map-elevated/95 p-4 text-map-text shadow-panel backdrop-blur sm:p-5"
+          >
+            <AnnouncementBanner className="mb-3" />
 
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pb-3 sm:flex-nowrap">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 sm:gap-x-1">
-              <p className="hidden whitespace-nowrap text-xs font-semibold uppercase tracking-[0.16em] text-mercedes-accent sm:block">
-                {t('eyebrow')}
-              </p>
-              <nav aria-label={t('quickNav')} className="flex items-center">
-                <Link to="/places" className={panelLinkClass}>
-                  {t('places:map.myPlaces')}
-                </Link>
-                <Link to="/tracks" className={panelLinkClass}>
-                  {t('tracks:link')}
-                </Link>
-              </nav>
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pb-3 sm:flex-nowrap">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 sm:gap-x-1">
+                <p className="hidden whitespace-nowrap text-xs font-semibold uppercase tracking-[0.16em] text-mercedes-accent sm:block">
+                  {t('eyebrow')}
+                </p>
+                <nav aria-label={t('quickNav')} className="flex items-center">
+                  <Link to="/places" className={panelLinkClass}>
+                    {t('places:map.myPlaces')}
+                  </Link>
+                  <Link to="/tracks" className={panelLinkClass}>
+                    {t('tracks:link')}
+                  </Link>
+                </nav>
+              </div>
+              <div className="flex shrink-0 items-center gap-0.5">
+                {isMobile ? (
+                  <button
+                    type="button"
+                    onClick={() => setPanelOpen(false)}
+                    aria-label={t('panelClose')}
+                    aria-controls="map-panel"
+                    aria-expanded="true"
+                    title={t('panelClose')}
+                    className="grid size-11 place-items-center rounded-xl text-map-muted transition-colors hover:bg-map-surface hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  >
+                    <ChevronUp aria-hidden="true" size={19} />
+                  </button>
+                ) : null}
+                <LocaleSwitcher />
+                <NotificationBell />
+              </div>
             </div>
-            <div className="flex shrink-0 items-center gap-0.5">
-              <LocaleSwitcher />
-              <NotificationBell />
-            </div>
-          </div>
 
           <div className="pb-4">
             <h1 className="text-balance text-[1.375rem] font-bold leading-7 tracking-[-0.015em] text-map-text">
@@ -193,7 +242,10 @@ export function MapPage() {
 
             <button
               type="button"
-              onClick={openFilters}
+              onClick={() => {
+                setPanelOpen(false)
+                openFilters()
+              }}
               aria-expanded={filtersOpen}
               aria-label={t('poiOpenFilters')}
               className={panelActionClass}
@@ -241,9 +293,25 @@ export function MapPage() {
 
           <OfflineBanner inline />
         </section>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setPanelOpen(true)}
+            aria-controls="map-panel"
+            aria-expanded="false"
+            className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-map-border bg-map-elevated/95 px-4 text-sm font-semibold text-map-text shadow-panel backdrop-blur transition-colors hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            <Menu
+              aria-hidden="true"
+              size={18}
+              className="text-mercedes-accent"
+            />
+            <span>{t('panelOpen')}</span>
+          </button>
+        )}
       </div>
 
-      <MapControls />
+      <MapControls compact={isMobile && !panelOpen} />
       <SelectionCard />
       <POICard onSave={handleSave} />
 

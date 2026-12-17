@@ -217,10 +217,13 @@ describe('vista de maniobra', () => {
   })
 
   it('resuelve auto a arriba/abajo en móvil y lado a lado en escritorio', () => {
-    expect(resolveJunctionLayout('auto', 390)).toBe('top_bottom')
-    expect(resolveJunctionLayout('auto', 1280)).toBe('side_by_side')
-    expect(resolveJunctionLayout('side_by_side', 390)).toBe('side_by_side')
-    expect(resolveJunctionLayout('top_bottom', 1280)).toBe('top_bottom')
+    expect(resolveJunctionLayout('auto', 390, 844)).toBe('top_bottom')
+    expect(resolveJunctionLayout('auto', 844, 390)).toBe('side_by_side')
+    expect(resolveJunctionLayout('auto', 1280, 720)).toBe('side_by_side')
+    expect(resolveJunctionLayout('side_by_side', 390, 844)).toBe(
+      'side_by_side',
+    )
+    expect(resolveJunctionLayout('top_bottom', 1280, 720)).toBe('top_bottom')
   })
 
   it('traduce las máscaras de carriles y sus estados', () => {

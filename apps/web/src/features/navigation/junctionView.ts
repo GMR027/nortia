@@ -230,9 +230,18 @@ export function junctionDirectionForManeuver(
 export function resolveJunctionLayout(
   layout: JunctionViewLayout,
   viewportWidth: number,
+  viewportHeight?: number,
 ): 'top_bottom' | 'side_by_side' {
   if (layout !== 'auto') return layout
-  return viewportWidth < 1024 ? 'top_bottom' : 'side_by_side'
+  // En teléfonos en horizontal la altura útil es muy corta: arriba/abajo
+  // dejaría el mapa y la escena sin espacio, así que usamos lado a lado.
+  const shortLandscape =
+    viewportHeight !== undefined &&
+    viewportWidth > viewportHeight &&
+    viewportHeight < 600
+  return viewportWidth >= 1024 || shortLandscape
+    ? 'side_by_side'
+    : 'top_bottom'
 }
 
 export function junctionDisplayMs(duration: JunctionViewDuration): number | null {

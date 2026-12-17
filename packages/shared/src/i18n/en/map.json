@@ -1,5 +1,7 @@
 {
   "eyebrow": "Nortia · test map",
+  "panelOpen": "Menu",
+  "panelClose": "Hide panel",
   "quickNav": "Quick navigation",
   "title": "Nortia is taking off 🚀",
   "subtitle": "{{city}}, {{state}}. Explore the map at your own pace.",
