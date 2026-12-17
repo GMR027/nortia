@@ -2,7 +2,7 @@ import { expect, test } from './fixtures'
 
 const LOCALE_STORAGE_KEY = 'nortia.locale'
 
-test('la primera visita pide idioma y muestra el mapa con el crédito', async ({ page }) => {
+test('la primera visita pide idioma y muestra el mapa con créditos en el menú', async ({ page }) => {
   const errors: string[] = []
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())
@@ -18,12 +18,21 @@ test('la primera visita pide idioma y muestra el mapa con el crédito', async ({
   ).toBeVisible()
   await expect(page.getByText('La Paz, Baja California Sur')).toBeVisible()
 
-  const credit = page.getByRole('link', { name: '© OpenStreetMap contributors' })
+  await expect(
+    page.getByRole('link', { name: '© OpenStreetMap contributors' }),
+  ).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Créditos' }).click()
+  const credits = page.getByRole('dialog')
+  const credit = credits.getByRole('link', {
+    name: 'Datos del mapa: OpenStreetMap',
+  })
   await expect(credit).toBeVisible()
   await expect(credit).toHaveAttribute(
     'href',
     'https://www.openstreetmap.org/copyright',
   )
+  await credits.getByRole('button', { name: 'Volver al mapa' }).click()
 
   await expect(page.locator('.maplibregl-canvas')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'es')

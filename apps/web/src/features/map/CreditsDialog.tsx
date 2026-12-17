@@ -1,29 +1,6 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-
-const links = [
-  { key: 'osm', labelKey: 'osm', href: 'https://www.openstreetmap.org/copyright' },
-  {
-    key: 'overpass',
-    labelKey: 'overpass',
-    href: 'https://wiki.openstreetmap.org/wiki/Overpass_API',
-  },
-  { key: 'openfreemap', labelKey: 'tiles', href: 'https://openfreemap.org/' },
-  { key: 'eox', labelKey: 'satellite', href: 'https://s2maps.eu/' },
-  {
-    key: 'aws',
-    labelKey: 'terrain',
-    href: 'https://registry.opendata.aws/terrain-tiles/',
-  },
-  { key: 'valhalla', labelKey: 'valhalla', href: 'https://valhalla.github.io/valhalla/' },
-  {
-    key: 'nominatim',
-    labelKey: 'nominatim',
-    href: 'https://nominatim.openstreetmap.org/',
-  },
-  { key: 'wikipedia', labelKey: 'wikipedia', href: 'https://www.wikipedia.org/' },
-  { key: 'piper', labelKey: 'piper', href: 'https://github.com/rhasspy/piper' },
-] as const
+import { CREDIT_LINKS } from '../legal/credits'
 
 export function CreditsDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation('legal')
@@ -53,7 +30,7 @@ export function CreditsDialog({ onClose }: { onClose: () => void }) {
         </p>
 
         <ul className="mt-5 grid gap-2">
-          {links.map((link) => (
+          {CREDIT_LINKS.map((link) => (
             <li key={link.key}>
               <a
                 href={link.href}

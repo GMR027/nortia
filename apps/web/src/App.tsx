@@ -40,6 +40,7 @@ import { StorageSettingsPage } from './features/settings/StorageSettingsPage'
 import { PrivacySettingsPage } from './features/settings/PrivacySettingsPage'
 import { LegalSettingsPage } from './features/settings/LegalSettingsPage'
 import { AboutSettingsPage } from './features/settings/AboutSettingsPage'
+import { CreditsSettingsPage } from './features/settings/CreditsSettingsPage'
 import { DangerZonePage } from './features/settings/DangerZonePage'
 import { JunctionViewSettingsPage } from './features/settings/JunctionViewSettingsPage'
 import { MarkerSettingsPage } from './features/settings/MarkerSettingsPage'
@@ -288,6 +289,7 @@ export default function App() {
                       <Route path="privacy" element={<PrivacySettingsPage />} />
                       <Route path="legal" element={<LegalSettingsPage />} />
                       <Route path="about" element={<AboutSettingsPage />} />
+                      <Route path="credits" element={<CreditsSettingsPage />} />
                       <Route path="danger-zone" element={<DangerZonePage />} />
                     </Route>
                     <Route path="*" element={<Navigate to="/map" replace />} />

@@ -4,19 +4,17 @@ import { usePOI } from '../pois/POIContext'
 import { useMap } from './MapContext'
 import { useImmersive3D } from './useImmersive3D'
 import { useMapPreferences, type MapStyleName } from './MapPreferencesContext'
-import { CreditsDialog } from './CreditsDialog'
 
 const controlButtonClass =
   'grid min-h-12 min-w-12 place-items-center rounded-xl border border-map-border bg-map-primary-strong/95 px-2 text-base font-semibold text-map-text shadow-panel backdrop-blur transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50'
 
 export function MapControls({ compact = false }: { compact?: boolean }) {
-  const { t } = useTranslation(['map', 'legal'])
+  const { t } = useTranslation('map')
   const { map } = useMap()
   const { selectedPOI } = usePOI()
   const { mapStyle, is3D, updatePreferences } = useMapPreferences()
   const { enabled: immersive3D } = useImmersive3D()
   const [bearing, setBearing] = useState(0)
-  const [creditsOpen, setCreditsOpen] = useState(false)
 
   useEffect(() => {
     if (!map) return
@@ -125,23 +123,6 @@ export function MapControls({ compact = false }: { compact?: boolean }) {
           ))}
         </select>
       </label>
-
-      <button
-        type="button"
-        className="absolute bottom-20 right-3 z-30 inline-flex min-h-11 items-center gap-2 rounded-full border border-map-border bg-map-primary-strong/95 px-3 text-base font-semibold text-map-text shadow-panel backdrop-blur transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        onClick={() => setCreditsOpen(true)}
-        aria-label={t('legal:creditsTitle')}
-      >
-        <span
-          aria-hidden="true"
-          className="grid size-6 place-items-center rounded-full border border-mercedes-accent text-sm font-bold text-mercedes-accent"
-        >
-          i
-        </span>
-        <span>{t('map:credits')}</span>
-      </button>
-
-      {creditsOpen ? <CreditsDialog onClose={() => setCreditsOpen(false)} /> : null}
     </>
   )
 }

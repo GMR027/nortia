@@ -8,6 +8,7 @@ import {
   Bell,
   Car,
   Gauge,
+  Globe,
   HardDrive,
   Info,
   LifeBuoy,
@@ -85,6 +86,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       { to: '/settings/privacy', key: 'navPrivacy', icon: Lock },
       { to: '/settings/legal', key: 'navLegal', icon: Scale },
       { to: '/support', key: 'navSupport', icon: LifeBuoy },
+      { to: '/settings/credits', key: 'navCredits', icon: Globe },
       { to: '/settings/about', key: 'navAbout', icon: Info },
       {
         to: '/settings/danger-zone',

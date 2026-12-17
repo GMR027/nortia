@@ -121,6 +121,7 @@ const SECTIONS: Array<[string, string]> = [
   ['Accesibilidad', 'Accesibilidad'],
   ['Privacidad', 'Privacidad y datos'],
   ['Legal', 'Legal'],
+  ['Créditos', 'Créditos y atribuciones'],
   ['Acerca de', 'Acerca de Nortia'],
   ['Zona de peligro', 'Zona de peligro'],
 ]

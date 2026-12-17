@@ -24,7 +24,7 @@ test('mapa: estilos, 3D, créditos, click y preferencias de invitado', async ({ 
   await expect(page.locator('.maplibregl-canvas')).toBeVisible()
   await expect(
     page.getByRole('link', { name: '© OpenStreetMap contributors' }),
-  ).toBeVisible()
+  ).toHaveCount(0)
 
   const canvas = await page.locator('.maplibregl-canvas').boundingBox()
   expect(canvas?.height ?? 0).toBeGreaterThan(700)
@@ -41,9 +41,10 @@ test('mapa: estilos, 3D, créditos, click y preferencias de invitado', async ({ 
     .toBe('dark')
 
   await styleSelect.selectOption('satellite')
+  await expect(styleSelect).toHaveValue('satellite')
   await expect(
     page.getByRole('link', { name: 'Sentinel-2 cloudless · EOX' }),
-  ).toBeVisible()
+  ).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Ver en 3D' }).click()
   await expect(page.getByRole('button', { name: 'Volver a 2D' })).toBeVisible()

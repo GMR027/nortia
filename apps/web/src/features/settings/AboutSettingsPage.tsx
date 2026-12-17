@@ -1,6 +1,13 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink, LifeBuoy, Mail, Megaphone, Sparkles } from 'lucide-react'
+import {
+  ExternalLink,
+  Globe,
+  LifeBuoy,
+  Mail,
+  Megaphone,
+  Sparkles,
+} from 'lucide-react'
 import { APP_VERSION } from '../../lib/version'
 import { LEGAL_TYPES, legalTypeToSlug } from '../legal/types'
 import { InstallPromptCard } from '../pwa/InstallPromptCard'
@@ -59,6 +66,30 @@ export function AboutSettingsPage() {
                 </span>
               </span>
               <Megaphone
+                aria-hidden="true"
+                size={18}
+                className="shrink-0 text-map-muted"
+              />
+            </Link>
+
+            <Link
+              to="/settings/credits"
+              className="mt-3 flex min-h-14 items-center gap-3 rounded-xl border border-map-border bg-map-primary px-4 py-3 transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <Globe
+                aria-hidden="true"
+                size={20}
+                className="shrink-0 text-mercedes-accent"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-body font-semibold">
+                  {t('settings:aboutCreditsTitle')}
+                </span>
+                <span className="mt-0.5 block text-sm text-map-muted">
+                  {t('settings:aboutCreditsBody')}
+                </span>
+              </span>
+              <ExternalLink
                 aria-hidden="true"
                 size={18}
                 className="shrink-0 text-map-muted"

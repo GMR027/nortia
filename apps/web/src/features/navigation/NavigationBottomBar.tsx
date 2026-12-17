@@ -45,7 +45,7 @@ export function NavigationBottomBar({
   northUp,
   onToggleNorth,
 }: NavigationBottomBarProps) {
-  const { t } = useTranslation(['navigation', 'legal'])
+  const { t } = useTranslation('navigation')
 
   const eta = progress
     ? new Intl.DateTimeFormat(language === 'es' ? 'es-MX' : 'en-US', {
@@ -200,17 +200,6 @@ export function NavigationBottomBar({
             </span>
           </button>
         </div>
-      </div>
-
-      <div className="mx-auto mt-0.5 max-w-5xl text-center [@media(min-width:640px)_and_(min-height:541px)]:mt-2 [@media(max-height:540px)]:absolute [@media(max-height:540px)]:left-1/2 [@media(max-height:540px)]:top-1/2 [@media(max-height:540px)]:mt-0 [@media(max-height:540px)]:w-auto [@media(max-height:540px)]:-translate-x-1/2 [@media(max-height:540px)]:-translate-y-1/2">
-        <a
-          href="https://www.openstreetmap.org/copyright"
-          target="_blank"
-          rel="noreferrer noopener"
-          className="text-[9px] text-map-muted underline decoration-map-muted/40 underline-offset-2 hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [@media(min-width:640px)_and_(min-height:541px)]:text-xs"
-        >
-          {t('legal:osmCredit')}
-        </a>
       </div>
     </footer>
   )

@@ -12,8 +12,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { INITIAL_CITY } from '@nortia/shared'
 import { LocaleSwitcher } from '@nortia/shared/i18n'
 import { useTranslation } from 'react-i18next'
-import { Attribution } from '../../components/Attribution'
 import { useAuth } from '../auth/AuthContext'
+import { CreditsDialog } from './CreditsDialog'
 import { OfflineBanner } from '../offline/OfflineBanner'
 import { SyncIndicator } from '../sync/SyncIndicator'
 import { NotificationBell } from '../notifications/NotificationBell'
@@ -119,6 +119,7 @@ export function MapPage() {
   const [prompt, setPrompt] = useState<SavePromptMode | null>(null)
   const isMobile = useIsMobileViewport()
   const [panelOpen, setPanelOpen] = useState(false)
+  const [creditsOpen, setCreditsOpen] = useState(false)
   const {
     count,
     loading,
@@ -197,6 +198,16 @@ export function MapPage() {
                   <Link to="/tracks" className={panelLinkClass}>
                     {t('tracks:link')}
                   </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPanelOpen(false)
+                      setCreditsOpen(true)
+                    }}
+                    className={panelLinkClass}
+                  >
+                    {t('credits')}
+                  </button>
                 </nav>
               </div>
               <div className="flex shrink-0 items-center gap-0.5">
@@ -315,11 +326,12 @@ export function MapPage() {
       <SelectionCard />
       <POICard onSave={handleSave} />
 
-      <Attribution />
-
       {filtersOpen ? <POIFiltersPanel /> : null}
       {plannerOpen ? <RoutePlanner /> : null}
       {prompt ? <SavePlacePrompt mode={prompt} onClose={() => setPrompt(null)} /> : null}
+      {creditsOpen ? (
+        <CreditsDialog onClose={() => setCreditsOpen(false)} />
+      ) : null}
     </main>
   )
 }
