@@ -254,6 +254,58 @@ async function openFromPlanner(page: Page) {
   await expect(page).toHaveURL(/\/navigate$/)
 }
 
+test('planificador: inicia desde el pie y permite cancelar la ruta al cerrar', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await prepare(page)
+  await mockPlanner(page)
+  await page.context().grantPermissions(['geolocation'])
+  await setLocation(page, start.lat, start.lng)
+
+  await page.goto('/map')
+  await page.getByRole('button', { name: 'Ruta' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Planifica tu ruta' })
+  const origin = dialog.getByRole('combobox', { name: 'Buscar Origen' })
+  await origin.fill('La Paz')
+  await dialog.getByRole('option', { name: /La Paz/ }).click()
+  const destination = dialog.getByRole('combobox', { name: 'Buscar Destino' })
+  await destination.fill('Malecón')
+  await dialog.getByRole('option', { name: /Malecón/ }).click()
+  await dialog.getByRole('button', { name: 'Calcular ruta' }).click()
+  await expect(dialog.getByText('35 min')).toBeVisible()
+  await expect(
+    dialog.getByRole('button', { name: 'Iniciar navegación' }),
+  ).toBeEnabled()
+
+  await page.getByRole('button', { name: 'Cerrar planificador' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Cancelar ruta' }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Iniciar navegación' }),
+  ).toBeVisible()
+
+  const routeCount = () =>
+    page.evaluate(() => {
+      const map = (
+        window as unknown as {
+          __nortiaMap?: {
+            querySourceFeatures: (source: string) => unknown[]
+          }
+        }
+      ).__nortiaMap
+      return map ? map.querySourceFeatures('route').length : -1
+    })
+  await expect.poll(routeCount).toBeGreaterThan(0)
+
+  await page.getByRole('button', { name: 'Cancelar ruta' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Cancelar ruta' }),
+  ).toHaveCount(0)
+  await expect.poll(routeCount).toBe(0)
+})
+
 test('navegación: cámara, voz, 2D/3D y volver a seguir', async ({ page }) => {
   test.setTimeout(180_000)
   await prepare(page)

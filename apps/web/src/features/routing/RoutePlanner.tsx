@@ -1,5 +1,12 @@
 import { useEffect, useRef } from 'react'
-import { LoaderCircle, MapPin, Navigation, Plus, X } from 'lucide-react'
+import {
+  LoaderCircle,
+  MapPin,
+  Navigation,
+  Plus,
+  RefreshCw,
+  X,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { MAX_ROUTE_POINTS } from './constants'
@@ -332,14 +339,6 @@ export function RoutePlanner() {
 
               <button
                 type="button"
-                onClick={startNavigation}
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-mercedes-accent px-5 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              >
-                <Navigation aria-hidden="true" size={20} />
-                {t('startNavigation')}
-              </button>
-              <button
-                type="button"
                 onClick={clear}
                 className="min-h-11 self-start rounded-lg px-1 text-base font-semibold text-map-muted underline decoration-map-muted/40 underline-offset-4 transition-colors hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
@@ -359,21 +358,53 @@ export function RoutePlanner() {
         </div>
 
         <footer className="border-t border-map-border/70 p-4">
-          <button
-            type="button"
-            onClick={calculate}
-            disabled={!canCalculate || status === 'loading'}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-mercedes-accent px-5 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {status === 'loading' ? (
-              <LoaderCircle
-                aria-hidden="true"
-                size={18}
-                className="animate-spin"
-              />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={selectedCandidate ? startNavigation : calculate}
+              disabled={
+                selectedCandidate
+                  ? status === 'loading'
+                  : !canCalculate || status === 'loading'
+              }
+              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-mercedes-accent px-5 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {selectedCandidate ? (
+                <Navigation aria-hidden="true" size={20} />
+              ) : status === 'loading' ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  size={18}
+                  className="animate-spin"
+                />
+              ) : null}
+              {selectedCandidate
+                ? t('startNavigation')
+                : status === 'loading'
+                  ? t('calculating')
+                  : calculateLabel}
+            </button>
+            {selectedCandidate ? (
+              <button
+                type="button"
+                onClick={calculate}
+                disabled={!canCalculate || status === 'loading'}
+                aria-label={t('recalculate')}
+                title={t('recalculate')}
+                className="grid size-12 shrink-0 place-items-center rounded-lg border border-map-border bg-map-primary text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {status === 'loading' ? (
+                  <LoaderCircle
+                    aria-hidden="true"
+                    size={18}
+                    className="animate-spin"
+                  />
+                ) : (
+                  <RefreshCw aria-hidden="true" size={18} />
+                )}
+              </button>
             ) : null}
-            {calculateLabel}
-          </button>
+          </div>
         </footer>
       </section>
     </div>

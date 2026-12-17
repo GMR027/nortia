@@ -7,6 +7,7 @@ import {
   Menu,
   Navigation,
   Route,
+  X,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { INITIAL_CITY } from '@nortia/shared'
@@ -130,7 +131,13 @@ export function MapPage() {
     profile,
     selectedPOI,
   } = usePOI()
-  const { open: plannerOpen, openPlanner } = useRoutePlanner()
+  const {
+    open: plannerOpen,
+    openPlanner,
+    hasRoute,
+    startNavigation,
+    clear: clearRoute,
+  } = useRoutePlanner()
 
   const showPanel = !isMobile || panelOpen
 
@@ -325,6 +332,29 @@ export function MapPage() {
       <MapControls compact={isMobile && !panelOpen} />
       <SelectionCard />
       <POICard onSave={handleSave} />
+
+      {hasRoute && !plannerOpen && !filtersOpen ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex justify-center px-4">
+          <div className="pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-2xl border border-map-border bg-map-elevated/95 p-2 text-map-text shadow-panel backdrop-blur">
+            <button
+              type="button"
+              onClick={startNavigation}
+              className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-mercedes-accent px-4 text-sm font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <Navigation aria-hidden="true" size={18} />
+              {t('routing:startNavigation')}
+            </button>
+            <button
+              type="button"
+              onClick={clearRoute}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-danger/50 px-3 text-sm font-semibold text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <X aria-hidden="true" size={18} />
+              {t('routing:cancelRoute')}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {filtersOpen ? <POIFiltersPanel /> : null}
       {plannerOpen ? <RoutePlanner /> : null}

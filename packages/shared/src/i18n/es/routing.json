@@ -55,6 +55,7 @@
   "ascent": "Desnivel",
   "estimatedNoTraffic": "Tiempo estimado sin tráfico",
   "startNavigation": "Iniciar navegación",
+  "cancelRoute": "Cancelar ruta",
   "optimized": "Orden optimizado",
   "alternatives": "Rutas alternativas",
   "routeNumber": "Ruta {{number}}",
