@@ -12,6 +12,8 @@
     "dev:admin": "pnpm --filter @nortia/admin dev",
     "mobile:setup": "bash infra/scripts/mobile.sh setup",
     "mobile:serve": "bash infra/scripts/mobile.sh serve",
+    "android:apk": "bash infra/scripts/android.sh build",
+    "android:install": "bash infra/scripts/android.sh install",
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test",
     "test:e2e": "playwright test",
