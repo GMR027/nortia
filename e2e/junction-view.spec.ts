@@ -443,6 +443,17 @@ test('vista de maniobra: split automático en móvil queda arriba/abajo', async 
   await expect(
     page.getByRole('button', { name: 'Vista dividida' }),
   ).toBeVisible()
+  const fullscreenFrame = await page
+    .getByTestId('junction-scene-frame')
+    .boundingBox()
+  const fullscreenMap = await page
+    .getByTestId('navigation-map-area')
+    .boundingBox()
+  expect(fullscreenFrame).not.toBeNull()
+  expect(fullscreenMap).not.toBeNull()
+  expect(fullscreenFrame!.height).toBeGreaterThan(
+    fullscreenMap!.height * 0.9,
+  )
 })
 
 test('vista de maniobra: split automático en móvil horizontal usa lado a lado', async ({

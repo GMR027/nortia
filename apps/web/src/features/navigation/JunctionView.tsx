@@ -172,8 +172,11 @@ export function JunctionView({
       ? t('junctionExit', { number: candidate.roundaboutExit })
       : null
   const hasRealLanes = Boolean(candidate.lanes?.length)
-  const sceneFrameClass =
-    'relative min-h-0 flex-1 overflow-hidden rounded-xl border border-map-border/80 bg-[#e6e3db] shadow-[0_12px_28px_rgba(0,0,0,.22)]'
+  const sceneFrameClass = `relative min-h-0 flex-1 overflow-hidden bg-[#e6e3db] ${
+    fullscreen && !preview
+      ? ''
+      : 'rounded-xl border border-map-border/80 shadow-[0_12px_28px_rgba(0,0,0,.22)]'
+  }`
 
   const renderActions = (compact: boolean) => {
     if (preview) return null
@@ -257,7 +260,7 @@ export function JunctionView({
       aria-label={`${label}. ${distanceText}. ${candidate.instruction}`}
       className={`relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-map-primary-strong text-map-text ${
         fullscreen && !preview
-          ? 'pt-[7.5rem] sm:pt-[9.5rem] [@media(max-height:540px)]:pt-[6.5rem]'
+          ? '[@media(min-width:640px)_and_(min-height:541px)]:pt-[9.5rem]'
           : ''
       }`}
     >
@@ -305,7 +308,13 @@ export function JunctionView({
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 p-1.5 sm:gap-2.5 sm:px-4 sm:pb-3 sm:pt-2">
+      <div
+        className={`flex min-h-0 flex-1 flex-col gap-2 ${
+          fullscreen && !preview
+            ? ''
+            : 'p-1.5 sm:gap-2.5 sm:px-4 sm:pb-3 sm:pt-2'
+        }`}
+      >
         <div
           ref={sceneFrameRef}
           data-testid="junction-scene-frame"
@@ -343,21 +352,29 @@ export function JunctionView({
             label={distanceText}
             reduceMotion={reduceMotion}
           />
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2 [@media(min-width:640px)_and_(min-height:541px)]:hidden">
-            <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-xl border border-white/25 bg-map-ink/70 px-1.5 py-1 text-white shadow-[0_4px_14px_rgba(0,0,0,.28)] backdrop-blur-md">
-              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-mercedes-accent text-accent-contrast">
-                <ManeuverIcon name={iconNameFor(candidate)} size={18} />
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-[9px] font-semibold uppercase leading-none tracking-[0.12em] text-mercedes-accent">
-                  {label}
-                  {exitLabel ? ` · ${exitLabel}` : ''}
-                </p>
-                <p className="mt-0.5 whitespace-nowrap text-[11px] font-bold leading-none text-white">
-                  {distanceText}
-                </p>
+          <div
+            className={`pointer-events-none absolute inset-x-0 z-20 flex items-start gap-2 p-2 [@media(min-width:640px)_and_(min-height:541px)]:hidden ${
+              fullscreen
+                ? 'bottom-2 top-auto justify-end'
+                : 'top-0 justify-between'
+            }`}
+          >
+            {!fullscreen ? (
+              <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-xl border border-white/25 bg-map-ink/70 px-1.5 py-1 text-white shadow-[0_4px_14px_rgba(0,0,0,.28)] backdrop-blur-md">
+                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-mercedes-accent text-accent-contrast">
+                  <ManeuverIcon name={iconNameFor(candidate)} size={18} />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[9px] font-semibold uppercase leading-none tracking-[0.12em] text-mercedes-accent">
+                    {label}
+                    {exitLabel ? ` · ${exitLabel}` : ''}
+                  </p>
+                  <p className="mt-0.5 whitespace-nowrap text-[11px] font-bold leading-none text-white">
+                    {distanceText}
+                  </p>
+                </div>
               </div>
-            </div>
+            ) : null}
             {renderActions(true)}
           </div>
           <div
@@ -367,7 +384,11 @@ export function JunctionView({
         </div>
 
         {candidate.kind === 'lanes' ? (
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-sm text-map-muted">
+          <div
+            className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-sm text-map-muted ${
+              fullscreen && !preview ? 'px-3 pb-2' : ''
+            }`}
+          >
             <span className="inline-flex items-center gap-2">
               <span
                 aria-hidden="true"
@@ -400,7 +421,11 @@ export function JunctionView({
         ) : null}
 
         {candidate.kind === 'tunnel' || candidate.kind === 'bridge' ? (
-          <p className="truncate text-center text-sm text-map-muted">
+          <p
+            className={`truncate text-center text-sm text-map-muted ${
+              fullscreen && !preview ? 'px-3 pb-2' : ''
+            }`}
+          >
             {candidate.surface?.name ||
               candidate.instruction ||
               (candidate.kind === 'tunnel'
