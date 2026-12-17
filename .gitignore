@@ -25,6 +25,10 @@ infra/volumes/snippets/*
 # WASM de Piper: se copian desde node_modules con apps/web/scripts/copy-piper-assets.mjs
 apps/web/public/piper/
 
+# Certificados locales para instalar la PWA en el celular
+infra/certs/
+apps/web/public/nortia-mobile-ca.crt
+
 # Datos de Valhalla: extracto OSM, tiles y bases auxiliares.
 infra/valhalla/custom_files/*
 !infra/valhalla/custom_files/.gitkeep

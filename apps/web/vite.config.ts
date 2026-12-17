@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -12,6 +15,31 @@ const valhallaProxy = {
     rewrite: (path: string) => path.replace(/^\/valhalla/, ''),
   },
 }
+
+// Supabase viaja por el mismo origen HTTPS en pruebas con celular para evitar
+// contenido mixto y CORS. `/sb/auth/v1/...` se reenvía a Kong sin el prefijo.
+const supabaseProxy = {
+  '/sb': {
+    target: 'http://localhost:8010',
+    changeOrigin: true,
+    ws: true,
+    rewrite: (path: string) => path.replace(/^\/sb/, ''),
+  },
+}
+
+const certsDir = resolve(
+  fileURLToPath(new URL('.', import.meta.url)),
+  '../../infra/certs',
+)
+const mobileHttps =
+  process.env.NORTIA_HTTPS === '1' && existsSync(resolve(certsDir, 'mobile.crt'))
+    ? {
+        key: readFileSync(resolve(certsDir, 'mobile.key')),
+        cert: readFileSync(resolve(certsDir, 'mobile.crt')),
+      }
+    : undefined
+
+const serverPort = Number(process.env.NORTIA_PORT ?? 5173)
 
 export default defineConfig({
   envDir: '../../',
@@ -100,13 +128,16 @@ export default defineConfig({
   },
   server: {
     host: true,
-    port: 5173,
+    port: serverPort,
     strictPort: true,
-    proxy: valhallaProxy,
+    https: mobileHttps,
+    proxy: { ...valhallaProxy, ...supabaseProxy },
   },
   preview: {
     host: true,
-    port: 5173,
-    proxy: valhallaProxy,
+    port: serverPort,
+    strictPort: true,
+    https: mobileHttps,
+    proxy: { ...valhallaProxy, ...supabaseProxy },
   },
 })

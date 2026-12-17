@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "pnpm --filter @nortia/web dev",
     "dev:admin": "pnpm --filter @nortia/admin dev",
+    "mobile:setup": "bash infra/scripts/mobile.sh setup",
+    "mobile:serve": "bash infra/scripts/mobile.sh serve",
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test",
     "test:e2e": "playwright test",
