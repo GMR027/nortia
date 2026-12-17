@@ -473,14 +473,14 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
       </div>
 
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-[calc(var(--nortia-safe-top)+0.75rem)] [@media(min-width:640px)_and_(min-height:541px)]:justify-start [@media(min-width:640px)_and_(min-height:541px)]:p-4"
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-2.5 pt-[calc(var(--nortia-safe-top)+0.5rem)] [@media(min-width:640px)_and_(min-height:541px)]:justify-start [@media(min-width:640px)_and_(min-height:541px)]:p-4"
         style={
           splitSideBySide
             ? { paddingRight: 'calc(34% + 1rem)' }
             : undefined
         }
       >
-        <div className="pointer-events-auto w-full max-w-xl">
+        <div className="pointer-events-auto w-full max-w-md [@media(min-width:640px)_and_(min-height:541px)]:max-w-xl">
           <NavigationPanel
             progress={progress}
             arrived={arrived}

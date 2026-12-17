@@ -68,7 +68,7 @@ export function NavigationBottomBar({
   const compassLabel = northUp ? t('followHeading') : t('faceNorth')
 
   return (
-    <footer className="shrink-0 border-t border-map-border bg-map-primary-strong/95 px-2.5 pb-[calc(var(--nortia-safe-bottom)+0.45rem)] pt-1.5 text-map-text shadow-panel backdrop-blur [@media(min-width:640px)_and_(min-height:541px)]:px-4 [@media(min-width:640px)_and_(min-height:541px)]:pb-[calc(var(--nortia-safe-bottom)+0.6rem)] [@media(min-width:640px)_and_(min-height:541px)]:pt-3 [@media(max-height:540px)]:pb-1 [@media(max-height:540px)]:pt-1">
+    <footer className="relative shrink-0 border-t border-map-border bg-map-primary-strong/95 px-2.5 pb-[calc(var(--nortia-safe-bottom)+0.35rem)] pt-1 text-map-text shadow-panel backdrop-blur [@media(min-width:640px)_and_(min-height:541px)]:px-4 [@media(min-width:640px)_and_(min-height:541px)]:pb-[calc(var(--nortia-safe-bottom)+0.6rem)] [@media(min-width:640px)_and_(min-height:541px)]:pt-3 [@media(max-height:540px)]:pb-1 [@media(max-height:540px)]:pt-1">
       <div className="mx-auto flex max-w-5xl flex-nowrap items-center gap-x-2 gap-y-2 [@media(min-width:640px)_and_(min-height:541px)]:flex-wrap [@media(min-width:640px)_and_(min-height:541px)]:gap-x-4">
         <div className="flex min-w-0 flex-nowrap items-center gap-x-2 gap-y-2 [@media(min-width:640px)_and_(min-height:541px)]:flex-wrap [@media(min-width:640px)_and_(min-height:541px)]:gap-x-4">
           <button
@@ -143,7 +143,7 @@ export function NavigationBottomBar({
               </p>
               <p className="whitespace-nowrap text-sm font-semibold leading-none tabular-nums [@media(min-width:640px)_and_(min-height:541px)]:mt-1 [@media(min-width:640px)_and_(min-height:541px)]:text-lg">
                 {eta}
-                <span className="ml-1 text-[10px] font-normal text-map-muted max-[439px]:hidden [@media(min-width:640px)_and_(min-height:541px)]:hidden">
+                <span className="ml-1 text-[10px] font-normal text-map-muted max-[439px]:hidden [@media(min-width:640px)_and_(min-height:541px)]:hidden [@media(max-height:540px)]:hidden">
                   · {durationText}
                 </span>
               </p>
@@ -202,12 +202,12 @@ export function NavigationBottomBar({
         </div>
       </div>
 
-      <div className="mx-auto mt-1 max-w-5xl text-center [@media(min-width:640px)_and_(min-height:541px)]:mt-2 [@media(max-height:540px)]:mt-0.5">
+      <div className="mx-auto mt-0.5 max-w-5xl text-center [@media(min-width:640px)_and_(min-height:541px)]:mt-2 [@media(max-height:540px)]:absolute [@media(max-height:540px)]:left-1/2 [@media(max-height:540px)]:top-1/2 [@media(max-height:540px)]:mt-0 [@media(max-height:540px)]:w-auto [@media(max-height:540px)]:-translate-x-1/2 [@media(max-height:540px)]:-translate-y-1/2">
         <a
           href="https://www.openstreetmap.org/copyright"
           target="_blank"
           rel="noreferrer noopener"
-          className="text-[10px] text-map-muted underline decoration-map-muted/40 underline-offset-2 hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [@media(min-width:640px)_and_(min-height:541px)]:text-xs"
+          className="text-[9px] text-map-muted underline decoration-map-muted/40 underline-offset-2 hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [@media(min-width:640px)_and_(min-height:541px)]:text-xs"
         >
           {t('legal:osmCredit')}
         </a>
