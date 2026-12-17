@@ -468,12 +468,12 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
         />
       }
     >
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 pt-[env(safe-area-inset-top)]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
         <RouteProgressBar progress={progress?.progress ?? 0} />
       </div>
 
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] [@media(min-width:640px)_and_(min-height:541px)]:justify-start [@media(min-width:640px)_and_(min-height:541px)]:p-4"
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-[calc(var(--nortia-safe-top)+0.75rem)] [@media(min-width:640px)_and_(min-height:541px)]:justify-start [@media(min-width:640px)_and_(min-height:541px)]:p-4"
         style={
           splitSideBySide
             ? { paddingRight: 'calc(34% + 1rem)' }

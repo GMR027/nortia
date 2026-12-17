@@ -68,7 +68,7 @@ export function NavigationBottomBar({
   const compassLabel = northUp ? t('followHeading') : t('faceNorth')
 
   return (
-    <footer className="shrink-0 border-t border-map-border bg-map-primary-strong/95 px-2.5 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] pt-1.5 text-map-text shadow-panel backdrop-blur [@media(min-width:640px)_and_(min-height:541px)]:px-4 [@media(min-width:640px)_and_(min-height:541px)]:pb-[calc(env(safe-area-inset-bottom)+0.6rem)] [@media(min-width:640px)_and_(min-height:541px)]:pt-3 [@media(max-height:540px)]:pb-1 [@media(max-height:540px)]:pt-1">
+    <footer className="shrink-0 border-t border-map-border bg-map-primary-strong/95 px-2.5 pb-[calc(var(--nortia-safe-bottom)+0.45rem)] pt-1.5 text-map-text shadow-panel backdrop-blur [@media(min-width:640px)_and_(min-height:541px)]:px-4 [@media(min-width:640px)_and_(min-height:541px)]:pb-[calc(var(--nortia-safe-bottom)+0.6rem)] [@media(min-width:640px)_and_(min-height:541px)]:pt-3 [@media(max-height:540px)]:pb-1 [@media(max-height:540px)]:pt-1">
       <div className="mx-auto flex max-w-5xl flex-nowrap items-center gap-x-2 gap-y-2 [@media(min-width:640px)_and_(min-height:541px)]:flex-wrap [@media(min-width:640px)_and_(min-height:541px)]:gap-x-4">
         <div className="flex min-w-0 flex-nowrap items-center gap-x-2 gap-y-2 [@media(min-width:640px)_and_(min-height:541px)]:flex-wrap [@media(min-width:640px)_and_(min-height:541px)]:gap-x-4">
           <button
@@ -125,7 +125,7 @@ export function NavigationBottomBar({
               <p className="sr-only text-xs font-medium leading-none text-map-muted [@media(min-width:640px)_and_(min-height:541px)]:not-sr-only">
                 {t('remaining')}
               </p>
-              <p className="text-sm font-semibold leading-none tabular-nums [@media(min-width:640px)_and_(min-height:541px)]:mt-1 [@media(min-width:640px)_and_(min-height:541px)]:text-lg">
+              <p className="whitespace-nowrap text-sm font-semibold leading-none tabular-nums [@media(min-width:640px)_and_(min-height:541px)]:mt-1 [@media(min-width:640px)_and_(min-height:541px)]:text-lg">
                 {distance.value} {distanceUnit}
               </p>
             </div>
@@ -143,7 +143,7 @@ export function NavigationBottomBar({
               </p>
               <p className="whitespace-nowrap text-sm font-semibold leading-none tabular-nums [@media(min-width:640px)_and_(min-height:541px)]:mt-1 [@media(min-width:640px)_and_(min-height:541px)]:text-lg">
                 {eta}
-                <span className="ml-1 text-[10px] font-normal text-map-muted [@media(min-width:640px)_and_(min-height:541px)]:hidden">
+                <span className="ml-1 text-[10px] font-normal text-map-muted max-[439px]:hidden [@media(min-width:640px)_and_(min-height:541px)]:hidden">
                   · {durationText}
                 </span>
               </p>

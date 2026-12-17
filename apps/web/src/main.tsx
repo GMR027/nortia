@@ -10,6 +10,10 @@ import { registerTerrainProtocol } from './features/map/terrainTiles'
 import { registerOfflineServiceWorker } from './features/offline/serviceWorker'
 import { initInstallPrompt } from './features/pwa/useInstallPrompt'
 
+if (/NortiaAndroid\//.test(navigator.userAgent)) {
+  document.documentElement.dataset.nativeShell = 'true'
+}
+
 registerOfflineProtocol()
 registerTerrainProtocol()
 registerOfflineServiceWorker()

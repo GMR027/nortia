@@ -15,10 +15,10 @@ export function RouteProgressBar({ progress }: RouteProgressBarProps) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={value}
-      className="h-1.5 w-full bg-map-border/70"
+      className="h-1 w-full bg-transparent"
     >
       <div
-        className="h-full bg-mercedes-accent transition-[width] duration-500 motion-reduce:transition-none"
+        className="h-full rounded-r-full bg-mercedes-accent shadow-[0_0_8px_rgba(242,194,0,.65)] transition-[width] duration-500 motion-reduce:transition-none"
         style={{ width: `${value}%` }}
       />
     </div>

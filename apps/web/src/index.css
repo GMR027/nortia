@@ -3,6 +3,17 @@
 @config "../tailwind.config.ts";
 @plugin "@tailwindcss/typography";
 
+:root {
+  --nortia-safe-top: env(safe-area-inset-top, 0px);
+  --nortia-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* El APK Android ya aplica las barras del sistema; no duplicar el inset. */
+html[data-native-shell='true'] {
+  --nortia-safe-top: 0px;
+  --nortia-safe-bottom: 0px;
+}
+
 /* Markdown del changelog de versiones. */
 .changelog > :first-child {
   margin-top: 0;
