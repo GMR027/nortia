@@ -20,11 +20,14 @@ test('mapa: estilos, 3D, créditos, click y preferencias de invitado', async ({ 
   })
 
   await page.goto('/map')
-  await expect(page.getByRole('heading', { name: 'Nortia está despegando 🚀' })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Guardar lugar' }),
+  ).toBeVisible()
   await expect(page.locator('.maplibregl-canvas')).toBeVisible()
   await expect(
     page.getByRole('link', { name: '© OpenStreetMap contributors' }),
   ).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Créditos' })).toHaveCount(0)
 
   const canvas = await page.locator('.maplibregl-canvas').boundingBox()
   expect(canvas?.height ?? 0).toBeGreaterThan(700)
@@ -42,25 +45,6 @@ test('mapa: estilos, 3D, créditos, click y preferencias de invitado', async ({ 
   await expect(page.getByText('Punto seleccionado')).toBeVisible()
   await page.getByRole('button', { name: 'Cerrar punto' }).click()
   await expect(page.getByText('Punto seleccionado')).toBeHidden()
-
-  await page.getByRole('button', { name: 'Créditos' }).click()
-  const credits = page.getByRole('dialog')
-  await expect(credits.getByRole('heading', { name: 'Créditos' })).toBeVisible()
-  for (const name of [
-    'Datos del mapa: OpenStreetMap',
-    'Lugares: Overpass API (OpenStreetMap)',
-    /OpenFreeMap/,
-    /Sentinel-2/,
-    /AWS Terrain/,
-    /Valhalla/,
-    /Nominatim/,
-    /Wikipedia/,
-    /Piper/,
-  ]) {
-    await expect(credits.getByRole('link', { name })).toBeVisible()
-  }
-  await credits.getByRole('button', { name: 'Volver al mapa' }).click()
-  await expect(credits).toBeHidden()
 
   await page.getByRole('button', { name: 'Volver al norte' }).click()
   await page.getByRole('button', { name: 'Acercar el mapa' }).click()

@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Bell,
+  Bookmark,
   Car,
   Gauge,
   Globe,
@@ -17,6 +18,7 @@ import {
   MapPin,
   Menu,
   Navigation,
+  Route,
   Scale,
   Settings,
   Shield,
@@ -46,6 +48,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       { to: '/settings/profile', key: 'navProfile', icon: User },
       { to: '/settings/security', key: 'navSecurity', icon: Shield },
       { to: '/settings/notifications', key: 'navNotifications', icon: Bell },
+    ],
+  },
+  {
+    key: 'sidebarContent',
+    links: [
+      { to: '/places', key: 'navPlaces', icon: Bookmark },
+      { to: '/tracks', key: 'navTracks', icon: Route },
     ],
   },
   {

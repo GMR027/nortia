@@ -127,7 +127,7 @@ test('un invitado ve el mapa y recibe el aviso para crear cuenta', async ({ page
 
   await page.goto('/map')
   await expect(
-    page.getByRole('heading', { name: 'Nortia está despegando 🚀' }),
+    page.getByRole('button', { name: 'Guardar lugar' }),
   ).toBeVisible()
   await expect(page.getByRole('link', { name: 'Entrar' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Crear cuenta' })).toBeVisible()
@@ -215,7 +215,7 @@ test('registro completo: verificación, onboarding y mapa', async ({ page }) => 
 
     await expect(page).toHaveURL(/\/map$/, { timeout: 30_000 })
     await expect(
-      page.getByRole('heading', { name: 'Nortia está despegando 🚀' }),
+      page.getByRole('button', { name: 'Guardar lugar' }),
     ).toBeVisible()
     await expect(page.getByText(/^Hola,/)).toBeVisible()
 

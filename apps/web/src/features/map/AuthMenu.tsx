@@ -12,13 +12,16 @@ export function AuthMenu() {
 
   if (isGuest) {
     return (
-      <div className="flex w-full items-center justify-end gap-0.5">
-        <Link to="/login" className={ghostLinkClass}>
+      <div className="grid w-full grid-cols-2 gap-2">
+        <Link
+          to="/login"
+          className="inline-flex min-h-12 items-center justify-center rounded-xl border border-map-border bg-map-primary px-4 text-sm font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
           {t('authSignIn')}
         </Link>
         <Link
           to="/register"
-          className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4 transition-colors hover:decoration-mercedes-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="inline-flex min-h-12 items-center justify-center rounded-xl bg-mercedes-accent px-4 text-sm font-semibold text-accent-contrast shadow-sm transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           {t('authSignUp')}
         </Link>

@@ -145,10 +145,16 @@ test('ajustes: shell, todas las secciones y menú móvil', async ({ page }) => {
       name: 'Secciones de ajustes',
     })
     await expect(sidebar).toBeVisible()
-    await expect(sidebar.getByRole('link')).toHaveCount(SECTIONS.length + 1)
+    await expect(sidebar.getByRole('link')).toHaveCount(SECTIONS.length + 3)
     await expect(
       sidebar.getByRole('link', { name: 'Soporte', exact: true }),
     ).toHaveAttribute('href', '/support')
+    await expect(
+      sidebar.getByRole('link', { name: 'Mis lugares', exact: true }),
+    ).toHaveAttribute('href', '/places')
+    await expect(
+      sidebar.getByRole('link', { name: 'Recorridos', exact: true }),
+    ).toHaveAttribute('href', '/tracks')
 
     for (const [linkName, heading] of SECTIONS) {
       await sidebar.getByRole('link', { name: linkName, exact: true }).click()

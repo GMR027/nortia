@@ -82,7 +82,12 @@ test('lugares: crear con dos fotos, editar, reportar y borrar', async ({ page })
     })
 
     await login(page, email)
-    await page.getByRole('link', { name: 'Mis lugares' }).click()
+    await page.getByRole('link', { name: 'Ajustes' }).click()
+    await expect(page).toHaveURL(/\/settings\/profile$/)
+    await page
+      .getByRole('navigation', { name: 'Secciones de ajustes' })
+      .getByRole('link', { name: 'Mis lugares', exact: true })
+      .click()
     await expect(page).toHaveURL(/\/places$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Mis lugares' })).toBeVisible()
 

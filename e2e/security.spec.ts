@@ -59,7 +59,9 @@ test('recuperación completa: enlace de Mailhog y nueva contraseña', async ({ p
     await page.getByLabel('Contraseña', { exact: true }).fill(newPassword)
     await page.getByRole('button', { name: 'Entrar', exact: true }).click()
     await expect(page).toHaveURL(/\/map$/, { timeout: 30_000 })
-    await expect(page.getByRole('heading', { name: 'Nortia está despegando 🚀' })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Guardar lugar' }),
+    ).toBeVisible()
   } finally {
     if (userId) await deleteUser(userId)
     await clearMailFor(email)
