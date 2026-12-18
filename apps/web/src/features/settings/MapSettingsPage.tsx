@@ -4,7 +4,7 @@ import { FormAlert } from '../auth/FormAlert'
 import { BrandLogo } from '../../components/BrandLogo'
 import {
   useMapPreferences,
-  type MapStyleName,
+  type MapStylePreference,
 } from '../map/MapPreferencesContext'
 import {
   MAP_MARKER_SIZE_MAX,
@@ -22,11 +22,17 @@ const primaryButtonClass =
   'min-h-12 rounded-lg bg-mercedes-accent px-5 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60'
 
 const styles: Array<{
-  value: MapStyleName
+  value: MapStylePreference
   titleKey: string
   bodyKey: string
   preview: string
 }> = [
+  {
+    value: 'auto',
+    titleKey: 'mapStyleAuto',
+    bodyKey: 'mapStyleAutoBody',
+    preview: 'linear-gradient(135deg, #e8e6df 0 42%, #a8c5d4 42% 52%, #0b1a2b 52% 76%, #12364b 76% 86%, #5c7186 86%)',
+  },
   {
     value: 'mercedes',
     titleKey: 'mapStyleMercedes',
@@ -56,7 +62,8 @@ export function MapSettingsPage() {
     reason: immersiveReason,
     preferred: immersivePreferred,
   } = useImmersive3D()
-  const [selectedStyle, setSelectedStyle] = useState<MapStyleName>(mapStyle)
+  const [selectedStyle, setSelectedStyle] =
+    useState<MapStylePreference>(mapStyle)
   const [selectedMarkerSize, setSelectedMarkerSize] = useState(markerSize)
   const [relief, setRelief] = useState(hillshade)
   const [immersive3D, setImmersive3D] = useState(immersivePreferred)
@@ -132,7 +139,7 @@ export function MapSettingsPage() {
             </p>
 
             <div
-              className="mt-5 grid gap-3 sm:grid-cols-3"
+              className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
               role="group"
               aria-label={t('settings:mapStyleTitle')}
             >

@@ -250,7 +250,7 @@ export function NavigationMap({
   const onUserMoveRef = useRef(onUserMove)
   const onViewChangeRef = useRef(onViewChange)
   const [map, setMap] = useState<MapLibreMap | null>(null)
-  const { mapStyle } = useMapPreferences()
+  const { resolvedMapStyle: mapStyle } = useMapPreferences()
   const { enabled: immersive3D } = useImmersive3D()
   // El marcador vive en una capa HTML que no gira con el mapa. Convierte el
   // rumbo GPS a orientación de pantalla para que coincida con la calle vertical.

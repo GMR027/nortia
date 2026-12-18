@@ -15,12 +15,15 @@ import {
   MAP_MARKER_SIZE_DEFAULT,
   normalizeMapMarkerSize,
 } from './markerSize'
+import { resolveMapStyle } from './mapStyleSchedule'
 
 export const MAP_STYLES = ['mercedes', 'dark', 'satellite'] as const
 export type MapStyleName = (typeof MAP_STYLES)[number]
+export const MAP_STYLE_PREFERENCES = ['auto', ...MAP_STYLES] as const
+export type MapStylePreference = (typeof MAP_STYLE_PREFERENCES)[number]
 
 export type MapPreferences = {
-  mapStyle: MapStyleName
+  mapStyle: MapStylePreference
   hillshade: boolean
   is3D: boolean
   immersive3D: boolean
@@ -29,13 +32,15 @@ export type MapPreferences = {
 }
 
 type MapPreferencesContextValue = MapPreferences & {
+  /** Estilo realmente aplicado (resuelve `auto` según la hora local). */
+  resolvedMapStyle: MapStyleName
   updatePreferences: (patch: Partial<MapPreferences>) => Promise<boolean>
 }
 
 const STORAGE_KEY = 'nortia.map.preferences'
 
 const DEFAULTS: MapPreferences = {
-  mapStyle: 'mercedes',
+  mapStyle: 'auto',
   hillshade: false,
   is3D: false,
   immersive3D: false,
@@ -65,8 +70,10 @@ function readGuestPreferences(): MapPreferences {
     if (!raw) return DEFAULTS
     const parsed = JSON.parse(raw) as Partial<MapPreferences>
     return {
-      mapStyle: MAP_STYLES.includes(parsed.mapStyle as MapStyleName)
-        ? (parsed.mapStyle as MapStyleName)
+      mapStyle: MAP_STYLE_PREFERENCES.includes(
+        parsed.mapStyle as MapStylePreference,
+      )
+        ? (parsed.mapStyle as MapStylePreference)
         : DEFAULTS.mapStyle,
       hillshade: Boolean(parsed.hillshade),
       is3D: Boolean(parsed.is3D),
@@ -89,8 +96,19 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState<MapPreferences>(() =>
     readGuestPreferences(),
   )
+  const [clock, setClock] = useState(() => Date.now())
   const preferencesRef = useRef(preferences)
   const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve())
+
+  useEffect(() => {
+    const update = () => setClock(Date.now())
+    const timer = window.setInterval(update, 60_000)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [])
 
   const commitPreferences = useCallback((next: MapPreferences) => {
     preferencesRef.current = next
@@ -124,8 +142,10 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
           return
         }
 
-        const mapStyle = MAP_STYLES.includes(data.map_style as MapStyleName)
-          ? (data.map_style as MapStyleName)
+        const mapStyle = MAP_STYLE_PREFERENCES.includes(
+          data.map_style as MapStylePreference,
+        )
+          ? (data.map_style as MapStylePreference)
           : DEFAULTS.mapStyle
 
         commitPreferences({
@@ -178,9 +198,14 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
     [commitPreferences, user],
   )
 
+  const resolvedMapStyle = useMemo(
+    () => resolveMapStyle(preferences.mapStyle, new Date(clock)),
+    [clock, preferences.mapStyle],
+  )
+
   const value = useMemo<MapPreferencesContextValue>(
-    () => ({ ...preferences, updatePreferences }),
-    [preferences, updatePreferences],
+    () => ({ ...preferences, resolvedMapStyle, updatePreferences }),
+    [preferences, resolvedMapStyle, updatePreferences],
   )
 
   return (

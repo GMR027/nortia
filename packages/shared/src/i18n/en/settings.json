@@ -145,6 +145,8 @@
   "mapSubtitle": "Choose how you want to see streets and terrain.",
   "mapStyleTitle": "Map style",
   "mapStyleBody": "The style is saved to your account and you can also change it from the map.",
+  "mapStyleAuto": "Automatic",
+  "mapStyleAutoBody": "Switches between Nortia Design and dark mode based on local time.",
   "mapStyleMercedes": "Nortia Design",
   "mapStyleMercedesBody": "Light, calm and with the yellow route. It is the recommended style.",
   "mapStyleDark": "Night",

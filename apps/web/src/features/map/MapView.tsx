@@ -17,7 +17,6 @@ import { applyImmersive3DStyle } from './immersiveStyle'
 import { useImmersive3D } from './useImmersive3D'
 import {
   useMapPreferences,
-  type MapPreferences,
   type MapStyleName,
 } from './MapPreferencesContext'
 
@@ -29,10 +28,12 @@ const styles: Record<MapStyleName, StyleSpecification> = {
   satellite: satelliteStyle as unknown as StyleSpecification,
 }
 
-type VisualPreferences = Pick<
-  MapPreferences,
-  'mapStyle' | 'hillshade' | 'is3D' | 'immersive3D'
->
+type VisualPreferences = {
+  mapStyle: MapStyleName
+  hillshade: boolean
+  is3D: boolean
+  immersive3D: boolean
+}
 
 function applyPreferences(map: MapLibreMap, preferences: VisualPreferences) {
   try {
@@ -92,7 +93,7 @@ export function MapView() {
   const onlineRef = useRef(online)
   const { setMap, selectedPoint, setSelectedPoint, clickInterceptorRef } =
     useMap()
-  const { mapStyle, hillshade, is3D } = useMapPreferences()
+  const { resolvedMapStyle: mapStyle, hillshade, is3D } = useMapPreferences()
   const { enabled: immersive3D } = useImmersive3D()
   const { t } = useTranslation('map')
 

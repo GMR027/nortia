@@ -229,7 +229,7 @@ function applyRoute(
 
 export function RouteLayer() {
   const { map } = useMap()
-  const { mapStyle } = useMapPreferences()
+  const { resolvedMapStyle: mapStyle } = useMapPreferences()
   const { candidates, selectedIndex, mode, slots } = useRoutePlanner()
 
   useEffect(() => {

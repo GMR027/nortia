@@ -168,7 +168,7 @@ function addLayers(
 
 export function POILayer() {
   const { map, setSelectedPoint } = useMap()
-  const { mapStyle, markerSize } = useMapPreferences()
+  const { resolvedMapStyle: mapStyle, markerSize } = useMapPreferences()
   const { pois, categories, selectedPOI, setSelectedPOI, profile } = usePOI()
 
   useEffect(() => {

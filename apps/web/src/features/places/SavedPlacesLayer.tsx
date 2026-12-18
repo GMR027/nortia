@@ -63,7 +63,7 @@ function addLayer(map: MapLibreMap, markerSize: number) {
 
 export function SavedPlacesLayer() {
   const { map } = useMap()
-  const { mapStyle, markerSize } = useMapPreferences()
+  const { resolvedMapStyle: mapStyle, markerSize } = useMapPreferences()
   const { data: places = [] } = useSavedPlaces()
   const { drafts } = useOfflinePlaces()
   const navigate = useNavigate()

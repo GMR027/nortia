@@ -30,7 +30,7 @@ test('mapa: estilos, 3D, créditos, click y preferencias de invitado', async ({ 
   expect(canvas?.height ?? 0).toBeGreaterThan(700)
 
   const styleSelect = page.getByRole('combobox', { name: 'Estilo del mapa' })
-  await expect(styleSelect).toHaveValue('mercedes')
+  await expect(styleSelect).toHaveValue('auto')
 
   await styleSelect.selectOption('dark')
   await expect(styleSelect).toHaveValue('dark')

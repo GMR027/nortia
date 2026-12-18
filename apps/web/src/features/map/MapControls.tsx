@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { usePOI } from '../pois/POIContext'
 import { useMap } from './MapContext'
 import { useImmersive3D } from './useImmersive3D'
-import { useMapPreferences, type MapStyleName } from './MapPreferencesContext'
+import {
+  useMapPreferences,
+  type MapStylePreference,
+} from './MapPreferencesContext'
 
 const controlButtonClass =
   'grid min-h-12 min-w-12 place-items-center rounded-xl border border-map-border bg-map-primary-strong/95 px-2 text-base font-semibold text-map-text shadow-panel backdrop-blur transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50'
@@ -27,7 +30,8 @@ export function MapControls({ compact = false }: { compact?: boolean }) {
     }
   }, [map])
 
-  const styleOptions: Array<{ value: MapStyleName; label: string }> = [
+  const styleOptions: Array<{ value: MapStylePreference; label: string }> = [
+    { value: 'auto', label: t('map:styleAuto') },
     { value: 'mercedes', label: t('map:styleMercedes') },
     { value: 'dark', label: t('map:styleDark') },
     { value: 'satellite', label: t('map:styleSatellite') },
@@ -111,7 +115,9 @@ export function MapControls({ compact = false }: { compact?: boolean }) {
         <select
           value={mapStyle}
           onChange={(event) =>
-            void updatePreferences({ mapStyle: event.target.value as MapStyleName })
+            void updatePreferences({
+              mapStyle: event.target.value as MapStylePreference,
+            })
           }
           className="min-h-11 bg-transparent px-1 text-base font-semibold text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           aria-label={t('map:styleLabel')}
