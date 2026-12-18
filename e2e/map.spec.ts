@@ -29,42 +29,14 @@ test('mapa: estilos, 3D, créditos, click y preferencias de invitado', async ({ 
   const canvas = await page.locator('.maplibregl-canvas').boundingBox()
   expect(canvas?.height ?? 0).toBeGreaterThan(700)
 
-  const styleSelect = page.getByRole('combobox', { name: 'Estilo del mapa' })
-  await expect(styleSelect).toHaveValue('auto')
-
-  await styleSelect.selectOption('dark')
-  await expect(styleSelect).toHaveValue('dark')
-  await expect
-    .poll(async () =>
-      page.evaluate(() => JSON.parse(localStorage.getItem('nortia.map.preferences') ?? '{}').mapStyle),
-    )
-    .toBe('dark')
-
-  await styleSelect.selectOption('satellite')
-  await expect(styleSelect).toHaveValue('satellite')
   await expect(
-    page.getByRole('link', { name: 'Sentinel-2 cloudless · EOX' }),
+    page.getByRole('combobox', { name: 'Estilo del mapa' }),
   ).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Ver en 3D' }).click()
   await expect(page.getByRole('button', { name: 'Volver a 2D' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('button', { name: 'Volver a 2D' })).toBeVisible()
-  await expect(styleSelect).toHaveValue('satellite')
-  await expect
-    .poll(
-      async () =>
-        page.evaluate(() => {
-          const map = (
-            window as unknown as {
-              __nortiaMap?: { getTerrain: () => unknown }
-            }
-          ).__nortiaMap
-          return map ? map.getTerrain() === null : null
-        }),
-      { timeout: 20_000 },
-    )
-    .toBe(true)
 
   await page.mouse.click(200, 560)
   await expect(page.getByText('Punto seleccionado')).toBeVisible()
@@ -153,8 +125,25 @@ test('mapa: Ajustes guarda estilo, tamaño de marcadores, relieve y 3D en la cue
     expect(Number(settings[0].map_marker_size)).toBe(1.5)
 
     await page.goto('/map')
-    const styleSelect = page.getByRole('combobox', { name: 'Estilo del mapa' })
-    await expect(styleSelect).toHaveValue('dark')
+    await expect(
+      page.getByRole('combobox', { name: 'Estilo del mapa' }),
+    ).toHaveCount(0)
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() => {
+            const map = (
+              window as unknown as {
+                __nortiaMap?: {
+                  getPaintProperty: (id: string, property: string) => unknown
+                }
+              }
+            ).__nortiaMap
+            return map?.getPaintProperty('background', 'background-color') ?? null
+          }),
+        { timeout: 20_000 },
+      )
+      .toBe('#051425')
 
     await expect
       .poll(

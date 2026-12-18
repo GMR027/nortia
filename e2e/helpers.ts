@@ -264,6 +264,28 @@ export async function promoteAdmin(
   }
 }
 
+export async function setMapStyle(
+  userId: string,
+  style: 'auto' | 'mercedes' | 'dark' | 'satellite',
+): Promise<void> {
+  const env = readEnv()
+  const baseUrl = env.SUPABASE_URL
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SERVICE_ROLE_KEY
+
+  if (!baseUrl || !serviceKey) return
+
+  await fetch(`${baseUrl}/rest/v1/user_settings?user_id=eq.${userId}`, {
+    method: 'PATCH',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=minimal',
+    },
+    body: JSON.stringify({ map_style: style }),
+  })
+}
+
 export async function setPerformanceMode(
   userId: string,
   mode: 'auto' | 'fast' | 'detailed',

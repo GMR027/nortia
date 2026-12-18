@@ -4,6 +4,7 @@ import {
   deleteUser,
   getOfflineDownload,
   getOfflineRegion,
+  setMapStyle,
   setPerformanceMode,
 } from './helpers'
 
@@ -45,6 +46,7 @@ test('mapas offline: descarga una región y la usa sin internet', async ({
   const email = `offline-download-${Date.now()}@nortia.local`
   const userId = await createConfirmedUser(email, PASSWORD)
   const region = await getOfflineRegion('centro-la-paz')
+  await setMapStyle(userId, 'satellite')
 
   try {
     await login(page, email, { serviceWorker: true })
@@ -141,7 +143,6 @@ test('mapas offline: descarga una región y la usa sin internet', async ({
       )
       .toBe('nortia://glyph/{fontstack}/{range}.pbf')
 
-    await page.getByLabel('Estilo del mapa').selectOption('satellite')
     await expect
       .poll(
         async () =>
