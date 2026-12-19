@@ -1,0 +1,65 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nortia-db-migrate
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "5"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 8
+  template:
+    metadata:
+      labels:
+        app: nortia-db-migrate
+    spec:
+      restartPolicy: OnFailure
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      containers:
+        - name: migrate
+          image: supabase/postgres:17.6.1.136
+          command: ["bash", "/scripts/migrate.sh"]
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              value: {{ .Values.config.postgresDb | quote }}
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: SERVICE_ROLE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: SERVICE_ROLE_KEY
+          volumeMounts:
+            - name: migrations
+              mountPath: /migrations
+              readOnly: true
+            - name: backfill
+              mountPath: /sql/backfill.sql
+              subPath: backfill.sql
+              readOnly: true
+            - name: script
+              mountPath: /scripts/migrate.sh
+              subPath: migrate.sh
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: migrations
+          configMap:
+            name: nortia-migrations
+        - name: backfill
+          configMap:
+            name: nortia-backfill
+        - name: script
+          configMap:
+            name: nortia-migrate-script

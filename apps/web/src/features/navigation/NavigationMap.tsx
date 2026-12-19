@@ -8,13 +8,13 @@ import {
   type MapLibreEvent,
   type StyleSpecification,
 } from 'maplibre-gl'
-import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import {
   decodeValhallaShape,
   type ActiveTravelMode,
   type ValhallaTraceEdge,
   type ValhallaTrip,
 } from '@nortia/shared'
+import { MAPLIBRE_WORKER_URL } from '../map/maplibreWorker'
 import { INITIAL_VIEW } from '../../map/config'
 import { UserMarker } from '../marker/UserMarker'
 import { offlineStyleFor } from '../offline/styles'
@@ -22,6 +22,11 @@ import { setOfflineDebugStyle } from '../offline/protocol'
 import { useOnlineStatus } from '../offline/useOnlineStatus'
 import { useMapPreferences } from '../map/MapPreferencesContext'
 import { applyImmersive3DStyle } from '../map/immersiveStyle'
+import {
+  applyMapColorProfile,
+  mapColorProfileKey,
+  routeColorForProfile,
+} from '../map/mapStyleProfiles'
 import { useImmersive3D } from '../map/useImmersive3D'
 import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { ROUTE_COLORS } from '../routing/constants'
@@ -34,7 +39,7 @@ import mercedesStyle from '../map/styles/mercedes2013.json'
 import darkStyle from '../map/styles/dark.json'
 import satelliteStyle from '../map/styles/satellite.json'
 
-setWorkerUrl(maplibreWorkerUrl)
+setWorkerUrl(MAPLIBRE_WORKER_URL)
 
 const ROUTE_SOURCE_ID = 'route'
 const ROUTE_HIGHLIGHT_LAYER_ID = 'route-highlight'
@@ -250,7 +255,7 @@ export function NavigationMap({
   const onUserMoveRef = useRef(onUserMove)
   const onViewChangeRef = useRef(onViewChange)
   const [map, setMap] = useState<MapLibreMap | null>(null)
-  const { resolvedMapStyle: mapStyle } = useMapPreferences()
+  const { resolvedMapStyle: mapStyle, activeColorProfile } = useMapPreferences()
   const { enabled: immersive3D } = useImmersive3D()
   // El marcador vive en una capa HTML que no gira con el mapa. Convierte el
   // rumbo GPS a orientación de pantalla para que coincida con la calle vertical.
@@ -273,12 +278,14 @@ export function NavigationMap({
   const online = useOnlineStatus()
   const onlineRef = useRef(online)
   const mapStyleRef = useRef(mapStyle)
+  const colorProfileRef = useRef(activeColorProfile)
   const appliedStyleRef = useRef<string | null>(null)
 
   onUserMoveRef.current = onUserMove
   onViewChangeRef.current = onViewChange
   onlineRef.current = online
   mapStyleRef.current = mapStyle
+  colorProfileRef.current = activeColorProfile
 
   useEffect(() => {
     const container = containerRef.current
@@ -292,9 +299,10 @@ export function NavigationMap({
 
     const instance = new MapLibreMap({
       container,
-      style: initialOnline
-        ? styles[initialStyle]
-        : offlineStyleFor(initialStyle),
+      style: applyMapColorProfile(
+        initialOnline ? styles[initialStyle] : offlineStyleFor(initialStyle),
+        colorProfileRef.current,
+      ),
       center: start,
       zoom: 16,
       pitch: 45,
@@ -306,7 +314,7 @@ export function NavigationMap({
     })
 
     mapRef.current = instance
-    appliedStyleRef.current = `${initialStyle}:${initialOnline ? 'online' : 'offline'}`
+    appliedStyleRef.current = `${initialStyle}:${initialOnline ? 'online' : 'offline'}:${mapColorProfileKey(colorProfileRef.current)}`
     setOfflineDebugStyle(!initialOnline)
     setMap(instance)
 
@@ -373,15 +381,19 @@ export function NavigationMap({
   useEffect(() => {
     if (!map) return
 
-    const key = `${mapStyle}:${online ? 'online' : 'offline'}`
+    const key = `${mapStyle}:${online ? 'online' : 'offline'}:${mapColorProfileKey(activeColorProfile)}`
     if (appliedStyleRef.current === key) return
 
     appliedStyleRef.current = key
     setOfflineDebugStyle(!online)
-    map.setStyle(online ? styles[mapStyle] : offlineStyleFor(mapStyle), {
-      diff: false,
-    })
-  }, [map, mapStyle, online])
+    map.setStyle(
+      applyMapColorProfile(
+        online ? styles[mapStyle] : offlineStyleFor(mapStyle),
+        activeColorProfile,
+      ),
+      { diff: false },
+    )
+  }, [activeColorProfile, map, mapStyle, online])
 
   useEffect(() => {
     if (!map) return
@@ -405,7 +417,7 @@ export function NavigationMap({
     if (!map) return
 
     const applyStyle = () =>
-      applyImmersive3DStyle(map, mapStyle, immersive3D)
+      applyImmersive3DStyle(map, mapStyle, immersive3D, activeColorProfile)
 
     map.on('style.load', applyStyle)
     applyStyle()
@@ -413,7 +425,7 @@ export function NavigationMap({
     return () => {
       map.off('style.load', applyStyle)
     }
-  }, [immersive3D, map, mapStyle])
+  }, [activeColorProfile, immersive3D, map, mapStyle])
 
   useEffect(() => {
     if (!map) return
@@ -437,7 +449,7 @@ export function NavigationMap({
   useEffect(() => {
     if (!map) return
 
-    const color = ROUTE_COLORS[mode]
+    const color = routeColorForProfile(activeColorProfile) ?? ROUTE_COLORS[mode]
     const data = {
       type: 'FeatureCollection' as const,
       features: routeFeatures(trip, routeProgress, immersive3D),
@@ -482,7 +494,7 @@ export function NavigationMap({
     return () => {
       map.off('style.load', apply)
     }
-  }, [immersive3D, map, mode, routeProgress, trip])
+  }, [activeColorProfile, immersive3D, map, mode, routeProgress, trip])
 
   useEffect(() => {
     if (!map || !immersive3D || reduceMotion) return

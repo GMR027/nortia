@@ -163,6 +163,26 @@ begin
     select 1
     from information_schema.columns
     where table_schema = 'public'
+      and table_name = 'user_settings'
+      and column_name = 'map_color_profiles'
+  ) then
+    raise exception 'Falta user_settings.map_color_profiles. Aplica la migración 0046.';
+  end if;
+
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'user_settings'
+      and column_name = 'map_color_profile_id'
+  ) then
+    raise exception 'Falta user_settings.map_color_profile_id. Aplica la migración 0046.';
+  end if;
+
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
       and table_name = 'poi_categories'
       and column_name = 'osm_tags'
   ) then
@@ -702,10 +722,10 @@ begin
     select 1
     from pg_trigger
     where tgrelid = 'public.app_versions'::regclass
-      and tgname = 'app_versions_notify_insert'
+      and tgname = 'app_versions_notify_publish'
       and not tgisinternal
   ) then
-    raise exception 'Falta el aviso automático de versiones. Aplica la migración 0026.';
+    raise exception 'Falta el aviso automático de versiones. Aplica la migración 0044.';
   end if;
 
   if not exists (
@@ -722,6 +742,27 @@ begin
     select 1 from public.app_versions where version = '0.1.0'
   ) then
     raise exception 'Falta la versión inicial del changelog. Aplica la migración 0026.';
+  end if;
+
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'app_versions'
+      and column_name in (
+        'android_version_code', 'android_apk_path',
+        'android_apk_sha256', 'android_apk_size_bytes'
+      )
+  ) < 4 then
+    raise exception 'Faltan columnas Android en app_versions. Aplica la migración 0044.';
+  end if;
+
+  if not exists (
+    select 1 from public.global_settings
+    where key = 'min_supported_android_version_code'
+      and jsonb_typeof(value) = 'number'
+  ) then
+    raise exception 'Falta min_supported_android_version_code. Aplica la migración 0044.';
   end if;
 
   if not exists (
@@ -852,7 +893,7 @@ begin
 
   select string_agg(b, ', ')
   into missing_buckets
-  from unnest(array['avatars', 'place-photos', 'track-exports', 'user-exports', 'markers', '_support']) as b
+  from unnest(array['avatars', 'place-photos', 'track-exports', 'user-exports', 'markers', '_support', 'app-releases']) as b
   where not exists (
     select 1
     from storage.buckets
@@ -866,7 +907,7 @@ begin
   select string_agg(id, ', ')
   into wrong_buckets
   from storage.buckets
-  where id in ('avatars', 'place-photos', 'track-exports', 'user-exports', 'markers', '_support')
+  where id in ('avatars', 'place-photos', 'track-exports', 'user-exports', 'markers', '_support', 'app-releases')
     and (
       (id = 'avatars' and (public is not true or file_size_limit <> 512000))
       or (id = 'place-photos' and (public is not false or file_size_limit <> 2097152))
@@ -874,6 +915,7 @@ begin
       or (id = 'user-exports' and (public is not false or file_size_limit <> 104857600))
       or (id = 'markers' and (public is not false or file_size_limit <> 2097152))
       or (id = '_support' and (public is not false or file_size_limit <> 10485760))
+      or (id = 'app-releases' and (public is not true or file_size_limit <> 157286400))
     );
 
   if wrong_buckets is not null then
@@ -897,8 +939,8 @@ begin
     and tablename = 'objects'
     and policyname like 'nortia_%';
 
-  if storage_policy_count < 26 then
-    raise exception 'Faltan políticas de Storage: hay %, se esperan al menos 26.', storage_policy_count;
+  if storage_policy_count < 27 then
+    raise exception 'Faltan políticas de Storage: hay %, se esperan al menos 27.', storage_policy_count;
   end if;
 
   select count(*)
@@ -926,5 +968,5 @@ select
   (select count(*) from public.poi_categories) as categorias,
   (select count(*) from public.global_settings) as ajustes,
   (select count(*) from pg_tables where schemaname = 'public' and rowsecurity) as tablas_con_rls,
-  (select count(*) from storage.buckets where id in ('avatars', 'place-photos', 'track-exports', 'user-exports', 'markers', '_support')) as buckets,
+  (select count(*) from storage.buckets where id in ('avatars', 'place-photos', 'track-exports', 'user-exports', 'markers', '_support', 'app-releases')) as buckets,
   (select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname like 'nortia_%') as storage_policies;

@@ -195,7 +195,22 @@
       "publish": "Publish",
       "publishTitle": "Publish this version?",
       "publishBody": "Version {{version}} will become current and every account will be notified. This cannot be undone.",
-      "deleteBody": "The draft will be deleted. Published versions cannot be deleted."
+      "deleteBody": "The draft will be deleted. Published versions cannot be deleted.",
+      "androidTitle": "Android updater",
+      "androidHelp": "APKs are published with the release script. Here you can review their metadata and adjust the minimum version that can keep using the app without updating.",
+      "androidVersionCode": "versionCode",
+      "androidApk": "APK",
+      "androidNoApk": "No Android APK",
+      "androidSize": "Size",
+      "androidHash": "SHA-256",
+      "androidMinLabel": "Minimum supported versionCode",
+      "androidMinHint": "Must be a positive integer. Apps with a lower versionCode will be required to update.",
+      "androidMinCurrent": "Current value: {{value}}",
+      "androidMinSave": "Save minimum",
+      "androidMinSaving": "Saving…",
+      "androidMinSaved": "Minimum threshold saved.",
+      "androidMinError": "Could not save the minimum threshold.",
+      "androidMinInvalid": "Enter an integer versionCode greater than zero."
     },
     "regions": {
       "help": "Only public regions are managed here. Private areas belong to each person.",

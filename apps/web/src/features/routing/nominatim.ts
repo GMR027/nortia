@@ -1,3 +1,8 @@
+export type GeocodeArea = {
+  city: string
+  state?: string
+}
+
 export type GeocodeResult = {
   id: string
   label: string
@@ -5,6 +10,7 @@ export type GeocodeResult = {
   lat: number
   lng: number
   type?: string
+  area?: GeocodeArea
 }
 
 export type GeocodeOptions = {
@@ -89,6 +95,47 @@ function cacheKey(
   ].join('|')
 }
 
+const LOCALITY_KEYS = [
+  'city',
+  'town',
+  'village',
+  'hamlet',
+  'municipality',
+] as const
+const REGION_KEYS = ['state', 'region', 'province', 'county'] as const
+
+function pickAddressPart(
+  address: Record<string, string>,
+  keys: readonly string[],
+): string | undefined {
+  for (const key of keys) {
+    const value = address[key]?.trim()
+    if (value) return value
+  }
+  return undefined
+}
+
+/**
+ * Resume la localidad y la región de una respuesta de Nominatim.
+ * Si ciudad y estado se llaman igual (p. ej. Ciudad de México), no los repite.
+ */
+export function areaFromAddress(
+  address: Record<string, string> | undefined,
+): GeocodeArea | undefined {
+  if (!address) return undefined
+
+  const locality = pickAddressPart(address, LOCALITY_KEYS)
+  const region = pickAddressPart(address, REGION_KEYS)
+
+  if (!locality) return region ? { city: region } : undefined
+  if (!region) return { city: locality }
+  if (locality.toLowerCase() === region.toLowerCase()) {
+    return { city: locality }
+  }
+
+  return { city: locality, state: region }
+}
+
 function addressDetail(address: Record<string, string> | undefined): string | undefined {
   if (!address) return undefined
 
@@ -122,6 +169,7 @@ function mapResult(item: NominatimItem, query: string): GeocodeResult | null {
   const detail =
     addressDetail(item.address) ||
     item.display_name?.split(',').slice(1).join(',').trim() || undefined
+  const area = areaFromAddress(item.address)
 
   return {
     id: String(item.place_id ?? `${item.osm_type ?? 'osm'}/${item.osm_id ?? label}`),
@@ -130,6 +178,7 @@ function mapResult(item: NominatimItem, query: string): GeocodeResult | null {
     lat,
     lng,
     ...(item.type ? { type: item.type } : {}),
+    ...(area ? { area } : {}),
   }
 }
 

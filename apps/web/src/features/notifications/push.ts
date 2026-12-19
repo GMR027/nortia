@@ -4,6 +4,7 @@ import {
 } from './api'
 import { base64UrlToUint8Array } from './pushCodec'
 import { ensureServiceWorker } from '../offline/serviceWorker'
+import { isNativeAndroidShell } from '../../lib/environment'
 
 export type PushStatus = {
   supported: boolean
@@ -15,6 +16,7 @@ export type PushStatus = {
 }
 
 export function pushSupportAvailable(): boolean {
+  if (isNativeAndroidShell()) return false
   return (
     typeof window !== 'undefined' &&
     'Notification' in window &&

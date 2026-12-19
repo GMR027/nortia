@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { AuthError, Session, User } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
+import { isNativeAndroidShell } from '../../lib/environment'
 import { releasePushOnSignOut } from '../notifications/push'
 import type {
   AuthenticationLevel,
@@ -123,6 +124,13 @@ const EMPTY_SECURITY: SecurityState = {
   aal: null,
 }
 
+function authRedirectUrl(path: string): string {
+  const base = isNativeAndroidShell()
+    ? import.meta.env.VITE_WEB_URL?.trim() || window.location.origin
+    : window.location.origin
+  return `${base.replace(/\/+$/, '')}${path}`
+}
+
 async function fetchProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabase
     .from('profiles')
@@ -196,6 +204,21 @@ function clearStoredAuthSession() {
       window.localStorage.removeItem(key)
     }
   }
+}
+
+/**
+ * Comprueba contra Auth que el usuario de la sesión guardada siga existiendo.
+ * Si no hay red o la petición tarda, conserva la sesión para el modo offline.
+ */
+async function storedSessionIsValid(): Promise<boolean> {
+  const result = await withTimeout(supabase.auth.getUser(), 3_500, null)
+  if (!result) return true
+  if (!result.error) return Boolean(result.data.user)
+
+  const status = (result.error as { status?: number }).status
+  if (status === 401 || status === 403) return false
+  if (result.error.code === 'user_not_found') return false
+  return true
 }
 
 /**
@@ -286,7 +309,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setTimeout(() => resolve(null), 3_500)
         }),
       ])
-      await applySession(result?.data.session ?? null, active)
+      let storedSession = result?.data.session ?? null
+
+      if (storedSession && active && !(await storedSessionIsValid())) {
+        try {
+          await supabase.auth.signOut({ scope: 'local' })
+        } catch {
+          // Aunque falle el cierre remoto, limpiamos la sesión local.
+        }
+        clearStoredAuthSession()
+        storedSession = null
+      }
+
+      await applySession(storedSession, active)
       if (active) setLoading(false)
     }
 
@@ -425,7 +460,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const resetPassword = useCallback(async (email: string): Promise<SimpleResult> => {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: authRedirectUrl('/reset-password'),
     })
     return { error }
   }, [])
@@ -440,7 +475,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       type: 'signup',
       email,
       options: {
-        emailRedirectTo: `${window.location.origin}/verify`,
+        emailRedirectTo: authRedirectUrl('/verify'),
       },
     })
     return { error }

@@ -195,7 +195,22 @@
       "publish": "Publicar",
       "publishTitle": "¿Publicar esta versión?",
       "publishBody": "La versión {{version}} pasará a ser la actual y se avisará a todas las cuentas. Esta acción no se puede deshacer.",
-      "deleteBody": "Se eliminará el borrador. Las versiones publicadas no se pueden borrar."
+      "deleteBody": "Se eliminará el borrador. Las versiones publicadas no se pueden borrar.",
+      "androidTitle": "Actualizador Android",
+      "androidHelp": "Los APK se publican con el script de release. Aquí puedes revisar su metadata y ajustar la versión mínima que puede seguir usando la app sin actualizar.",
+      "androidVersionCode": "versionCode",
+      "androidApk": "APK",
+      "androidNoApk": "Sin APK Android",
+      "androidSize": "Tamaño",
+      "androidHash": "SHA-256",
+      "androidMinLabel": "versionCode mínimo soportado",
+      "androidMinHint": "Debe ser un entero positivo. Las apps con versionCode menor deberán actualizar.",
+      "androidMinCurrent": "Valor actual: {{value}}",
+      "androidMinSave": "Guardar mínimo",
+      "androidMinSaving": "Guardando…",
+      "androidMinSaved": "Umbral mínimo guardado.",
+      "androidMinError": "No se pudo guardar el umbral mínimo.",
+      "androidMinInvalid": "Escribe un versionCode entero mayor que cero."
     },
     "regions": {
       "help": "Solo se gestionan las regiones públicas. Las zonas privadas pertenecen a cada persona.",

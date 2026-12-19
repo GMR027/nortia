@@ -14,6 +14,7 @@ import { useImmersive3D } from '../map/useImmersive3D'
 import { createSavedPlaceIcon } from '../places/mapIcons'
 import { createPOIIconDataUrl } from '../pois/icons'
 import { SettingsToggle } from './SettingsUI'
+import { MapColorProfilesSection } from './MapColorProfilesSection'
 
 const SAVED_PREVIEW_ICON = createSavedPlaceIcon('favorite', 72)
 const POI_PREVIEW_ICON = createPOIIconDataUrl('fuel', 64)
@@ -176,6 +177,8 @@ export function MapSettingsPage() {
               })}
             </div>
           </section>
+
+          <MapColorProfilesSection />
 
           <section className="rounded-2xl border border-map-border bg-map-elevated p-5 shadow-panel sm:p-6">
             <h2 className="text-title font-semibold leading-tight">

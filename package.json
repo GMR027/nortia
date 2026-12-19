@@ -14,6 +14,7 @@
     "mobile:serve": "bash infra/scripts/mobile.sh serve",
     "android:apk": "bash infra/scripts/android.sh build",
     "android:install": "bash infra/scripts/android.sh install",
+    "android:publish": "bash infra/scripts/android.sh publish",
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test",
     "test:e2e": "playwright test",

@@ -23,6 +23,7 @@ function isSameOrigin(url: URL): boolean {
 function isPrivateApi(pathname: string): boolean {
   return (
     pathname.startsWith('/valhalla') ||
+    pathname.startsWith('/sb/') ||
     pathname.startsWith('/rest/') ||
     pathname.startsWith('/auth/') ||
     pathname.startsWith('/storage/') ||
@@ -77,6 +78,8 @@ if (!DEV) {
   registerRoute(
     new NavigationRoute(createHandlerBoundToURL('/index.html'), {
       denylist: [
+        /^\/sb(\/|\?|$)/,
+        /^\/verify\?/,
         /^\/rest\//,
         /^\/auth\//,
         /^\/storage\//,

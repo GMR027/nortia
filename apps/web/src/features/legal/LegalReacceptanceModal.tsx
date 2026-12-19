@@ -28,7 +28,7 @@ function formatDate(value: string, locale: string): string {
 export function LegalReacceptanceModal() {
   const { t } = useTranslation(['legal', 'common'])
   const { locale } = useLocale()
-  const { user, isVerified } = useAuth()
+  const { user, isVerified, profile } = useAuth()
   const { missing, loading, error } = useLegalCheck()
   const queryClient = useQueryClient()
   const location = useLocation()
@@ -40,7 +40,7 @@ export function LegalReacceptanceModal() {
 
   const onLegalPage = location.pathname.startsWith('/legal')
   const visible =
-    Boolean(user && isVerified) &&
+    Boolean(user && profile && isVerified) &&
     missing.length > 0 &&
     !loading &&
     !error &&

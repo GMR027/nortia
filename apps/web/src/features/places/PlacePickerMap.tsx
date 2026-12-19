@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { Map as MapLibreMap, Marker, setWorkerUrl } from 'maplibre-gl'
 import type { StyleSpecification } from 'maplibre-gl'
-import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import mercedesStyle from '../map/styles/mercedes2013.json'
+import { MAPLIBRE_WORKER_URL } from '../map/maplibreWorker'
 
-setWorkerUrl(maplibreWorkerUrl)
+setWorkerUrl(MAPLIBRE_WORKER_URL)
 
 type PlacePickerMapProps = {
   latitude: number

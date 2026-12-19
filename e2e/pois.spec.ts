@@ -485,11 +485,47 @@ test('lugares: al calcular ruta usa la ubicación actual como origen', async ({
   })
   await expect(placesButton).toContainText('2', { timeout: 20_000 })
 
+  // El mapa se centra en la ubicación actual; proyectamos la gasolinera para
+  // pulsarla aunque ya no quede en el centro de la pantalla.
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const map = (
+          window as unknown as {
+            __nortiaMap?: {
+              getCenter: () => { lat: number; lng: number }
+              isMoving?: () => boolean
+            }
+          }
+        ).__nortiaMap
+        if (!map || map.isMoving?.()) return Number.POSITIVE_INFINITY
+        const center = map.getCenter()
+        return Math.max(
+          Math.abs(center.lat - 24.15),
+          Math.abs(center.lng - -110.3),
+        )
+      }),
+    )
+    .toBeLessThan(0.001)
+
   const canvas = await page.locator('.maplibregl-canvas').boundingBox()
   expect(canvas).not.toBeNull()
+  const poiPoint = await page.evaluate(() => {
+    const map = (
+      window as unknown as {
+        __nortiaMap?: {
+          project: (coordinates: [number, number]) => { x: number; y: number }
+        }
+      }
+    ).__nortiaMap
+    if (!map) return null
+    const point = map.project([-110.3128, 24.1426])
+    return { x: point.x, y: point.y }
+  })
+  expect(poiPoint).not.toBeNull()
   await page.mouse.click(
-    (canvas?.x ?? 0) + (canvas?.width ?? 0) / 2,
-    (canvas?.y ?? 0) + (canvas?.height ?? 0) / 2,
+    (canvas?.x ?? 0) + (poiPoint?.x ?? 0),
+    (canvas?.y ?? 0) + (poiPoint?.y ?? 0),
   )
   await expect(
     page.getByRole('heading', { name: 'Gasolinera Centro' }),

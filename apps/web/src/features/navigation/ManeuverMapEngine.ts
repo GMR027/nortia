@@ -1,5 +1,5 @@
 import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl'
-import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import { MAPLIBRE_WORKER_URL } from '../map/maplibreWorker'
 import {
   buildProjectedManeuverScene,
   fitManeuverCamera,
@@ -8,7 +8,7 @@ import {
 } from './maneuverMap'
 import { buildManeuverStyle } from './maneuverStyle'
 
-setWorkerUrl(maplibreWorkerUrl)
+setWorkerUrl(MAPLIBRE_WORKER_URL)
 
 const MAX_RENDER_SIDE = 1000
 const PIXEL_RATIO = 2

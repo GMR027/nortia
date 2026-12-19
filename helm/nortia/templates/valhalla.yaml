@@ -1,0 +1,114 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: valhalla
+  labels:
+    app: valhalla
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: valhalla
+  template:
+    metadata:
+      labels:
+        app: valhalla
+    spec:
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      securityContext:
+        fsGroup: 1000
+      initContainers:
+        - name: prepare
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              mkdir -p /custom_files
+              if [ ! -f /custom_files/valhalla.json ]; then
+                cp /config/valhalla.json /custom_files/valhalla.json
+              fi
+              chown -R 1000:1000 /custom_files
+          volumeMounts:
+            - name: valhalla-data
+              mountPath: /custom_files
+            - name: valhalla-config
+              mountPath: /config/valhalla.json
+              subPath: valhalla.json
+              readOnly: true
+      containers:
+        - name: valhalla
+          image: {{ .Values.valhalla.image }}
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+          env:
+            - name: tile_urls
+              value: {{ .Values.valhalla.tileUrls | quote }}
+            - name: server_threads
+              value: {{ .Values.valhalla.serverThreads | quote }}
+            - name: build_admins
+              value: "True"
+            - name: build_time_zones
+              value: "True"
+            - name: build_elevation
+              value: "True"
+            - name: build_tar
+              value: "True"
+            - name: use_tiles_ignore_pbf
+              value: "True"
+            - name: use_default_speeds_config
+              value: "False"
+            - name: update_existing_config
+              value: "True"
+          ports:
+            - name: http
+              containerPort: 8002
+          startupProbe:
+            httpGet:
+              path: /status
+              port: 8002
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: 8002
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /status
+              port: 8002
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources: {{ toYaml .Values.resources.valhalla | nindent 12 }}
+          volumeMounts:
+            - name: valhalla-data
+              mountPath: /custom_files
+      volumes:
+        - name: valhalla-data
+          persistentVolumeClaim:
+            claimName: nortia-valhalla-data
+        - name: valhalla-config
+          configMap:
+            name: nortia-valhalla-config
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: valhalla
+  labels:
+    app: valhalla
+spec:
+  selector:
+    app: valhalla
+  ports:
+    - name: http
+      port: 8002
+      targetPort: 8002

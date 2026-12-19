@@ -1,0 +1,168 @@
+# ===========================================================================
+# values.yaml — configuración por defecto del despliegue de Nortia.
+#
+# Los secretos reales viven en values.local.yaml (ignorado por git).
+# ===========================================================================
+
+hosts:
+  web: nortia.iguzman.com.mx
+  # admin.nortia.iguzman.com.mx queda fuera del certificado universal de
+  # Cloudflare (comodín de un nivel); nortia-admin sí entra en *.iguzman.com.mx.
+  admin: nortia-admin.iguzman.com.mx
+
+urls:
+  site: https://nortia.iguzman.com.mx
+  apiExternal: https://nortia.iguzman.com.mx/sb
+  supabasePublic: https://nortia.iguzman.com.mx/sb
+  additionalRedirects: "https://nortia.iguzman.com.mx,https://nortia.iguzman.com.mx/**,https://nortia-admin.iguzman.com.mx,https://nortia-admin.iguzman.com.mx/**"
+  mailerExternalHosts: "nortia.iguzman.com.mx,nortia-admin.iguzman.com.mx"
+
+smtp:
+  host: smtp.ionos.com
+  port: "587"
+  adminEmail: donotreply@iguzman.com.mx
+  senderName: Nortia
+  maxFrequency: 30s
+  rateLimitEmails: "30"
+
+config:
+  postgresDb: postgres
+  postgresUser: supabase_admin
+  jwtExpiry: "3600"
+  jwtExp: "3600"
+  disableSignup: "false"
+  enableEmailSignup: "true"
+  enableEmailAutoconfirm: "false"
+  enableAnonymousUsers: "false"
+  mfaTotpEnabled: "true"
+  mfaRecoveryCodesEnabled: "true"
+  mfaRecoveryCodesCount: "8"
+  exportMaxBytes: "52428800"
+  storageFileSizeLimit: "157286400"
+  storageUploadExpiration: "7200"
+  dashboardUsername: nortia
+
+nodeSelector:
+  kubernetes.io/hostname: master
+
+web:
+  repository: gmr27/nortia
+  tag: "1"
+  pullPolicy: IfNotPresent
+  replicas: 1
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+functions:
+  repository: gmr27/nortia-functions
+  tag: "1"
+  pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+ingress:
+  className: public
+  clusterIssuer: letsencrypt-prod
+  proxyBodySize: 150m
+  proxyTimeout: "600"
+  tlsSecretName: nortia-cert
+
+persistence:
+  dbData:
+    size: 5Gi
+  dbConfig:
+    size: 1Gi
+  storage:
+    size: 5Gi
+  valhalla:
+    size: 5Gi
+
+resources:
+  db:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  auth:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  rest:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      cpu: 300m
+      memory: 192Mi
+  realtime:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+  storage:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  meta:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      cpu: 300m
+      memory: 192Mi
+  studio:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  kong:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  mailTemplates:
+    requests:
+      cpu: 10m
+      memory: 8Mi
+    limits:
+      cpu: 50m
+      memory: 32Mi
+  valhalla:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "2"
+      memory: 3Gi
+
+valhalla:
+  image: ghcr.io/valhalla/valhalla-scripted:3.9.3
+  tileUrls: https://download.openstreetmap.fr/extracts/north-america/mexico/baja_california_sur-latest.osm.pbf
+  serverThreads: "2"
+
+# Los secretos se rellenan desde values.local.yaml
+secrets: {}

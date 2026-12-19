@@ -1,4 +1,5 @@
 import { registerSW } from 'virtual:pwa-register'
+import { isNativeAndroidShell } from '../../lib/environment'
 
 let registrationPromise: Promise<ServiceWorkerRegistration | null> | null =
   null
@@ -42,6 +43,9 @@ async function sendShellUrls(
  * la app; en desarrollo solo si la URL lleva ?sw=1, para no interferir con HMR.
  */
 export function ensureServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  // En el APK los archivos viven dentro de la app; no queremos un service
+  // worker que pueda conservar una versión anterior tras actualizar el APK.
+  if (isNativeAndroidShell()) return Promise.resolve(null)
   if (!supported()) return Promise.resolve(null)
 
   if (!registrationPromise) {
@@ -62,6 +66,7 @@ export function ensureServiceWorker(): Promise<ServiceWorkerRegistration | null>
 }
 
 export function registerOfflineServiceWorker(): void {
+  if (isNativeAndroidShell()) return
   if (
     typeof navigator === 'undefined' ||
     !('serviceWorker' in navigator) ||

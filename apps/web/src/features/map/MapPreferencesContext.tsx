@@ -16,6 +16,10 @@ import {
   normalizeMapMarkerSize,
 } from './markerSize'
 import { resolveMapStyle } from './mapStyleSchedule'
+import {
+  normalizeMapColorProfileList,
+  type MapColorProfile,
+} from './mapStyleProfiles'
 
 export const MAP_STYLES = ['mercedes', 'dark', 'satellite'] as const
 export type MapStyleName = (typeof MAP_STYLES)[number]
@@ -24,6 +28,8 @@ export type MapStylePreference = (typeof MAP_STYLE_PREFERENCES)[number]
 
 export type MapPreferences = {
   mapStyle: MapStylePreference
+  colorProfiles: MapColorProfile[]
+  activeColorProfileId: string | null
   hillshade: boolean
   is3D: boolean
   immersive3D: boolean
@@ -32,8 +38,10 @@ export type MapPreferences = {
 }
 
 type MapPreferencesContextValue = MapPreferences & {
-  /** Estilo realmente aplicado (resuelve `auto` según la hora local). */
+  /** Estilo base realmente aplicado (resuelve `auto` y el perfil activo). */
   resolvedMapStyle: MapStyleName
+  /** Perfil de color activo, si existe y tiene un id válido. */
+  activeColorProfile: MapColorProfile | null
   updatePreferences: (patch: Partial<MapPreferences>) => Promise<boolean>
 }
 
@@ -41,6 +49,8 @@ const STORAGE_KEY = 'nortia.map.preferences'
 
 const DEFAULTS: MapPreferences = {
   mapStyle: 'auto',
+  colorProfiles: [],
+  activeColorProfileId: null,
   hillshade: false,
   is3D: false,
   immersive3D: false,
@@ -69,12 +79,24 @@ function readGuestPreferences(): MapPreferences {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return DEFAULTS
     const parsed = JSON.parse(raw) as Partial<MapPreferences>
+    const colorProfiles = normalizeMapColorProfileList(parsed.colorProfiles)
+    const storedActiveId =
+      typeof parsed.activeColorProfileId === 'string'
+        ? parsed.activeColorProfileId
+        : null
+    const activeColorProfileId = colorProfiles.some(
+      (profile) => profile.id === storedActiveId,
+    )
+      ? storedActiveId
+      : null
     return {
       mapStyle: MAP_STYLE_PREFERENCES.includes(
         parsed.mapStyle as MapStylePreference,
       )
         ? (parsed.mapStyle as MapStylePreference)
         : DEFAULTS.mapStyle,
+      colorProfiles,
+      activeColorProfileId,
       hillshade: Boolean(parsed.hillshade),
       is3D: Boolean(parsed.is3D),
       immersive3D: Boolean(parsed.immersive3D),
@@ -130,7 +152,7 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
     void supabase
       .from('user_settings')
       .select(
-        'map_style, map_hillshade, map_3d, map_3d_immersive, active_layers, map_marker_size',
+        'map_style, map_color_profiles, map_color_profile_id, map_hillshade, map_3d, map_3d_immersive, active_layers, map_marker_size',
       )
       .eq('user_id', user.id)
       .maybeSingle()
@@ -148,8 +170,22 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
           ? (data.map_style as MapStylePreference)
           : DEFAULTS.mapStyle
 
+        const colorProfiles = normalizeMapColorProfileList(
+          data.map_color_profiles,
+        )
+        const rawActiveId =
+          typeof data.map_color_profile_id === 'string'
+            ? data.map_color_profile_id
+            : null
+        const activeColorProfileId = colorProfiles.some(
+          (profile) => profile.id === rawActiveId,
+        )
+          ? rawActiveId
+          : null
         commitPreferences({
           mapStyle,
+          colorProfiles,
+          activeColorProfileId,
           hillshade: Boolean(data.map_hillshade),
           is3D: Boolean(data.map_3d),
           immersive3D: Boolean(data.map_3d_immersive),
@@ -176,6 +212,8 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
           {
             user_id: user.id,
             map_style: next.mapStyle,
+            map_color_profiles: next.colorProfiles,
+            map_color_profile_id: next.activeColorProfileId,
             map_hillshade: next.hillshade,
             map_3d: next.is3D,
             map_3d_immersive: next.immersive3D,
@@ -198,14 +236,30 @@ export function MapPreferencesProvider({ children }: { children: ReactNode }) {
     [commitPreferences, user],
   )
 
+  const activeColorProfile = useMemo(
+    () =>
+      preferences.colorProfiles.find(
+        (profile) => profile.id === preferences.activeColorProfileId,
+      ) ?? null,
+    [preferences.activeColorProfileId, preferences.colorProfiles],
+  )
+
   const resolvedMapStyle = useMemo(
-    () => resolveMapStyle(preferences.mapStyle, new Date(clock)),
-    [clock, preferences.mapStyle],
+    () =>
+      activeColorProfile
+        ? activeColorProfile.baseStyle
+        : resolveMapStyle(preferences.mapStyle, new Date(clock)),
+    [activeColorProfile, clock, preferences.mapStyle],
   )
 
   const value = useMemo<MapPreferencesContextValue>(
-    () => ({ ...preferences, resolvedMapStyle, updatePreferences }),
-    [preferences, resolvedMapStyle, updatePreferences],
+    () => ({
+      ...preferences,
+      resolvedMapStyle,
+      activeColorProfile,
+      updatePreferences,
+    }),
+    [preferences, resolvedMapStyle, activeColorProfile, updatePreferences],
   )
 
   return (

@@ -53,5 +53,6 @@
     "continue": "Continuar",
     "saving": "Guardando…",
     "saveError": "No pudimos guardar tus preferencias. Inténtalo de nuevo."
-  }
+  },
+  "delete": "Eliminar"
 }

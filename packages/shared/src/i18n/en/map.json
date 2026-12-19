@@ -7,6 +7,8 @@
   "subtitle": "{{city}}, {{state}}. Explore the map at your own pace.",
   "ariaLabel": "Map of {{city}}",
   "cityLabel": "{{city}}, {{state}}",
+  "searchPlaceholder": "Search address or place",
+  "searchAria": "Search for a place on the map",
   "savePlace": "Save place",
   "authSignIn": "Sign in",
   "authSignUp": "Create account",
@@ -67,5 +69,8 @@
   "offlineBannerHelp": "Download an area to see the map without internet.",
   "offlineBannerManage": "Manage",
   "offlineBannerAction": "Download map",
-  "poiRoute": "Get directions"
+  "poiRoute": "Get directions",
+  "styleBuiltinGroup": "Styles",
+  "styleProfilesGroup": "Color profiles",
+  "styleManageProfiles": "Profiles…"
 }

@@ -9,6 +9,7 @@ import { decodeValhallaShape } from '@nortia/shared'
 import { useMap } from '../map/MapContext'
 import { useMapPreferences } from '../map/MapPreferencesContext'
 import { ROUTE_COLORS } from './constants'
+import { routeColorForProfile } from '../map/mapStyleProfiles'
 import { useRoutePlanner } from './RoutePlannerContext'
 
 const ROUTE_SOURCE_ID = 'route'
@@ -229,8 +230,9 @@ function applyRoute(
 
 export function RouteLayer() {
   const { map } = useMap()
-  const { resolvedMapStyle: mapStyle } = useMapPreferences()
+  const { resolvedMapStyle: mapStyle, activeColorProfile } = useMapPreferences()
   const { candidates, selectedIndex, mode, slots } = useRoutePlanner()
+  const routeColor = routeColorForProfile(activeColorProfile) ?? ROUTE_COLORS[mode]
 
   useEffect(() => {
     if (!map) return
@@ -285,7 +287,7 @@ export function RouteLayer() {
 
     const apply = () => {
       try {
-        applyRoute(map, routes, stops, ROUTE_COLORS[mode])
+        applyRoute(map, routes, stops, routeColor)
       } catch {
         // El estilo todavía se está cargando; style.load vuelve a intentarlo.
       }
@@ -297,7 +299,7 @@ export function RouteLayer() {
     return () => {
       map.off('style.load', apply)
     }
-  }, [candidates, map, mapStyle, mode, selectedIndex, slots])
+  }, [activeColorProfile, candidates, map, mapStyle, mode, routeColor, selectedIndex, slots])
 
   return null
 }

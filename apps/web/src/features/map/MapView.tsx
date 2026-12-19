@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Map as MapLibreMap, Marker, setWorkerUrl } from 'maplibre-gl'
 import type { MapMouseEvent, StyleSpecification } from 'maplibre-gl'
-import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import mercedesStyle from './styles/mercedes2013.json'
 import darkStyle from './styles/dark.json'
 import satelliteStyle from './styles/satellite.json'
@@ -16,11 +15,17 @@ import { useMap } from './MapContext'
 import { applyImmersive3DStyle } from './immersiveStyle'
 import { useImmersive3D } from './useImmersive3D'
 import {
+  applyMapColorProfile,
+  mapColorProfileKey,
+  type MapColorProfile,
+} from './mapStyleProfiles'
+import { MAPLIBRE_WORKER_URL } from './maplibreWorker'
+import {
   useMapPreferences,
   type MapStyleName,
 } from './MapPreferencesContext'
 
-setWorkerUrl(maplibreWorkerUrl)
+setWorkerUrl(MAPLIBRE_WORKER_URL)
 
 const styles: Record<MapStyleName, StyleSpecification> = {
   mercedes: mercedesStyle as unknown as StyleSpecification,
@@ -30,9 +35,27 @@ const styles: Record<MapStyleName, StyleSpecification> = {
 
 type VisualPreferences = {
   mapStyle: MapStyleName
+  colorProfile: MapColorProfile | null
   hillshade: boolean
   is3D: boolean
   immersive3D: boolean
+}
+
+function profileStyleKey(
+  mapStyle: MapStyleName,
+  online: boolean,
+  colorProfile: MapColorProfile | null,
+): string {
+  return `${mapStyle}:${online ? 'online' : 'offline'}:${mapColorProfileKey(colorProfile)}`
+}
+
+function buildStyle(
+  mapStyle: MapStyleName,
+  online: boolean,
+  colorProfile: MapColorProfile | null,
+) {
+  const base = online ? styles[mapStyle] : offlineStyleFor(mapStyle)
+  return applyMapColorProfile(base, colorProfile)
 }
 
 function applyPreferences(map: MapLibreMap, preferences: VisualPreferences) {
@@ -49,7 +72,12 @@ function applyPreferences(map: MapLibreMap, preferences: VisualPreferences) {
     // La cámara puede estar inicializándose.
   }
 
-  applyImmersive3DStyle(map, preferences.mapStyle, preferences.immersive3D)
+  applyImmersive3DStyle(
+    map,
+    preferences.mapStyle,
+    preferences.immersive3D,
+    preferences.colorProfile,
+  )
 
   try {
     if (map.getLayer('topographic-hillshade')) {
@@ -93,11 +121,22 @@ export function MapView() {
   const onlineRef = useRef(online)
   const { setMap, selectedPoint, setSelectedPoint, clickInterceptorRef } =
     useMap()
-  const { resolvedMapStyle: mapStyle, hillshade, is3D } = useMapPreferences()
+  const {
+    resolvedMapStyle: mapStyle,
+    activeColorProfile,
+    hillshade,
+    is3D,
+  } = useMapPreferences()
   const { enabled: immersive3D } = useImmersive3D()
   const { t } = useTranslation('map')
 
-  preferencesRef.current = { mapStyle, hillshade, is3D, immersive3D }
+  preferencesRef.current = {
+    mapStyle,
+    colorProfile: activeColorProfile,
+    hillshade,
+    is3D,
+    immersive3D,
+  }
   onlineRef.current = online
 
   useEffect(() => {
@@ -106,6 +145,7 @@ export function MapView() {
 
     const initialPreferences = preferencesRef.current ?? {
       mapStyle: 'mercedes' as MapStyleName,
+      colorProfile: null,
       hillshade: false,
       is3D: false,
       immersive3D: false,
@@ -114,9 +154,11 @@ export function MapView() {
     const initialOnline = onlineRef.current
     const map = new MapLibreMap({
       container,
-      style: initialOnline
-        ? styles[initialPreferences.mapStyle]
-        : offlineStyleFor(initialPreferences.mapStyle),
+      style: buildStyle(
+        initialPreferences.mapStyle,
+        initialOnline,
+        initialPreferences.colorProfile,
+      ),
       center: INITIAL_VIEW.center,
       zoom: INITIAL_VIEW.zoom,
       attributionControl: false,
@@ -127,7 +169,11 @@ export function MapView() {
     })
 
     mapRef.current = map
-    appliedStyleRef.current = `${initialPreferences.mapStyle}:${initialOnline ? 'online' : 'offline'}`
+    appliedStyleRef.current = profileStyleKey(
+      initialPreferences.mapStyle,
+      initialOnline,
+      initialPreferences.colorProfile,
+    )
     setOfflineDebugStyle(!initialOnline)
     setMap(map)
 
@@ -189,25 +235,26 @@ export function MapView() {
     const map = mapRef.current
     if (!map) return
 
-    const key = `${mapStyle}:${online ? 'online' : 'offline'}`
+    const key = profileStyleKey(mapStyle, online, activeColorProfile)
     if (appliedStyleRef.current === key) return
 
     appliedStyleRef.current = key
     setOfflineDebugStyle(!online)
-    map.setStyle(online ? styles[mapStyle] : offlineStyleFor(mapStyle), {
+    map.setStyle(buildStyle(mapStyle, online, activeColorProfile), {
       diff: false,
     })
-  }, [mapStyle, online])
+  }, [activeColorProfile, mapStyle, online])
 
   useEffect(() => {
     if (!mapRef.current) return
     applyPreferences(mapRef.current, {
       mapStyle,
+      colorProfile: activeColorProfile,
       hillshade,
       is3D,
       immersive3D,
     })
-  }, [hillshade, immersive3D, is3D, mapStyle])
+  }, [activeColorProfile, hillshade, immersive3D, is3D, mapStyle])
 
   useEffect(() => {
     const map = mapRef.current

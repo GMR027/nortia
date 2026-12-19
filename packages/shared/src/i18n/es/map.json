@@ -7,6 +7,8 @@
   "subtitle": "{{city}}, {{state}}. Explora el mapa a tu ritmo.",
   "ariaLabel": "Mapa de {{city}}",
   "cityLabel": "{{city}}, {{state}}",
+  "searchPlaceholder": "Buscar dirección o lugar",
+  "searchAria": "Buscar un lugar en el mapa",
   "savePlace": "Guardar lugar",
   "authSignIn": "Entrar",
   "authSignUp": "Crear cuenta",
@@ -67,5 +69,8 @@
   "offlineBannerHelp": "Descarga una zona para ver el mapa sin internet.",
   "offlineBannerManage": "Gestionar",
   "offlineBannerAction": "Descargar mapa",
-  "poiRoute": "Calcular ruta"
+  "poiRoute": "Calcular ruta",
+  "styleBuiltinGroup": "Estilos",
+  "styleProfilesGroup": "Perfiles de color",
+  "styleManageProfiles": "Perfiles…"
 }

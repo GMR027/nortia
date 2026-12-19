@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   GeocodeError,
+  areaFromAddress,
   resetNominatimCache,
   reversePlace,
   searchPlaces,
@@ -67,6 +68,7 @@ describe('Nominatim', () => {
       lat: 24.1619948,
       lng: -110.3158532,
       type: 'city',
+      area: { city: 'La Paz', state: 'Baja California Sur' },
     })
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
@@ -106,6 +108,7 @@ describe('Nominatim', () => {
       id: '99',
       label: 'Malecón',
       detail: 'La Paz, Baja California Sur, México',
+      area: { city: 'La Paz', state: 'Baja California Sur' },
     })
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
@@ -144,5 +147,41 @@ describe('Nominatim', () => {
     await expect(
       searchPlaces('La Paz', { language: 'es' }),
     ).rejects.toBeInstanceOf(GeocodeError)
+  })
+})
+
+describe('área de un lugar', () => {
+  it('usa la ciudad y el estado cuando existen', () => {
+    expect(
+      areaFromAddress({
+        city: 'La Paz',
+        state: 'Baja California Sur',
+        country: 'México',
+      }),
+    ).toEqual({ city: 'La Paz', state: 'Baja California Sur' })
+  })
+
+  it('cae al municipio o pueblo si no hay ciudad', () => {
+    expect(
+      areaFromAddress({ town: 'Todos Santos', state: 'Baja California Sur' }),
+    ).toEqual({ city: 'Todos Santos', state: 'Baja California Sur' })
+    expect(
+      areaFromAddress({ municipality: 'Los Cabos', state: 'Baja California Sur' }),
+    ).toEqual({ city: 'Los Cabos', state: 'Baja California Sur' })
+  })
+
+  it('no repite la región cuando ciudad y estado se llaman igual', () => {
+    expect(
+      areaFromAddress({
+        city: 'Ciudad de México',
+        state: 'Ciudad de México',
+      }),
+    ).toEqual({ city: 'Ciudad de México' })
+  })
+
+  it('omite el estado si solo hay región o devuelve undefined sin datos', () => {
+    expect(areaFromAddress({ state: 'Jalisco' })).toEqual({ city: 'Jalisco' })
+    expect(areaFromAddress({ country: 'México' })).toBeUndefined()
+    expect(areaFromAddress(undefined)).toBeUndefined()
   })
 })

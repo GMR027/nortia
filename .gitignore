@@ -17,6 +17,10 @@ test-results/
 .DS_Store
 *.log
 
+# Despliegue
+.deploy-tag
+helm/nortia/values.local.yaml
+
 # Carpetas de trabajo de Supabase Studio
 infra/volumes/snippets/*
 !infra/volumes/snippets/.gitkeep

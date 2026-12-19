@@ -16,7 +16,7 @@ test('la primera visita pide idioma y muestra el mapa', async ({ page }) => {
   await expect(
     page.getByRole('button', { name: 'Guardar lugar' }),
   ).toBeVisible()
-  await expect(page.getByText('La Paz, Baja California Sur')).toBeVisible()
+  await expect(page.getByText('Nortia')).toBeVisible()
   await expect(
     page.getByRole('link', { name: '© OpenStreetMap contributors' }),
   ).toHaveCount(0)

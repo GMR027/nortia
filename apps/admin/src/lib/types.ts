@@ -113,6 +113,10 @@ export type AppVersionRow = {
   is_stable: boolean
   released_at: string
   created_at: string
+  android_version_code?: number | null
+  android_apk_path?: string | null
+  android_apk_sha256?: string | null
+  android_apk_size_bytes?: number | null
 }
 
 export type OfflineRegionRow = {

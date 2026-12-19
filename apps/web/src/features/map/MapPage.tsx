@@ -10,7 +10,6 @@ import {
   X,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { INITIAL_CITY } from '@nortia/shared'
 import { LocaleSwitcher } from '@nortia/shared/i18n'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
@@ -27,11 +26,16 @@ import { poiAddress, poiName } from '../pois/format'
 import { RouteLayer } from '../routing/RouteLayer'
 import { RoutePlanner } from '../routing/RoutePlanner'
 import { useRoutePlanner } from '../routing/RoutePlannerContext'
+import type { GeocodeResult } from '../routing/nominatim'
 import { AuthMenu } from './AuthMenu'
 import { MapControls } from './MapControls'
 import { useMap } from './MapContext'
+import { MapSearch } from './MapSearch'
+import { MapStyleQuickSwitch } from './MapStyleQuickSwitch'
 import { MapView } from './MapView'
 import { SavePlacePrompt, type SavePromptMode } from './SavePlacePrompt'
+import { zoomForPlaceType } from './placeZoom'
+import { useMapArea } from './useMapArea'
 
 function SelectionCard() {
   const { t } = useTranslation('map')
@@ -47,7 +51,9 @@ function SelectionCard() {
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-base font-semibold">{t('selectionTitle')}</p>
+          <p className="text-base font-semibold">
+            {selectedPoint.label ?? t('selectionTitle')}
+          </p>
           <p className="mt-1 text-base text-map-muted">
             {t('selectionCoordinates', {
               lat: selectedPoint.latitude.toFixed(5),
@@ -68,7 +74,7 @@ function SelectionCard() {
         onClick={() => {
           openRouteTo({
             id: `map-${selectedPoint.latitude.toFixed(5)}-${selectedPoint.longitude.toFixed(5)}`,
-            label: t('selectionTitle'),
+            label: selectedPoint.label ?? t('selectionTitle'),
             detail: t('selectionCoordinates', {
               lat: selectedPoint.latitude.toFixed(5),
               lng: selectedPoint.longitude.toFixed(5),
@@ -112,7 +118,8 @@ export function MapPage() {
   const { t } = useTranslation(['map', 'places', 'routing', 'tracks'])
   const navigate = useNavigate()
   const { isGuest, isVerified } = useAuth()
-  const { selectedPoint } = useMap()
+  const { map, selectedPoint, setSelectedPoint } = useMap()
+  const { label: areaLabel, updateForPlace } = useMapArea()
   const [prompt, setPrompt] = useState<SavePromptMode | null>(null)
   const isMobile = useIsMobileViewport()
   const [panelOpen, setPanelOpen] = useState(false)
@@ -140,6 +147,26 @@ export function MapPage() {
     setPanelOpen(false)
     if (filtersOpen) closeFilters()
     openPlanner()
+  }
+
+  const handleSearchSelect = (result: GeocodeResult) => {
+    updateForPlace(result.lat, result.lng, result.area)
+
+    if (map) {
+      map.easeTo({
+        center: [result.lng, result.lat],
+        zoom: zoomForPlaceType(result.type),
+        duration: 700,
+      })
+    }
+
+    setSelectedPoint({
+      latitude: result.lat,
+      longitude: result.lng,
+      label: result.label,
+    })
+
+    if (isMobile) setPanelOpen(false)
   }
 
   const handleSave = () => {
@@ -190,10 +217,7 @@ export function MapPage() {
 
             <div className="flex items-center justify-between gap-2 pb-3">
               <p className="min-w-0 flex-1 truncate text-xs font-semibold text-map-muted sm:text-sm">
-                {t('cityLabel', {
-                  city: INITIAL_CITY.name,
-                  state: INITIAL_CITY.state,
-                })}
+                {areaLabel}
               </p>
               <div className="flex shrink-0 items-center gap-1">
                 <LocaleSwitcher />
@@ -212,6 +236,14 @@ export function MapPage() {
                   </button>
                 ) : null}
               </div>
+            </div>
+
+            <div className="pb-3">
+              <MapSearch onSelect={handleSearchSelect} />
+            </div>
+
+            <div className="pb-3">
+              <MapStyleQuickSwitch />
             </div>
 
             <div className="pb-3">

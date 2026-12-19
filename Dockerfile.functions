@@ -1,0 +1,7 @@
+FROM supabase/edge-runtime:v1.80.0
+
+COPY infra/volumes/functions /home/deno/functions
+WORKDIR /home/deno
+
+# El entrypoint de la imagen es `edge-runtime`; el Deployment pasa los args
+# `start --main-service /home/deno/functions/main`.

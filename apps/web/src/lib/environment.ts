@@ -5,6 +5,14 @@ export type Environment = {
   isIOS: boolean
 }
 
+/** La app Android empaqueta la web y se identifica con este sufijo. */
+export function isNativeAndroidShell(): boolean {
+  return (
+    typeof navigator !== 'undefined' &&
+    /NortiaAndroid\//.test(navigator.userAgent)
+  )
+}
+
 function isStandalone(): boolean {
   if (typeof window === 'undefined') return false
   return (

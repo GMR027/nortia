@@ -53,5 +53,6 @@
     "continue": "Continue",
     "saving": "Saving…",
     "saveError": "We could not save your preferences. Please try again."
-  }
+  },
+  "delete": "Delete"
 }

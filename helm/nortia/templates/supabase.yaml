@@ -1,0 +1,1201 @@
+# ===========================================================================
+# Base de datos (Postgres 17 de Supabase)
+# ===========================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+  labels:
+    app: db
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      initContainers:
+        - name: init-config
+          image: supabase/postgres:17.6.1.136
+          command: ["sh", "-c"]
+          args:
+            - |
+              if [ ! -f /config/supautils.conf ]; then
+                cp -a /etc/postgresql-custom/. /config/
+              fi
+              chown -R postgres:postgres /config
+          volumeMounts:
+            - name: db-config
+              mountPath: /config
+      containers:
+        - name: db
+          image: supabase/postgres:17.6.1.136
+          args:
+            - postgres
+            - -c
+            - config_file=/etc/postgresql/postgresql.conf
+            - -c
+            - shared_buffers=256MB
+            - -c
+            - effective_cache_size=512MB
+            - -c
+            - work_mem=8MB
+            - -c
+            - maintenance_work_mem=64MB
+            - -c
+            - max_connections=80
+            - -c
+            - log_min_messages=fatal
+          env:
+            - name: POSTGRES_USER
+              value: {{ .Values.config.postgresUser | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: POSTGRES_PASSWORD
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              value: {{ .Values.config.postgresDb | quote }}
+            - name: PGDATABASE
+              value: {{ .Values.config.postgresDb | quote }}
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: PGPORT
+              value: "5432"
+            - name: POSTGRES_HOST
+              value: /var/run/postgresql
+            - name: JWT_EXP
+              value: {{ .Values.config.jwtExp | quote }}
+          ports:
+            - name: postgres
+              containerPort: 5432
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1", "-p", "5432"]
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1", "-p", "5432"]
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1", "-p", "5432"]
+            periodSeconds: 30
+            failureThreshold: 5
+          resources: {{ toYaml .Values.resources.db | nindent 12 }}
+          volumeMounts:
+            - name: db-data
+              mountPath: /var/lib/postgresql/data
+            - name: db-config
+              mountPath: /etc/postgresql-custom
+            - name: db-init
+              mountPath: /docker-entrypoint-initdb.d/migrations/97-_supabase.sql
+              subPath: _supabase.sql
+              readOnly: true
+            - name: db-init
+              mountPath: /docker-entrypoint-initdb.d/migrations/99-realtime.sql
+              subPath: realtime.sql
+              readOnly: true
+            - name: db-init
+              mountPath: /docker-entrypoint-initdb.d/init-scripts/99-roles.sql
+              subPath: roles.sql
+              readOnly: true
+            - name: db-init
+              mountPath: /docker-entrypoint-initdb.d/init-scripts/99-jwt.sql
+              subPath: jwt.sql
+              readOnly: true
+      volumes:
+        - name: db-data
+          persistentVolumeClaim:
+            claimName: nortia-db-data
+        - name: db-config
+          persistentVolumeClaim:
+            claimName: nortia-db-config
+        - name: db-init
+          configMap:
+            name: nortia-db-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  labels:
+    app: db
+spec:
+  selector:
+    app: db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+
+---
+# ===========================================================================
+# Auth (GoTrue)
+# ===========================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  labels:
+    app: auth
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth
+  template:
+    metadata:
+      labels:
+        app: auth
+    spec:
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      initContainers:
+        - name: wait-db
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              until nc -w 2 db 5432 </dev/null >/dev/null 2>&1; do
+                echo "esperando a db:5432"
+                sleep 2
+              done
+      containers:
+        - name: auth
+          image: supabase/gotrue:v2.199.0
+          env:
+            - name: GOTRUE_API_HOST
+              value: 0.0.0.0
+            - name: GOTRUE_API_PORT
+              value: "9999"
+            - name: API_EXTERNAL_URL
+              value: {{ .Values.urls.apiExternal | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: POSTGRES_PASSWORD
+            - name: GOTRUE_DB_DRIVER
+              value: postgres
+            - name: GOTRUE_DB_DATABASE_URL
+              value: "postgres://supabase_auth_admin:$(POSTGRES_PASSWORD)@db:5432/{{ .Values.config.postgresDb }}"
+            - name: GOTRUE_DB_MAX_POOL_SIZE
+              value: "10"
+            - name: GOTRUE_DB_MAX_IDLE_POOL_SIZE
+              value: "10"
+            - name: GOTRUE_SITE_URL
+              value: {{ .Values.urls.site | quote }}
+            - name: GOTRUE_URI_ALLOW_LIST
+              value: {{ .Values.urls.additionalRedirects | quote }}
+            - name: GOTRUE_DISABLE_SIGNUP
+              value: {{ .Values.config.disableSignup | quote }}
+            - name: GOTRUE_JWT_ADMIN_ROLES
+              value: service_role
+            - name: GOTRUE_JWT_AUD
+              value: authenticated
+            - name: GOTRUE_JWT_DEFAULT_GROUP_NAME
+              value: authenticated
+            - name: GOTRUE_JWT_EXP
+              value: {{ .Values.config.jwtExpiry | quote }}
+            - name: GOTRUE_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: JWT_SECRET
+            - name: GOTRUE_JWT_ISSUER
+              value: {{ .Values.urls.apiExternal | quote }}
+            - name: GOTRUE_EXTERNAL_EMAIL_ENABLED
+              value: {{ .Values.config.enableEmailSignup | quote }}
+            - name: GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED
+              value: {{ .Values.config.enableAnonymousUsers | quote }}
+            - name: GOTRUE_MAILER_AUTOCONFIRM
+              value: {{ .Values.config.enableEmailAutoconfirm | quote }}
+            - name: GOTRUE_SMTP_ADMIN_EMAIL
+              value: {{ .Values.smtp.adminEmail | quote }}
+            - name: GOTRUE_SMTP_HOST
+              value: {{ .Values.smtp.host | quote }}
+            - name: GOTRUE_SMTP_PORT
+              value: {{ .Values.smtp.port | quote }}
+            - name: GOTRUE_SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: SMTP_USER
+            - name: GOTRUE_SMTP_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: SMTP_PASS
+            - name: GOTRUE_SMTP_SENDER_NAME
+              value: {{ .Values.smtp.senderName | quote }}
+            - name: GOTRUE_MAILER_EXTERNAL_HOSTS
+              value: {{ .Values.urls.mailerExternalHosts | quote }}
+            - name: GOTRUE_MAILER_TEMPLATES_MAGIC_LINK
+              value: http://mail-templates/magic-link.html
+            # GoTrue descarta el path de API_EXTERNAL_URL (/sb) al construir
+            # los enlaces; aquí se le devuelve explícitamente.
+            - name: GOTRUE_MAILER_URLPATHS_CONFIRMATION
+              value: /sb/verify
+            - name: GOTRUE_MAILER_URLPATHS_INVITE
+              value: /sb/verify
+            - name: GOTRUE_MAILER_URLPATHS_RECOVERY
+              value: /sb/verify
+            - name: GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE
+              value: /sb/verify
+            - name: GOTRUE_MAILER_SUBJECTS_MAGIC_LINK
+              value: "Tu código de acceso a Nortia / Your Nortia sign-in code"
+            - name: GOTRUE_SMTP_MAX_FREQUENCY
+              value: {{ .Values.smtp.maxFrequency | quote }}
+            - name: GOTRUE_RATE_LIMIT_EMAIL_SENT
+              value: {{ .Values.smtp.rateLimitEmails | quote }}
+            - name: GOTRUE_MFA_TOTP_ENROLL_ENABLED
+              value: {{ .Values.config.mfaTotpEnabled | quote }}
+            - name: GOTRUE_MFA_TOTP_VERIFY_ENABLED
+              value: {{ .Values.config.mfaTotpEnabled | quote }}
+            - name: GOTRUE_MFA_RECOVERY_CODES_ENROLL_ENABLED
+              value: {{ .Values.config.mfaRecoveryCodesEnabled | quote }}
+            - name: GOTRUE_MFA_RECOVERY_CODES_VERIFY_ENABLED
+              value: {{ .Values.config.mfaRecoveryCodesEnabled | quote }}
+            - name: GOTRUE_MFA_RECOVERY_CODES_COUNT
+              value: {{ .Values.config.mfaRecoveryCodesCount | quote }}
+          ports:
+            - name: http
+              containerPort: 9999
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 9999
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9999
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 9999
+            periodSeconds: 15
+            failureThreshold: 5
+          resources: {{ toYaml .Values.resources.auth | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth
+  labels:
+    app: auth
+spec:
+  selector:
+    app: auth
+  ports:
+    - name: http
+      port: 9999
+      targetPort: 9999
+
+---
+# ===========================================================================
+# REST (PostgREST)
+# ===========================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rest
+  labels:
+    app: rest
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rest
+  template:
+    metadata:
+      labels:
+        app: rest
+    spec:
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      initContainers:
+        - name: wait-db
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              until nc -w 2 db 5432 </dev/null >/dev/null 2>&1; do
+                echo "esperando a db:5432"
+                sleep 2
+              done
+      containers:
+        - name: rest
+          image: postgrest/postgrest:v14.18
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: POSTGRES_PASSWORD
+            - name: PGRST_DB_URI
+              value: "postgres://authenticator:$(POSTGRES_PASSWORD)@db:5432/{{ .Values.config.postgresDb }}"
+            - name: PGRST_DB_SCHEMAS
+              value: public,storage,graphql_public
+            - name: PGRST_DB_MAX_ROWS
+              value: "1000"
+            - name: PGRST_DB_EXTRA_SEARCH_PATH
+              value: public
+            - name: PGRST_DB_ANON_ROLE
+              value: anon
+            - name: PGRST_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: JWT_SECRET
+            - name: PGRST_APP_SETTINGS_JWT_EXP
+              value: {{ .Values.config.jwtExpiry | quote }}
+            - name: PGRST_ADMIN_SERVER_PORT
+              value: "3001"
+            - name: PGRST_ADMIN_SERVER_HOST
+              value: localhost
+          ports:
+            - name: http
+              containerPort: 3000
+          startupProbe:
+            exec:
+              command: ["postgrest", "--ready"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: ["postgrest", "--ready"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["postgrest", "--ready"]
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources: {{ toYaml .Values.resources.rest | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rest
+  labels:
+    app: rest
+spec:
+  selector:
+    app: rest
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+
+---
+# ===========================================================================
+# Realtime (WebSocket)
+# ===========================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: realtime
+  labels:
+    app: realtime
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: realtime
+  template:
+    metadata:
+      labels:
+        app: realtime
+    spec:
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      initContainers:
+        - name: wait-db
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              until nc -w 2 db 5432 </dev/null >/dev/null 2>&1; do
+                echo "esperando a db:5432"
+                sleep 2
+              done
+      containers:
+        - name: realtime
+          image: supabase/realtime:v2.177.1
+          env:
+            - name: PORT
+              value: "4000"
+            - name: DB_HOST
+              value: db
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_USER
+              value: supabase_admin
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DB_NAME
+              value: {{ .Values.config.postgresDb | quote }}
+            - name: DB_AFTER_CONNECT_QUERY
+              value: "SET search_path TO _realtime"
+            - name: DB_ENC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: REALTIME_DB_ENC_KEY
+            - name: API_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: JWT_SECRET
+            - name: SECRET_KEY_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: SECRET_KEY_BASE
+            - name: METRICS_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: JWT_SECRET
+            - name: RELEASE_COOKIE
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: REALTIME_RELEASE_COOKIE
+            - name: ERL_AFLAGS
+              value: "-proto_dist inet_tcp"
+            - name: GEN_RPC_SOCKET_IP
+              value: 127.0.0.1
+            - name: CLUSTER_STRATEGIES
+              value: ""
+            - name: RLIMIT_NOFILE
+              value: "10000"
+            - name: APP_NAME
+              value: realtime
+            - name: SEED_SELF_HOST
+              value: "true"
+            - name: RUN_JANITOR
+              value: "true"
+            - name: DISABLE_HEALTHCHECK_LOGGING
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 4000
+          startupProbe:
+            tcpSocket:
+              port: 4000
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: 4000
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: 4000
+            periodSeconds: 15
+            failureThreshold: 5
+          resources: {{ toYaml .Values.resources.realtime | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: realtime
+  labels:
+    app: realtime
+spec:
+  selector:
+    app: realtime
+  ports:
+    - name: http
+      port: 4000
+      targetPort: 4000
+
+---
+# Alias con el nombre que Realtime usa como tenant (el seed crea "realtime-dev").
+apiVersion: v1
+kind: Service
+metadata:
+  name: realtime-dev
+  labels:
+    app: realtime
+spec:
+  selector:
+    app: realtime
+  ports:
+    - name: http
+      port: 4000
+      targetPort: 4000
+
+---
+# ===========================================================================
+# Storage (archivos y fotos)
+# ===========================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storage
+  labels:
+    app: storage
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: storage
+  template:
+    metadata:
+      labels:
+        app: storage
+    spec:
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      initContainers:
+        - name: wait-db
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              until nc -w 2 db 5432 </dev/null >/dev/null 2>&1; do
+                echo "esperando a db:5432"
+                sleep 2
+              done
+      containers:
+        - name: storage
+          image: supabase/storage-api:v1.98.7
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: POSTGRES_PASSWORD
+            - name: ANON_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: ANON_KEY
+            - name: SERVICE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: SERVICE_ROLE_KEY
+            - name: AUTH_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: JWT_SECRET
+            - name: DATABASE_URL
+              value: "postgres://supabase_storage_admin:$(POSTGRES_PASSWORD)@db:5432/{{ .Values.config.postgresDb }}"
+            - name: STORAGE_PUBLIC_URL
+              value: {{ .Values.urls.supabasePublic | quote }}
+            - name: REQUEST_ALLOW_X_FORWARDED_PATH
+              value: "true"
+            - name: FILE_SIZE_LIMIT
+              value: {{ .Values.config.storageFileSizeLimit | quote }}
+            - name: UPLOAD_SIGNED_URL_EXPIRATION_TIME
+              value: {{ .Values.config.storageUploadExpiration | quote }}
+            - name: STORAGE_BACKEND
+              value: file
+            - name: GLOBAL_S3_BUCKET
+              value: stub
+            - name: FILE_STORAGE_BACKEND_PATH
+              value: /var/lib/storage
+            - name: TENANT_ID
+              value: stub
+            - name: REGION
+              value: stub
+            - name: ENABLE_IMAGE_TRANSFORMATION
+              value: "false"
+            - name: S3_PROTOCOL_ACCESS_KEY_ID
+              value: nortia-local
+            - name: S3_PROTOCOL_ACCESS_KEY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: S3_PROTOCOL_ACCESS_KEY_SECRET
+          ports:
+            - name: http
+              containerPort: 5000
+          startupProbe:
+            httpGet:
+              path: /status
+              port: 5000
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: 5000
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /status
+              port: 5000
+            periodSeconds: 15
+            failureThreshold: 5
+          resources: {{ toYaml .Values.resources.storage | nindent 12 }}
+          volumeMounts:
+            - name: storage-data
+              mountPath: /var/lib/storage
+      volumes:
+        - name: storage-data
+          persistentVolumeClaim:
+            claimName: nortia-storage-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: storage
+  labels:
+    app: storage
+spec:
+  selector:
+    app: storage
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000
+
+---
+# ===========================================================================
+# Meta (puente de Studio con la base)
+# ===========================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: meta
+  labels:
+    app: meta
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: meta
+  template:
+    metadata:
+      labels:
+        app: meta
+    spec:
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      initContainers:
+        - name: wait-db
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              until nc -w 2 db 5432 </dev/null >/dev/null 2>&1; do
+                echo "esperando a db:5432"
+                sleep 2
+              done
+      containers:
+        - name: meta
+          image: supabase/postgres-meta:v0.100.1
+          env:
+            - name: PG_META_PORT
+              value: "8080"
+            - name: PG_META_DB_HOST
+              value: db
+            - name: PG_META_DB_PORT
+              value: "5432"
+            - name: PG_META_DB_NAME
+              value: {{ .Values.config.postgresDb | quote }}
+            - name: PG_META_DB_USER
+              value: postgres
+            - name: PG_META_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: POSTGRES_PASSWORD
+            - name: CRYPTO_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: PG_META_CRYPTO_KEY
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 15
+            failureThreshold: 5
+          resources: {{ toYaml .Values.resources.meta | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: meta
+  labels:
+    app: meta
+spec:
+  selector:
+    app: meta
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+
+---
+# ===========================================================================
+# Studio (solo interno; sin ruta pública en el Ingress)
+# ===========================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: studio
+  labels:
+    app: studio
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: studio
+  template:
+    metadata:
+      labels:
+        app: studio
+    spec:
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      initContainers:
+        - name: wait-db
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              until nc -w 2 db 5432 </dev/null >/dev/null 2>&1; do
+                echo "esperando a db:5432"
+                sleep 2
+              done
+      containers:
+        - name: studio
+          image: supabase/studio:2026.11.30-sha-2135b29
+          env:
+            - name: HOSTNAME
+              value: 0.0.0.0
+            - name: STUDIO_PG_META_URL
+              value: http://meta:8080
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_HOST
+              value: db
+            - name: POSTGRES_DB
+              value: {{ .Values.config.postgresDb | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_USER_READ_WRITE
+              value: postgres
+            - name: PG_META_CRYPTO_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: PG_META_CRYPTO_KEY
+            - name: PGRST_DB_SCHEMAS
+              value: public,storage,graphql_public
+            - name: PGRST_DB_MAX_ROWS
+              value: "1000"
+            - name: PGRST_DB_EXTRA_SEARCH_PATH
+              value: public
+            - name: DEFAULT_ORGANIZATION_NAME
+              value: Nortia
+            - name: DEFAULT_PROJECT_NAME
+              value: Nortia
+            - name: SUPABASE_URL
+              value: http://kong:8000
+            - name: SUPABASE_PUBLIC_URL
+              value: {{ .Values.urls.supabasePublic | quote }}
+            - name: SUPABASE_ANON_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: ANON_KEY
+            - name: SUPABASE_SERVICE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: SERVICE_ROLE_KEY
+            - name: AUTH_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: JWT_SECRET
+            - name: SNIPPETS_MANAGEMENT_FOLDER
+              value: /app/snippets
+            - name: EDGE_FUNCTIONS_MANAGEMENT_FOLDER
+              value: /app/edge-functions
+          ports:
+            - name: http
+              containerPort: 3000
+          startupProbe:
+            httpGet:
+              path: /api/platform/profile
+              port: 3000
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/platform/profile
+              port: 3000
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/platform/profile
+              port: 3000
+            periodSeconds: 15
+            failureThreshold: 5
+          resources: {{ toYaml .Values.resources.studio | nindent 12 }}
+          volumeMounts:
+            - name: snippets
+              mountPath: /app/snippets
+            - name: edge-functions
+              mountPath: /app/edge-functions
+      volumes:
+        - name: snippets
+          emptyDir: {}
+        - name: edge-functions
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: studio
+  labels:
+    app: studio
+spec:
+  selector:
+    app: studio
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+
+---
+# ===========================================================================
+# Edge Functions
+# ===========================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: functions
+  labels:
+    app: functions
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: functions
+  template:
+    metadata:
+      labels:
+        app: functions
+    spec:
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      containers:
+        - name: functions
+          image: "{{ .Values.functions.repository }}:{{ .Values.functions.tag }}"
+          imagePullPolicy: {{ .Values.functions.pullPolicy }}
+          args: ["start", "--main-service", "/home/deno/functions/main"]
+          env:
+            - name: SUPABASE_URL
+              value: http://kong:8000
+            - name: SUPABASE_ANON_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: ANON_KEY
+            - name: SUPABASE_SERVICE_ROLE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: SERVICE_ROLE_KEY
+            - name: SERVICE_ROLE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: SERVICE_ROLE_KEY
+            - name: SUPABASE_PUBLIC_URL
+              value: {{ .Values.urls.supabasePublic | quote }}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: JWT_SECRET
+            - name: DELETION_HASH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: DELETION_HASH_SECRET
+            - name: LEGAL_IP_SALT
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: LEGAL_IP_SALT
+            - name: SITE_URL
+              value: {{ .Values.urls.site | quote }}
+            - name: EXPORT_MAX_BYTES
+              value: {{ .Values.config.exportMaxBytes | quote }}
+            - name: VAPID_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: VAPID_PUBLIC_KEY
+            - name: VAPID_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: VAPID_PRIVATE_KEY
+            - name: VAPID_SUBJECT
+              value: "mailto:no-reply@iguzman.com.mx"
+            - name: VERIFY_JWT
+              value: "false"
+          ports:
+            - name: http
+              containerPort: 9000
+          startupProbe:
+            tcpSocket:
+              port: 9000
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: 9000
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: 9000
+            periodSeconds: 15
+            failureThreshold: 5
+          resources: {{ toYaml .Values.functions.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: functions
+  labels:
+    app: functions
+spec:
+  selector:
+    app: functions
+  ports:
+    - name: http
+      port: 9000
+      targetPort: 9000
+
+---
+# ===========================================================================
+# Plantilla de correo (código de acceso)
+# ===========================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mail-templates
+  labels:
+    app: mail-templates
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mail-templates
+  template:
+    metadata:
+      labels:
+        app: mail-templates
+    spec:
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      containers:
+        - name: mail-templates
+          image: nginx:alpine
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /magic-link.html
+              port: 80
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /magic-link.html
+              port: 80
+            periodSeconds: 30
+          resources: {{ toYaml .Values.resources.mailTemplates | nindent 12 }}
+          volumeMounts:
+            - name: template
+              mountPath: /usr/share/nginx/html
+              readOnly: true
+      volumes:
+        - name: template
+          configMap:
+            name: nortia-mail-template
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mail-templates
+  labels:
+    app: mail-templates
+spec:
+  selector:
+    app: mail-templates
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+
+---
+# ===========================================================================
+# Kong (puerta de entrada de Supabase)
+# ===========================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kong
+  labels:
+    app: kong
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kong
+  template:
+    metadata:
+      labels:
+        app: kong
+      annotations:
+        checksum/kong-template: {{ .Files.Get "files/api/kong.template.yml" | sha256sum }}
+    spec:
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      containers:
+        - name: kong
+          image: kong:3.9.5
+          command: ["bash", "-c"]
+          args:
+            - |
+              eval "echo \"$(cat /tmp/kong.template.yml)\"" > /tmp/kong.yml && /docker-entrypoint.sh kong docker-start
+          env:
+            - name: KONG_DATABASE
+              value: "off"
+            - name: KONG_DECLARATIVE_CONFIG
+              value: /tmp/kong.yml
+            - name: KONG_DNS_ORDER
+              value: LAST,A,CNAME
+            - name: KONG_PLUGINS
+              value: bundled
+            - name: KONG_NGINX_PROXY_PROXY_BUFFER_SIZE
+              value: 160k
+            - name: KONG_NGINX_PROXY_PROXY_BUFFERS
+              value: "64 160k"
+            - name: KONG_NGINX_WORKER_PROCESSES
+              value: "1"
+            - name: KONG_ADMIN_LISTEN
+              value: 127.0.0.1:8001
+            - name: KONG_PROXY_ACCESS_LOG
+              value: /dev/stdout
+            - name: KONG_ADMIN_ACCESS_LOG
+              value: /dev/stdout
+            - name: KONG_PROXY_ERROR_LOG
+              value: /dev/stderr
+            - name: KONG_ADMIN_ERROR_LOG
+              value: /dev/stderr
+            - name: SUPABASE_ANON_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: ANON_KEY
+            - name: SUPABASE_SERVICE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: SERVICE_ROLE_KEY
+            - name: DASHBOARD_USERNAME
+              value: {{ .Values.config.dashboardUsername | quote }}
+            - name: DASHBOARD_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: DASHBOARD_PASSWORD
+          ports:
+            - name: http
+              containerPort: 8000
+          startupProbe:
+            exec:
+              command: ["kong", "health"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: ["kong", "health"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["kong", "health"]
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources: {{ toYaml .Values.resources.kong | nindent 12 }}
+          volumeMounts:
+            - name: kong-template
+              mountPath: /tmp/kong.template.yml
+              subPath: kong.template.yml
+              readOnly: true
+      volumes:
+        - name: kong-template
+          configMap:
+            name: nortia-kong-template
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kong
+  labels:
+    app: kong
+spec:
+  selector:
+    app: kong
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

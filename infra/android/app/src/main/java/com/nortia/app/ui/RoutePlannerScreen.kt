@@ -1,0 +1,331 @@
+package com.nortia.app.ui
+
+import android.Manifest
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.nortia.app.AppScreen
+import com.nortia.app.NortiaViewModel
+import com.nortia.app.data.GeocodeResult
+import com.nortia.app.data.LocationHelper
+import com.nortia.app.ui.theme.Amber
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RoutePlannerScreen(vm: NortiaViewModel) {
+    val destination by vm.routeDestination.collectAsState()
+    val origin by vm.routeOrigin.collectAsState()
+    val query by vm.plannerQuery.collectAsState()
+    val results by vm.plannerResults.collectAsState()
+    val searching by vm.plannerSearchLoading.collectAsState()
+    val searchError by vm.plannerSearchError.collectAsState()
+    val loading by vm.routeLoading.collectAsState()
+    val error by vm.routeError.collectAsState()
+    val mode by vm.routeMode.collectAsState()
+    val userLocation by vm.userLocation.collectAsState()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var awaitingLocation by remember { mutableStateOf(false) }
+    var suppressInput by remember { mutableStateOf(false) }
+    BackHandler { vm.go(AppScreen.Map) }
+
+    LaunchedEffect(suppressInput) {
+        if (suppressInput) {
+            delay(350)
+            suppressInput = false
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        if (result.values.any { it }) {
+            awaitingLocation = true
+            vm.requestLocation(center = false)
+        } else {
+            vm.showMessage(com.nortia.app.i18n.Strings.tr("Sin permiso de ubicación usaremos el centro del mapa."))
+        }
+    }
+
+    LaunchedEffect(userLocation, awaitingLocation) {
+        if (awaitingLocation) {
+            val loc = userLocation
+            if (loc != null) {
+                vm.setRouteOrigin(GeocodeResult("current", com.nortia.app.i18n.Strings.tr("Mi ubicación"), null, loc.lat, loc.lng, null))
+                awaitingLocation = false
+            }
+        }
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { vm.go(AppScreen.Map) }) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = tr("Volver"))
+                }
+                Text(tr("Planifica tu ruta"),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(tr("Origen"), style = MaterialTheme.typography.labelLarge)
+                        Text(tr(origin.label), fontWeight = FontWeight.SemiBold)
+                        if (origin.id != "current") {
+                            Text(
+                                "${"%.5f".format(origin.lat)}, ${"%.5f".format(origin.lng)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = {
+                                if (LocationHelper.hasPermission(vm.getApplication())) {
+                                    awaitingLocation = true
+                                    vm.requestLocation(center = false)
+                                } else {
+                                    permissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_FINE_LOCATION,
+                                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                                        ),
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Text(tr("Usar mi ubicación"))
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = {
+                        if (suppressInput) return@OutlinedTextField
+                        vm.onPlannerQueryChange(it)
+                        val selected = destination
+                        if (selected != null && it.trim() != selected.label) {
+                            vm.clearRouteDestination()
+                        }
+                    },
+                    label = { Text(tr("Buscar Destino")) },
+                    placeholder = { Text(tr("Ej. Malecón, La Paz")) },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searching) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                )
+                searchError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp))
+                }
+                val showSuggestions = results.isNotEmpty() &&
+                    (destination == null || query.trim() != destination?.label?.trim())
+                if (showSuggestions) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column {
+                            results.forEachIndexed { index, result ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            suppressInput = true
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            vm.setRouteDestination(result)
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                ) {
+                                    Text(result.label, fontWeight = FontWeight.SemiBold)
+                                    result.detail?.let {
+                                        Text(
+                                            it,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                if (index != results.lastIndex) HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+                destination?.let { dest ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Default.Place, contentDescription = null, tint = Amber)
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(tr("Destino"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(dest.label, fontWeight = FontWeight.SemiBold)
+                                dest.detail?.let {
+                                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Icon(Icons.Default.Check, contentDescription = tr("Seleccionado"), tint = Amber)
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                Text(tr("¿Cómo moverte?"), style = MaterialTheme.typography.titleMedium)
+                val modes = listOf(
+                    "walk" to tr("Caminar"),
+                    "bike" to tr("Bici"),
+                    "car" to tr("Auto"),
+                    "truck" to tr("Camión"),
+                    "ebike" to tr("Ebici"),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    modes.forEach { (id, label) ->
+                        FilterChip(
+                            selected = mode == id,
+                            onClick = { vm.setRouteMode(id) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+                if (mode == "truck" || mode == "ebike") {
+                    TextButton(onClick = { vm.go(AppScreen.SettingsVehicle) }) {
+                        Text(
+                            tr(if (mode == "truck") "Configurar medidas del camión"
+                            else "Configurar autonomía de la ebici"),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                error?.let {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+                    ) {
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
+                }
+                Button(
+                    onClick = { vm.calculateRoute() },
+                    enabled = !loading && destination != null,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    if (loading) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr("Calculando ruta…"))
+                    } else {
+                        Text(tr("Calcular ruta"))
+                    }
+                }
+                Text(tr("Las rutas están disponibles en Baja California Sur."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
+                )
+            }
+        }
+    }
+}

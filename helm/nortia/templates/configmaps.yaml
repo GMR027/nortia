@@ -1,0 +1,133 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nortia-db-init
+data:
+{{- range $path, $_ := .Files.Glob "files/db/*.sql" }}
+  {{ base $path }}: |-
+{{ $.Files.Get $path | indent 4 }}
+{{- end }}
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nortia-migrations
+data:
+{{- range $path, $_ := .Files.Glob "files/migrations/*.sql" }}
+  {{ base $path }}: |-
+{{ $.Files.Get $path | indent 4 }}
+{{- end }}
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nortia-backfill
+data:
+  backfill.sql: |-
+{{ .Files.Get "files/backfill.sql" | indent 4 }}
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nortia-migrate-script
+data:
+  migrate.sh: |-
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    export PGPASSWORD="$POSTGRES_PASSWORD"
+    DB="${POSTGRES_DB:-postgres}"
+    HOST="db"
+    PORT="${POSTGRES_PORT:-5432}"
+
+    psql_as() {
+      local user="$1"; shift
+      psql -h "$HOST" -p "$PORT" -d "$DB" -U "$user" \
+        -v ON_ERROR_STOP=1 --no-psqlrc "$@"
+    }
+
+    echo "Esperando a Postgres (${HOST}:${PORT}/${DB})..."
+    until pg_isready -h "$HOST" -p "$PORT" -U supabase_admin >/dev/null 2>&1; do
+      sleep 2
+    done
+
+    psql_as postgres <<'SQL'
+    create table if not exists public.schema_migrations (
+      version text primary key,
+      applied_at timestamptz not null default now()
+    );
+    revoke all on public.schema_migrations from anon, authenticated;
+    SQL
+
+    for file in /migrations/*.sql; do
+      version="$(basename "$file")"
+      applied="$(psql_as postgres -tAc "select 1 from public.schema_migrations where version = '$version'")"
+      if [ "$applied" = "1" ]; then
+        echo "↷ ${version} ya estaba aplicada."
+        continue
+      fi
+      user="postgres"
+      case "$version" in
+        0001_*|*_storage.sql) user="supabase_admin" ;;
+      esac
+      echo "▶ Aplicando ${version} (${user})..."
+      psql_as "$user" -1 -f - < "$file"
+      psql_as postgres -c "insert into public.schema_migrations (version) values ('$version') on conflict do nothing;" >/dev/null
+      echo "✓ ${version}"
+    done
+
+    echo "▶ Rellenando perfiles y preferencias de cuentas existentes..."
+    psql_as postgres -1 -f - < /sql/backfill.sql
+
+    echo "▶ Configurando el secreto interno de push..."
+    psql_as postgres -v service_key="$SERVICE_ROLE_KEY" <<'SQL'
+    select vault.update_secret(
+      (select id from vault.secrets where name = 'nortia_service_role_key'),
+      :'service_key'
+    )
+    where exists (
+      select 1 from vault.secrets where name = 'nortia_service_role_key'
+    );
+
+    select vault.create_secret(
+      :'service_key',
+      'nortia_service_role_key',
+      'Llave interna para que la base pueda pedir el envío de avisos push.'
+    )
+    where not exists (
+      select 1 from vault.secrets where name = 'nortia_service_role_key'
+    );
+    SQL
+
+    psql_as postgres -c "notify pgrst, 'reload schema';" >/dev/null
+    echo "✅ Migraciones aplicadas."
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nortia-kong-template
+data:
+  kong.template.yml: |-
+{{ .Files.Get "files/api/kong.template.yml" | indent 4 }}
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nortia-mail-template
+data:
+  magic-link.html: |-
+{{ .Files.Get "files/templates/magic-link.html" | indent 4 }}
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nortia-valhalla-config
+data:
+  valhalla.json: |-
+{{ .Files.Get "files/valhalla/valhalla.json" | indent 4 }}

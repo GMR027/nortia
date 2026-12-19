@@ -67,6 +67,17 @@ export function VersionsTab() {
   const [deleteTarget, setDeleteTarget] = useState<AppVersionRow | null>(null)
   const [publishTarget, setPublishTarget] = useState<AppVersionRow | null>(null)
   const [busy, setBusy] = useState(false)
+  const [minSupportedCode, setMinSupportedCode] = useState('')
+  const [minSupportedOriginal, setMinSupportedOriginal] = useState('')
+  const [minCodeSaving, setMinCodeSaving] = useState(false)
+  const [minCodeError, setMinCodeError] = useState(false)
+  const [minCodeSaved, setMinCodeSaved] = useState(false)
+
+  const formatBytes = (bytes: number): string => {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '—'
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -81,8 +92,48 @@ export function VersionsTab() {
     } else {
       setRows((data ?? []) as AppVersionRow[])
     }
+    const { data: setting } = await supabase
+      .from('global_settings')
+      .select('key,value')
+      .eq('key', 'min_supported_android_version_code')
+      .maybeSingle()
+    const raw = setting?.value
+    const parsed = typeof raw === 'number' ? String(raw) : typeof raw === 'string' ? raw : ''
+    setMinSupportedCode(parsed)
+    setMinSupportedOriginal(parsed)
     setLoading(false)
   }, [])
+
+  const saveMinSupported = async () => {
+    setMinCodeError(false)
+    setMinCodeSaved(false)
+    const parsed = Number.parseInt(minSupportedCode.trim(), 10)
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setMinCodeError(true)
+      return
+    }
+    setMinCodeSaving(true)
+    const { error: saveError } = await supabase
+      .from('global_settings')
+      .upsert(
+        {
+          key: 'min_supported_android_version_code',
+          value: parsed,
+          description:
+            'versionCode mínimo de Android que puede seguir usando la app sin actualizar.',
+          is_public: true,
+        },
+        { onConflict: 'key' },
+      )
+    setMinCodeSaving(false)
+    if (saveError) {
+      setMinCodeError(true)
+      return
+    }
+    setMinSupportedOriginal(String(parsed))
+    setMinSupportedCode(String(parsed))
+    setMinCodeSaved(true)
+  }
 
   useEffect(() => {
     void load()
@@ -174,6 +225,7 @@ export function VersionsTab() {
               <thead className="border-b border-map-border text-xs uppercase tracking-wide text-map-muted">
                 <tr>
                   <th className="px-4 py-3 font-semibold">{t('content.versions.version')}</th>
+                  <th className="px-4 py-3 font-semibold">{t('content.versions.androidApk')}</th>
                   <th className="px-4 py-3 font-semibold">{t('content.versions.notes')}</th>
                   <th className="px-4 py-3 font-semibold">{t('content.versions.releasedAt')}</th>
                   <th className="px-4 py-3 font-semibold">{t('content.status')}</th>
@@ -182,14 +234,31 @@ export function VersionsTab() {
               </thead>
               <tbody className="divide-y divide-map-border/70">
                 {loading ? (
-                  <tr><td colSpan={5} className="px-4 py-8 text-center text-sm text-map-muted">{t('common:loading')}</td></tr>
+                  <tr><td colSpan={6} className="px-4 py-8 text-center text-sm text-map-muted">{t('common:loading')}</td></tr>
                 ) : error ? (
-                  <tr><td colSpan={5} className="px-4 py-8 text-center"><div className="grid justify-items-center gap-3 text-sm text-danger">{t('content.error')}<Button type="button" size="sm" variant="secondary" onClick={() => void load()}>{t('common:retry')}</Button></div></td></tr>
+                  <tr><td colSpan={6} className="px-4 py-8 text-center"><div className="grid justify-items-center gap-3 text-sm text-danger">{t('content.error')}<Button type="button" size="sm" variant="secondary" onClick={() => void load()}>{t('common:retry')}</Button></div></td></tr>
                 ) : rows.length === 0 ? (
-                  <tr><td colSpan={5} className="px-4 py-8 text-center text-sm text-map-muted">{t('content.empty')}</td></tr>
+                  <tr><td colSpan={6} className="px-4 py-8 text-center text-sm text-map-muted">{t('content.empty')}</td></tr>
                 ) : rows.map((row) => (
                   <tr key={row.id} className="transition-colors hover:bg-map-primary/40">
                     <td className="px-4 py-3 text-sm font-semibold">v{row.version}</td>
+                    <td className="px-4 py-3 text-sm text-map-muted">
+                      {row.android_version_code && row.android_apk_path ? (
+                        <div className="grid gap-0.5">
+                          <span className="font-semibold text-map-text">
+                            {t('content.versions.androidVersionCode')}: {row.android_version_code}
+                          </span>
+                          <span>
+                            {formatBytes(Number(row.android_apk_size_bytes ?? 0))} · {row.android_apk_path}
+                          </span>
+                          <span className="max-w-xs truncate font-mono text-xs" title={row.android_apk_sha256 ?? ''}>
+                            {t('content.versions.androidHash')}: {row.android_apk_sha256?.slice(0, 16) ?? '—'}…
+                          </span>
+                        </div>
+                      ) : (
+                        <span>{t('content.versions.androidNoApk')}</span>
+                      )}
+                    </td>
                     <td className="max-w-xs px-4 py-3 text-sm text-map-muted">
                       <span className="line-clamp-2">{locale === 'en' ? row.notes_en : row.notes_es}</span>
                     </td>
@@ -223,6 +292,58 @@ export function VersionsTab() {
               </tbody>
             </table>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="grid gap-4 p-5">
+          <div>
+            <h3 className="text-base font-semibold">{t('content.versions.androidTitle')}</h3>
+            <p className="mt-1 text-sm text-map-muted">{t('content.versions.androidHelp')}</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,18rem)_auto] sm:items-end">
+            <label className="grid gap-1.5">
+              <span className="text-sm font-semibold">{t('content.versions.androidMinLabel')}</span>
+              <Input
+                type="number"
+                min={1}
+                step={1}
+                value={minSupportedCode}
+                onChange={(event) => {
+                  setMinSupportedCode(event.target.value)
+                  setMinCodeError(false)
+                  setMinCodeSaved(false)
+                }}
+              />
+              <span className="text-xs text-map-muted">
+                {t('content.versions.androidMinHint')}
+                {minSupportedOriginal
+                  ? ` ${t('content.versions.androidMinCurrent', { value: minSupportedOriginal })}`
+                  : ''}
+              </span>
+            </label>
+            <Button
+              type="button"
+              onClick={() => void saveMinSupported()}
+              disabled={minCodeSaving || minSupportedCode.trim() === minSupportedOriginal}
+            >
+              {minCodeSaving
+                ? t('content.versions.androidMinSaving')
+                : t('content.versions.androidMinSave')}
+            </Button>
+          </div>
+          {minCodeError ? (
+            <p role="alert" className="text-sm text-danger">
+              {minSupportedCode.trim() === '' || Number.parseInt(minSupportedCode, 10) <= 0
+                ? t('content.versions.androidMinInvalid')
+                : t('content.versions.androidMinError')}
+            </p>
+          ) : null}
+          {minCodeSaved ? (
+            <p role="status" className="text-sm text-success">
+              {t('content.versions.androidMinSaved')}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 

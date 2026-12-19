@@ -1,0 +1,6 @@
+apiVersion: v2
+name: nortia
+description: Nortia — PWA, panel, Supabase autoalojado y Valhalla
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

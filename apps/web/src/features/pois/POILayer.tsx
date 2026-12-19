@@ -8,6 +8,7 @@ import type {
 } from 'maplibre-gl'
 import { useMap } from '../map/MapContext'
 import { useMapPreferences } from '../map/MapPreferencesContext'
+import { poiMarkerColorsFor, type PoiMarkerColors } from '../map/mapStyleProfiles'
 import { usePOI } from './POIContext'
 import { createPOIIconDataUrl } from './icons'
 import {
@@ -53,9 +54,16 @@ function buildFeatureCollection(
 const POI_IMAGE_SIZE = 64
 const POI_BASE_IMAGE_SIZE = 32
 
-function ensureIcons(map: MapLibreMap, categories: POICategory[]) {
-  for (const category of categories) {
-    const imageId = `poi-${category.icon}`
+function ensureIcons(
+  map: MapLibreMap,
+  categories: POICategory[],
+  colors: PoiMarkerColors,
+  imagePrefix: string,
+) {
+  const icons = new Set(categories.map((category) => category.icon))
+  icons.add('map-pin')
+  for (const icon of icons) {
+    const imageId = `${imagePrefix}${icon}`
     if (map.hasImage(imageId)) continue
 
     const image = new Image(POI_IMAGE_SIZE, POI_IMAGE_SIZE)
@@ -66,7 +74,7 @@ function ensureIcons(map: MapLibreMap, categories: POICategory[]) {
         // El estilo cambió mientras cargaba el icono; se reintenta en style.load.
       }
     }
-    image.src = createPOIIconDataUrl(category.icon, POI_IMAGE_SIZE)
+    image.src = createPOIIconDataUrl(icon, POI_IMAGE_SIZE, colors)
   }
 }
 
@@ -88,7 +96,14 @@ function addLayers(
   map: MapLibreMap,
   iconSize: number,
   markerSize: number,
+  colors: PoiMarkerColors,
+  imagePrefix: string,
 ) {
+  const iconImageExpression = [
+    'concat',
+    imagePrefix,
+    ['get', 'icon'],
+  ] as ExpressionSpecification
   const layers: AddLayerObject[] = [
     {
       id: POI_SELECTED_LAYER_ID,
@@ -98,7 +113,7 @@ function addLayers(
       paint: {
         'circle-radius': 19 * markerSize,
         'circle-color': 'rgba(0, 0, 0, 0)',
-        'circle-stroke-color': '#f2c200',
+        'circle-stroke-color': colors.border,
         'circle-stroke-width': 3,
       },
     },
@@ -108,7 +123,7 @@ function addLayers(
       source: POI_SOURCE_ID,
       filter: ['!', ['has', 'point_count']],
       layout: {
-        'icon-image': ['concat', 'poi-', ['get', 'icon']],
+        'icon-image': iconImageExpression,
         'icon-size': iconSize,
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
@@ -120,9 +135,9 @@ function addLayers(
       source: POI_SOURCE_ID,
       filter: ['has', 'point_count'],
       paint: {
-        'circle-color': '#f2c200',
+        'circle-color': colors.border,
         'circle-radius': clusterRadiusExpression(markerSize),
-        'circle-stroke-color': '#0b1a2b',
+        'circle-stroke-color': colors.background,
         'circle-stroke-width': 2,
       },
     },
@@ -138,7 +153,7 @@ function addLayers(
         'text-allow-overlap': true,
       },
       paint: {
-        'text-color': '#07111c',
+        'text-color': colors.background,
       },
     },
   ]
@@ -147,33 +162,57 @@ function addLayers(
     if (!map.getLayer(layer.id)) map.addLayer(layer)
   }
 
-  // Si el tamaño cambió con las capas ya creadas, actualizamos sin recrearlas.
+  // Si cambia el tamaño, el perfil de color o el estilo, actualizamos sin recrear.
   map.setLayoutProperty(POI_POINT_LAYER_ID, 'icon-size', iconSize)
+  map.setLayoutProperty(POI_POINT_LAYER_ID, 'icon-image', iconImageExpression)
   map.setPaintProperty(
     POI_SELECTED_LAYER_ID,
     'circle-radius',
     19 * markerSize,
   )
   map.setPaintProperty(
+    POI_SELECTED_LAYER_ID,
+    'circle-stroke-color',
+    colors.border,
+  )
+  map.setPaintProperty(
     POI_CLUSTER_LAYER_ID,
     'circle-radius',
     clusterRadiusExpression(markerSize),
+  )
+  map.setPaintProperty(POI_CLUSTER_LAYER_ID, 'circle-color', colors.border)
+  map.setPaintProperty(
+    POI_CLUSTER_LAYER_ID,
+    'circle-stroke-color',
+    colors.background,
   )
   map.setLayoutProperty(
     POI_CLUSTER_COUNT_LAYER_ID,
     'text-size',
     13 * markerSize,
   )
+  map.setPaintProperty(
+    POI_CLUSTER_COUNT_LAYER_ID,
+    'text-color',
+    colors.background,
+  )
 }
 
 export function POILayer() {
   const { map, setSelectedPoint } = useMap()
-  const { resolvedMapStyle: mapStyle, markerSize } = useMapPreferences()
+  const {
+    resolvedMapStyle: mapStyle,
+    markerSize,
+    activeColorProfile,
+  } = useMapPreferences()
   const { pois, categories, selectedPOI, setSelectedPOI, profile } = usePOI()
 
   useEffect(() => {
     if (!map) return
 
+    const markerColors = poiMarkerColorsFor(activeColorProfile)
+    const colorKey = `${markerColors.background.slice(1)}-${markerColors.border.slice(1)}-${markerColors.icon.slice(1)}`
+    const imagePrefix = `poi-${colorKey}-`
     const baseIconSize = profile === 'high' ? 0.95 : 0.82
     const iconSize =
       (baseIconSize * markerSize * POI_BASE_IMAGE_SIZE) / POI_IMAGE_SIZE
@@ -181,7 +220,7 @@ export function POILayer() {
 
     const apply = () => {
       try {
-        ensureIcons(map, categories)
+        ensureIcons(map, categories, markerColors, imagePrefix)
 
         let source = map.getSource(POI_SOURCE_ID) as GeoJSONSource | undefined
         if (!source) {
@@ -195,7 +234,7 @@ export function POILayer() {
           source.setData(data)
         }
 
-        addLayers(map, iconSize, markerSize)
+        addLayers(map, iconSize, markerSize, markerColors, imagePrefix)
       } catch {
         // El estilo todavía se está cargando; style.load vuelve a intentarlo.
       }
@@ -207,7 +246,7 @@ export function POILayer() {
     return () => {
       map.off('style.load', apply)
     }
-  }, [map, mapStyle, markerSize, pois, categories, selectedPOI, profile])
+  }, [activeColorProfile, map, mapStyle, markerSize, pois, categories, selectedPOI, profile])
 
   useEffect(() => {
     if (!map) return

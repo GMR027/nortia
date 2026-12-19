@@ -12,6 +12,8 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 export type SelectedPoint = {
   longitude: number
   latitude: number
+  /** Nombre visible cuando el punto viene de la barra de búsqueda. */
+  label?: string
 }
 
 export type MapClickInterceptor = (point: SelectedPoint) => boolean

@@ -5,6 +5,12 @@ import type {
   SkySpecification,
 } from 'maplibre-gl'
 import type { MapStyleName } from './MapPreferencesContext'
+import {
+  effectiveProfileColor,
+  mapColorProfileKey,
+  normalizeHexColor,
+  type MapColorProfile,
+} from './mapStyleProfiles'
 
 const ROOF_LAYER_ID = 'building-3d-roof'
 const ROOF_THICKNESS_METERS = 0.9
@@ -195,6 +201,51 @@ const VISUALS: Record<MapStyleName, StyleVisuals> = {
   },
 }
 
+function mixHex(color: string, target: string, amount: number): string {
+  const source = normalizeHexColor(color)
+  const dest = normalizeHexColor(target)
+  if (!source || !dest) return color
+  const channel = (hex: string, offset: number) =>
+    parseInt(hex.slice(offset, offset + 2), 16)
+  const mix = (offset: number) =>
+    Math.round(
+      channel(source, offset) +
+        (channel(dest, offset) - channel(source, offset)) * amount,
+    )
+      .toString(16)
+      .padStart(2, '0')
+  return `#${mix(1)}${mix(3)}${mix(5)}`.toUpperCase()
+}
+
+function visualsFor(
+  styleName: MapStyleName,
+  profile: MapColorProfile | null,
+): StyleVisuals {
+  const base = VISUALS[styleName]
+  if (!profile) return base
+  const color = (token: string) => effectiveProfileColor(profile, token)
+  const building = color('building')
+  return {
+    ...base,
+    buildingWall: building,
+    buildingRoof: mixHex(building, '#ffffff', 0.18),
+    buildingFlat: building,
+    buildingOutline: color('buildingOutline'),
+    background: color('background'),
+    water: color('water'),
+    roads: {
+      major: color('roadMajor'),
+      majorCasing: color('roadMajorCasing'),
+      secondary: color('roadSecondary'),
+      secondaryCasing: color('roadSecondaryCasing'),
+      tertiary: color('roadTertiary'),
+      tertiaryCasing: color('roadTertiaryCasing'),
+      minor: color('roadMinor'),
+      minorCasing: color('roadMinorCasing'),
+    },
+  }
+}
+
 /** Guarda los valores originales para poder apagar el modo sin recargar. */
 const originals = new WeakMap<MapLibreMap, Map<string, unknown>>()
 
@@ -217,7 +268,7 @@ function setLayerPaint(
 
 function remember(
   map: MapLibreMap,
-  styleName: MapStyleName,
+  styleName: string,
   layerId: string,
   property: string,
 ): unknown {
@@ -235,7 +286,7 @@ function remember(
 
 function setPaint(
   map: MapLibreMap,
-  styleName: MapStyleName,
+  styleName: string,
   layerId: string,
   property: string,
   value: unknown,
@@ -247,7 +298,7 @@ function setPaint(
 
 function restorePaint(
   map: MapLibreMap,
-  styleName: MapStyleName,
+  styleName: string,
   layerId: string,
   property: string,
 ) {
@@ -259,7 +310,7 @@ function restorePaint(
   setLayerPaint(map, layerId, property, value)
 }
 
-function restoreAllPaint(map: MapLibreMap, styleName: MapStyleName) {
+function restoreAllPaint(map: MapLibreMap, styleName: string) {
   const layers: Array<[string, string]> = [
     ['background', 'background-color'],
     ['water', 'fill-color'],
@@ -352,55 +403,57 @@ export function applyImmersive3DStyle(
   map: MapLibreMap,
   styleName: MapStyleName,
   enabled: boolean,
+  profile: MapColorProfile | null = null,
 ): void {
-  const visuals = VISUALS[styleName]
+  const visuals = visualsFor(styleName, profile)
+  const styleContext = `${styleName}:${mapColorProfileKey(profile)}`
 
   try {
     if (enabled) {
-      setPaint(map, styleName, 'background', 'background-color', visuals.background)
-      setPaint(map, styleName, 'water', 'fill-color', visuals.water)
-      setPaint(map, styleName, 'building', 'fill-color', visuals.buildingFlat)
-      setPaint(map, styleName, 'building', 'fill-opacity', visuals.buildingFlatOpacity)
-      setPaint(map, styleName, 'building', 'fill-outline-color', visuals.buildingOutline)
-      setPaint(map, styleName, 'building-outline', 'line-color', visuals.buildingOutline)
+      setPaint(map, styleContext, 'background', 'background-color', visuals.background)
+      setPaint(map, styleContext, 'water', 'fill-color', visuals.water)
+      setPaint(map, styleContext, 'building', 'fill-color', visuals.buildingFlat)
+      setPaint(map, styleContext, 'building', 'fill-opacity', visuals.buildingFlatOpacity)
+      setPaint(map, styleContext, 'building', 'fill-outline-color', visuals.buildingOutline)
+      setPaint(map, styleContext, 'building-outline', 'line-color', visuals.buildingOutline)
 
       if (map.getLayer('building-3d')) {
         setPaint(
           map,
-          styleName,
+          styleContext,
           'building-3d',
           'fill-extrusion-color',
           visuals.buildingWall,
         )
         setPaint(
           map,
-          styleName,
+          styleContext,
           'building-3d',
           'fill-extrusion-height',
           scaledHeight(visuals.buildingHeightScale),
         )
-        setPaint(map, styleName, 'building-3d', 'fill-extrusion-opacity', 0.97)
+        setPaint(map, styleContext, 'building-3d', 'fill-extrusion-opacity', 0.97)
         setPaint(
           map,
-          styleName,
+          styleContext,
           'building-3d',
           'fill-extrusion-vertical-gradient',
           true,
         )
       }
 
-      setPaint(map, styleName, 'road-major', 'line-color', visuals.roads.major)
-      setPaint(map, styleName, 'road-major-casing', 'line-color', visuals.roads.majorCasing)
-      setPaint(map, styleName, 'road-secondary', 'line-color', visuals.roads.secondary)
-      setPaint(map, styleName, 'road-secondary-casing', 'line-color', visuals.roads.secondaryCasing)
-      setPaint(map, styleName, 'road-tertiary', 'line-color', visuals.roads.tertiary)
-      setPaint(map, styleName, 'road-tertiary-casing', 'line-color', visuals.roads.tertiaryCasing)
-      setPaint(map, styleName, 'road-minor', 'line-color', visuals.roads.minor)
-      setPaint(map, styleName, 'road-minor-casing', 'line-color', visuals.roads.minorCasing)
+      setPaint(map, styleContext, 'road-major', 'line-color', visuals.roads.major)
+      setPaint(map, styleContext, 'road-major-casing', 'line-color', visuals.roads.majorCasing)
+      setPaint(map, styleContext, 'road-secondary', 'line-color', visuals.roads.secondary)
+      setPaint(map, styleContext, 'road-secondary-casing', 'line-color', visuals.roads.secondaryCasing)
+      setPaint(map, styleContext, 'road-tertiary', 'line-color', visuals.roads.tertiary)
+      setPaint(map, styleContext, 'road-tertiary-casing', 'line-color', visuals.roads.tertiaryCasing)
+      setPaint(map, styleContext, 'road-minor', 'line-color', visuals.roads.minor)
+      setPaint(map, styleContext, 'road-minor-casing', 'line-color', visuals.roads.minorCasing)
 
       ensureRoofLayer(map, visuals, true)
     } else {
-      restoreAllPaint(map, styleName)
+      restoreAllPaint(map, styleContext)
       ensureRoofLayer(map, visuals, false)
     }
   } catch {
