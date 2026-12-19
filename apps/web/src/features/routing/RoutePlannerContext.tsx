@@ -63,6 +63,7 @@ type RoutePlannerContextValue = {
   removeStop: (id: string) => void
   setStopQuery: (id: string, query: string) => void
   selectStop: (id: string, point: PlannerStop) => void
+  locateStop: (id: string) => void
   mode: ActiveTravelMode
   setMode: (mode: ActiveTravelMode) => void
   avoidTolls: boolean
@@ -553,11 +554,11 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const openPlanner = useCallback(() => setOpen(true), [])
 
   /**
-   * Rellena el origen con la ubicación actual. Se lanza dentro del gesto del
-   * usuario (al pulsar Calcular ruta) para que el navegador permita el GPS.
-   * Si falla, el origen queda libre para escribirlo o marcarlo en el mapa.
+   * Rellena una parada (normalmente el origen) con la ubicación actual. Se
+   * lanza dentro del gesto del usuario para que el navegador permita el GPS.
+   * Si falla, la parada queda libre para escribirla o marcarla en el mapa.
    */
-  const locateOrigin = useCallback(
+  const locateStop = useCallback(
     (slotId: string) => {
       locationRequestRef.current += 1
       const requestId = locationRequestRef.current
@@ -596,13 +597,20 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
 
             setSlots((current) =>
               current.map((slot) =>
-                slot.id === slotId && slot.point === null
+                slot.id === slotId
                   ? { ...slot, point: origin, query: origin.label }
                   : slot,
               ),
             )
             locatingOriginRef.current = null
             setLocatingOriginId(null)
+            if (map) {
+              map.easeTo({
+                center: [longitude, latitude],
+                zoom: Math.max(map.getZoom(), 14),
+                duration: 650,
+              })
+            }
           },
           (problem) => {
             if (requestId !== locationRequestRef.current) return
@@ -618,7 +626,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
         stop()
       }
     },
-    [preferences.locationConsent, t, updatePreferences],
+    [map, preferences.locationConsent, t, updatePreferences],
   )
 
   const openRouteTo = useCallback(
@@ -645,9 +653,9 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
       setOptimized(false)
       pendingAutoCalculateRef.current = true
       setOpen(true)
-      locateOrigin(originId)
+      locateStop(originId)
     },
-    [locateOrigin],
+    [locateStop],
   )
 
   const closePlanner = useCallback(() => {
@@ -677,6 +685,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     removeStop,
     setStopQuery,
     selectStop,
+    locateStop,
     mode,
     setMode,
     avoidTolls,

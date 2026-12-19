@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import {
   LoaderCircle,
+  LocateFixed,
   MapPin,
   Navigation,
   Plus,
@@ -27,6 +28,7 @@ export function RoutePlanner() {
     removeStop,
     setStopQuery,
     selectStop,
+    locateStop,
     mode,
     setMode,
     avoidTolls,
@@ -192,6 +194,27 @@ export function RoutePlanner() {
                       busyLabel={t('locating')}
                     />
                   </div>
+
+                  {slot.role === 'origin' ? (
+                    <button
+                      type="button"
+                      onClick={() => locateStop(slot.id)}
+                      aria-label={t('useMyLocation')}
+                      aria-busy={slot.id === locatingOriginId || undefined}
+                      title={t('useMyLocation')}
+                      className="mb-0.5 grid size-12 shrink-0 place-items-center rounded-lg border border-map-border text-map-muted transition-colors hover:border-mercedes-blue-gray hover:text-map-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    >
+                      {slot.id === locatingOriginId ? (
+                        <LoaderCircle
+                          aria-hidden="true"
+                          size={18}
+                          className="animate-spin"
+                        />
+                      ) : (
+                        <LocateFixed aria-hidden="true" size={18} />
+                      )}
+                    </button>
+                  ) : null}
 
                   <button
                     type="button"

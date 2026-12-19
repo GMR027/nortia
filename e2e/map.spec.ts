@@ -23,6 +23,14 @@ test('mapa: estilos, 3D, créditos, click y preferencias de invitado', async ({ 
   await expect(
     page.getByRole('button', { name: 'Guardar lugar' }),
   ).toBeVisible()
+  const apkLink = page.getByRole('link', {
+    name: 'Descargar app para Android',
+  })
+  await expect(apkLink).toBeVisible()
+  await expect(apkLink).toHaveAttribute(
+    'href',
+    /\/storage\/v1\/object\/public\/app-releases\/android\/nortia-android-.+\.apk$/,
+  )
   await expect(page.locator('.maplibregl-canvas')).toBeVisible()
   await expect(
     page.getByRole('link', { name: '© OpenStreetMap contributors' }),
@@ -34,7 +42,7 @@ test('mapa: estilos, 3D, créditos, click y preferencias de invitado', async ({ 
 
   await expect(
     page.getByRole('combobox', { name: 'Estilo del mapa' }),
-  ).toHaveCount(0)
+  ).toBeVisible()
 
   await page.getByRole('button', { name: 'Ver en 3D' }).click()
   await expect(page.getByRole('button', { name: 'Volver a 2D' })).toBeVisible()
@@ -111,7 +119,7 @@ test('mapa: Ajustes guarda estilo, tamaño de marcadores, relieve y 3D en la cue
     await page.goto('/map')
     await expect(
       page.getByRole('combobox', { name: 'Estilo del mapa' }),
-    ).toHaveCount(0)
+    ).toHaveValue('builtin:dark')
     await expect
       .poll(
         async () =>

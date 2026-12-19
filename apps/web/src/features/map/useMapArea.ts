@@ -17,8 +17,25 @@ type RequestedCenter = {
   language: 'es' | 'en'
 }
 
+export type MapLocationError =
+  | 'consent'
+  | 'denied'
+  | 'unavailable'
+  | 'timeout'
+  | 'unsupported'
+
+export type MapUserPosition = {
+  lat: number
+  lng: number
+  accuracy: number
+}
+
 export type MapAreaState = {
   label: string
+  userPosition: MapUserPosition | null
+  locating: boolean
+  locationError: MapLocationError | null
+  locateUser: () => void
   updateForPlace: (lat: number, lng: number, area?: GeocodeArea) => void
 }
 
@@ -34,6 +51,12 @@ export function useMapArea(): MapAreaState {
   const { preferences, loading: preferencesLoading } = useUserPreferences()
   const [area, setArea] = useState<GeocodeArea | null>(null)
   const [locationGranted, setLocationGranted] = useState(false)
+  const [userPosition, setUserPosition] = useState<MapUserPosition | null>(
+    null,
+  )
+  const [locating, setLocating] = useState(false)
+  const [locationError, setLocationError] =
+    useState<MapLocationError | null>(null)
 
   const languageRef = useRef<'es' | 'en'>(locale)
   languageRef.current = locale
@@ -118,6 +141,42 @@ export function useMapArea(): MapAreaState {
     resolveArea(center.lat, center.lng, { force: true })
   }, [locale, locationGranted, map, online, resolveArea])
 
+  const applyUserPosition = useCallback(
+    (
+      position: GeolocationPosition,
+      options: { center: boolean; zoom: boolean },
+    ) => {
+      const { latitude, longitude, accuracy } = position.coords
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return
+
+      setUserPosition({
+        lat: latitude,
+        lng: longitude,
+        accuracy: Number.isFinite(accuracy) ? accuracy : 0,
+      })
+
+      if (options.center && map) {
+        try {
+          if (options.zoom) {
+            map.easeTo({
+              center: [longitude, latitude],
+              zoom: Math.max(map.getZoom(), 15),
+              duration: 700,
+            })
+          } else {
+            map.jumpTo({ center: [longitude, latitude] })
+          }
+        } catch {
+          // El mapa pudo desmontarse mientras llegaba la ubicación.
+        }
+      }
+
+      locationGrantedRef.current = true
+      setLocationGranted(true)
+    },
+    [map],
+  )
+
   // Centra el mapa en la ubicación real del usuario si dio su permiso.
   useEffect(() => {
     if (!map || preferencesLoading || geolocationAskedRef.current) return
@@ -129,19 +188,7 @@ export function useMapArea(): MapAreaState {
 
     try {
       navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const { latitude, longitude } = position.coords
-          if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return
-
-          try {
-            map.jumpTo({ center: [longitude, latitude] })
-          } catch {
-            // El mapa pudo desmontarse mientras llegaba la ubicación.
-          }
-
-          locationGrantedRef.current = true
-          setLocationGranted(true)
-        },
+        (position) => applyUserPosition(position, { center: true, zoom: false }),
         () => {
           // Sin permiso o sin señal el panel conserva el texto Nortia.
         },
@@ -154,7 +201,49 @@ export function useMapArea(): MapAreaState {
     } catch {
       // Algunos navegadores bloquean la API fuera de un gesto del usuario.
     }
-  }, [map, preferences.locationConsent, preferencesLoading, resolveArea])
+  }, [applyUserPosition, map, preferences.locationConsent, preferencesLoading])
+
+  const locateUser = useCallback(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationError('unsupported')
+      return
+    }
+    if (!preferences.locationConsent) {
+      setLocationError('consent')
+      return
+    }
+
+    setLocating(true)
+    setLocationError(null)
+
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setLocating(false)
+          setLocationError(null)
+          applyUserPosition(position, { center: true, zoom: true })
+        },
+        (problem) => {
+          setLocating(false)
+          if (problem.code === problem.PERMISSION_DENIED) {
+            setLocationError('denied')
+          } else if (problem.code === problem.POSITION_UNAVAILABLE) {
+            setLocationError('unavailable')
+          } else {
+            setLocationError('timeout')
+          }
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 10_000,
+          timeout: GEOLOCATION_TIMEOUT_MS,
+        },
+      )
+    } catch {
+      setLocating(false)
+      setLocationError('unavailable')
+    }
+  }, [applyUserPosition, preferences.locationConsent])
 
   useEffect(() => {
     return () => {
@@ -192,6 +281,10 @@ export function useMapArea(): MapAreaState {
 
   return {
     label: formatMapArea(area),
+    userPosition,
+    locating,
+    locationError,
+    locateUser,
     updateForPlace,
   }
 }

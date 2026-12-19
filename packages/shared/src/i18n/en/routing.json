@@ -18,6 +18,7 @@
   "cancel": "Cancel",
   "mapPoint": "Point on the map",
   "myLocation": "My location",
+  "useMyLocation": "Use my location",
   "locating": "Getting your location…",
   "searchHint": "Type at least 3 letters.",
   "searchNoResults": "We couldn't find places with that name.",

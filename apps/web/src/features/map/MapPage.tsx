@@ -28,11 +28,14 @@ import { RoutePlanner } from '../routing/RoutePlanner'
 import { useRoutePlanner } from '../routing/RoutePlannerContext'
 import type { GeocodeResult } from '../routing/nominatim'
 import { AuthMenu } from './AuthMenu'
+import { LocateButton } from './LocateButton'
 import { MapControls } from './MapControls'
 import { useMap } from './MapContext'
+import { useMapPreferences } from './MapPreferencesContext'
 import { MapSearch } from './MapSearch'
 import { MapStyleQuickSwitch } from './MapStyleQuickSwitch'
 import { MapView } from './MapView'
+import { UserMarker } from '../marker/UserMarker'
 import { SavePlacePrompt, type SavePromptMode } from './SavePlacePrompt'
 import { zoomForPlaceType } from './placeZoom'
 import { useMapArea } from './useMapArea'
@@ -119,7 +122,15 @@ export function MapPage() {
   const navigate = useNavigate()
   const { isGuest, isVerified } = useAuth()
   const { map, selectedPoint, setSelectedPoint } = useMap()
-  const { label: areaLabel, updateForPlace } = useMapArea()
+  const { resolvedMapStyle } = useMapPreferences()
+  const {
+    label: areaLabel,
+    userPosition,
+    locating,
+    locationError,
+    locateUser,
+    updateForPlace,
+  } = useMapArea()
   const [prompt, setPrompt] = useState<SavePromptMode | null>(null)
   const isMobile = useIsMobileViewport()
   const [panelOpen, setPanelOpen] = useState(false)
@@ -206,6 +217,12 @@ export function MapPage() {
       <POILayer />
       <SavedPlacesLayer />
       <RouteLayer />
+      <UserMarker
+        map={map}
+        position={userPosition}
+        bearing={null}
+        night={resolvedMapStyle === 'dark'}
+      />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-start p-3 sm:p-5">
         {showPanel ? (
@@ -334,6 +351,11 @@ export function MapPage() {
       </div>
 
       <MapControls compact={isMobile && !panelOpen} />
+      <LocateButton
+        locating={locating}
+        error={locationError}
+        onLocate={locateUser}
+      />
       <SelectionCard />
       <POICard onSave={handleSave} />
 

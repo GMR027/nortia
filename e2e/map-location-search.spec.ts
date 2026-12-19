@@ -123,6 +123,56 @@ test('mapa: centra y muestra la ciudad según la ubicación del usuario', async 
     .toBeLessThan(0.01)
 })
 
+test('mapa: el botón de ubicación recentra en el usuario', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120_000)
+  await prepare(page)
+  await mockGeocoding(page)
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({
+    latitude: guadalajara.lat,
+    longitude: guadalajara.lng,
+    accuracy: 12,
+  })
+
+  await page.goto('/map')
+  await expect(page.getByText('Guadalajara, Jalisco')).toBeVisible({
+    timeout: 20_000,
+  })
+  await expect(page.getByTestId('user-marker')).toBeVisible()
+
+  await page.evaluate(() => {
+    const map = (
+      window as unknown as {
+        __nortiaMap?: {
+          jumpTo: (view: { center: [number, number]; zoom: number }) => void
+        }
+      }
+    ).__nortiaMap
+    map?.jumpTo({ center: [-110.3128, 24.1426], zoom: 8 })
+  })
+  await expect
+    .poll(() => mapCenterDistance(page, guadalajara))
+    .toBeGreaterThan(0.5)
+
+  await page.getByRole('button', { name: 'Centrar en mi ubicación' }).click()
+
+  await expect
+    .poll(() => mapCenterDistance(page, guadalajara))
+    .toBeLessThan(0.01)
+  const zoom = await page.evaluate(() => {
+    const map = (
+      window as unknown as {
+        __nortiaMap?: { getZoom: () => number }
+      }
+    ).__nortiaMap
+    return map?.getZoom() ?? 0
+  })
+  expect(zoom).toBeGreaterThanOrEqual(15)
+})
+
 test('mapa: la barra de búsqueda busca un lugar y actualiza la ciudad', async ({
   page,
 }) => {
@@ -131,7 +181,7 @@ test('mapa: la barra de búsqueda busca un lugar y actualiza la ciudad', async (
   await mockGeocoding(page)
 
   await page.goto('/map')
-  await expect(page.getByText('Nortia')).toBeVisible()
+  await expect(page.getByText('Nortia', { exact: true })).toBeVisible()
 
   const search = page.getByRole('combobox', {
     name: 'Buscar un lugar en el mapa',

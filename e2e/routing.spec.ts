@@ -365,6 +365,43 @@ test('rutas: marca el origen directamente en el mapa', async ({ page }) => {
   expect(locations?.[0]?.lat).not.toBeCloseTo(center.lat, 4)
 })
 
+test('rutas: usa mi ubicación como origen', async ({ page, context }) => {
+  test.setTimeout(120_000)
+  await prepare(page)
+  const requests = await mockRouting(page)
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({
+    latitude: center.lat,
+    longitude: center.lon,
+    accuracy: 8,
+  })
+
+  await page.goto('/map')
+  await page.getByRole('button', { name: 'Ruta' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Planifica tu ruta' })
+  await dialog
+    .getByRole('button', { name: 'Usar mi ubicación' })
+    .click()
+
+  await expect(
+    dialog.getByRole('combobox', { name: 'Buscar Origen' }),
+  ).toHaveValue('Mi ubicación')
+
+  await chooseStop(page, 'Buscar Destino', 'Malecón', /Malecón/)
+  await dialog.getByRole('button', { name: 'Calcular ruta' }).click()
+
+  const summary = dialog.locator('#route-summary-panel')
+  await expect(summary.getByText('35 min')).toBeVisible()
+
+  const routeRequest = requests.find((request) => request.kind === 'route')
+  const locations = routeRequest?.body.locations as
+    | Array<{ lat: number; lon: number }>
+    | undefined
+  expect(locations?.[0]?.lat).toBeCloseTo(center.lat, 4)
+  expect(locations?.[0]?.lon).toBeCloseTo(center.lon, 4)
+})
+
 test('rutas: alternativas en auto', async ({ page }) => {
   test.setTimeout(120_000)
   await prepare(page)
