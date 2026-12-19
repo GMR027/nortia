@@ -63,6 +63,7 @@
   "routeError": "We couldn't calculate the route.",
   "routeUnavailable": "The routing engine is not available.",
   "noRoute": "We couldn't find a route between those points.",
+  "offlineMissingPack": "No connection. This area is not downloaded; download its pack in Offline routing.",
   "retry": "Retry",
   "unitKm": "km",
   "unitM": "m",

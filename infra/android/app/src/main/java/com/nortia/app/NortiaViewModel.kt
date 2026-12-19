@@ -34,6 +34,8 @@ import com.nortia.app.data.OfflineRegion
 import com.nortia.app.data.Poi
 import com.nortia.app.data.PoiCategory
 import com.nortia.app.data.Profile
+import com.nortia.app.data.RoutePackCatalogEntry
+import com.nortia.app.data.RoutePacksManager
 import com.nortia.app.data.RoutePlan
 import com.nortia.app.data.SavedPlace
 import com.nortia.app.data.SessionInfo
@@ -66,6 +68,7 @@ import com.nortia.app.update.UpdateManager
 import com.nortia.app.worker.NotificationWorker
 import com.nortia.app.worker.SyncWorker
 import com.nortia.app.worker.UpdateCheckWorker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -105,6 +108,7 @@ sealed interface AppScreen {
     data object TrackRecord : AppScreen
     data class TrackDetail(val trackId: String) : AppScreen
     data object OfflineMaps : AppScreen
+    data object RoutePacks : AppScreen
     data object Security : AppScreen
     data object SettingsManeuver : AppScreen
     data object SettingsMap3D : AppScreen
@@ -233,6 +237,14 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
     val offlineError = MutableStateFlow<String?>(null)
     val offlineLocal = OfflineMapsManager.states
 
+    // Rutas sin conexión (paquetes Valhalla)
+    val routePackCatalog = MutableStateFlow(RoutePacksManager.cachedCatalog())
+    val routePackCatalogLoading = MutableStateFlow(false)
+    val routePackCatalogError = MutableStateFlow<String?>(null)
+    val routePackInstalled = RoutePacksManager.installed
+    val routePackDownload = RoutePacksManager.downloadState
+    private var routePackJob: Job? = null
+
     // Legal / versiones / almacenamiento
     val legalDocuments = MutableStateFlow<List<LegalDocument>>(emptyList())
     val legalMissing = MutableStateFlow<List<LegalDocument>>(emptyList())
@@ -314,6 +326,8 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
         AppLocale.current = store.language
         language.value = AppLocale.current
         OfflineMapsManager.init(app)
+        RoutePacksManager.init(app)
+        routePackCatalog.value = RoutePacksManager.cachedCatalog()
         viewModelScope.launch {
             val token = session.value?.accessToken
             val remote = try {
@@ -2817,6 +2831,68 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             }
+        }
+    }
+
+    fun loadRoutePacks() {
+        if (routePackCatalogLoading.value) return
+        routePackCatalogLoading.value = true
+        routePackCatalogError.value = null
+        viewModelScope.launch {
+            try {
+                val list = RoutePacksManager.fetchCatalog()
+                routePackCatalog.value = list
+                routePackCatalogError.value = null
+            } catch (e: Exception) {
+                if (routePackCatalog.value.isEmpty()) {
+                    routePackCatalog.value = RoutePacksManager.cachedCatalog()
+                }
+                routePackCatalogError.value =
+                    e.message ?: Strings.tr("No pudimos cargar el catálogo de rutas.")
+            } finally {
+                routePackCatalogLoading.value = false
+            }
+        }
+    }
+
+    fun downloadRoutePack(pack: RoutePackCatalogEntry) {
+        val active = RoutePacksManager.downloadState.value
+        if (active?.isActive == true) {
+            say(Strings.tr("Ya hay una descarga de rutas en curso."))
+            return
+        }
+        val name = pack.displayName(AppLocale.current == "en")
+        routePackJob = viewModelScope.launch {
+            try {
+                RoutePacksManager.install(pack)
+                say(Strings.trf("Paquete de rutas instalado: {0}", name))
+            } catch (_: CancellationException) {
+                // Descarga cancelada por el usuario.
+            } catch (e: Exception) {
+                say(e.message ?: Strings.tr("No pudimos descargar el paquete de rutas."))
+            }
+        }
+    }
+
+    fun cancelRoutePackDownload() {
+        val active = RoutePacksManager.downloadState.value
+        if (active?.isActive == true) {
+            RoutePacksManager.cancelDownload()
+            routePackJob?.cancel()
+            routePackJob = null
+        }
+    }
+
+    fun deleteRoutePack(packId: String) {
+        if (RoutePacksManager.downloadState.value?.isActive == true &&
+            RoutePacksManager.downloadState.value?.packId == packId
+        ) {
+            cancelRoutePackDownload()
+        }
+        if (RoutePacksManager.delete(packId)) {
+            say(Strings.tr("Paquete de rutas eliminado."))
+        } else {
+            say(Strings.tr("No pudimos eliminar el paquete de rutas."))
         }
     }
 

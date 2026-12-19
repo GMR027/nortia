@@ -53,14 +53,42 @@ La primera cuenta promovida queda como `super_admin`.
 
 ## Valhalla
 
-El PVC `nortia-valhalla-data` se sembró con los datos locales de
-`infra/valhalla/custom_files` (Baja California Sur). Para volver a sembrarlo:
+El PVC `nortia-valhalla-data` (5 GiB) contiene un dataset Valhalla 3.9.3
+combinado con las cinco regiones publicadas: Colorado (EE. UU.), Baja
+California Sur, Ciudad de México, Guadalajara/Jalisco y Monterrey/Nuevo León.
+Se construyó en la PC y se cargó preconstruido; el clúster no descarga PBF ni
+construye tiles.
+
+Para reemplazarlo o recuperarlo desde la copia local:
 
 ```bash
-./deploy.sh --skip-build --seed-valhalla
+/home/edgar/valhalla-build/dist/valhalla/upload-valhalla.sh
 ```
 
-Sin sembrado, Valhalla descarga el PBF y construye tiles/elevación al arrancar.
+El script detiene `deployment/valhalla`, monta el PVC con un pod temporal,
+reemplaza `valhalla_tiles.tar`, `admins.sqlite`, `timezones.sqlite`,
+`valhalla.json` y `elevation_data/`, y reinicia Valhalla.
+
+> No uses `./deploy.sh --seed-valhalla` con el directorio antiguo
+> (`infra/valhalla/custom_files`, solo BCS): reemplazaría el dataset combinado
+> por el de Baja California Sur. El PVC tiene `helm.sh/resource-policy: keep`,
+> así que un `helm upgrade` normal no lo toca.
+
+### Paquetes de rutas sin conexión
+
+El PVC `nortia-route-packs` (10 GiB) se sirve de forma estática con el
+deployment `route-packs` (Nginx) en `https://nortia.iguzman.com.mx/route-packs/`
+mediante el Ingress `nortia-route-packs`. Contiene los paquetes `.tar.zst` de
+cada región, los tarballs de teselas para la web en `/web/`, `catalog.json` y
+`checksums.sha256`. La web/PWA y Android consumen ese catálogo; el clúster solo
+sirve archivos y no calcula rutas para los paquetes.
+
+Para regenerar y volver a subir los paquetes desde la PC:
+
+```bash
+/home/edgar/valhalla-build/package_regions.py
+/home/edgar/valhalla-build/dist/upload-route-packs.sh
+```
 
 ## Componentes en el namespace `nortia`
 

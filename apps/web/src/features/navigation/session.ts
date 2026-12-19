@@ -13,7 +13,7 @@ export type NavigationSession = {
   stops: PlannerStop[]
   /** Medidas del vehículo para que el recálculo no pierda el camión. */
   vehicleProfile?: VehicleProfile
-  /** Hora local de La Paz que se reutiliza en los recálculos. */
+  /** Hora local del dispositivo que se reutiliza en los recálculos. */
   departAt?: string
   createdAt: number
 }

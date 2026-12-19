@@ -2,9 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ACTIVE_TRAVEL_MODES,
   DEFAULT_VALHALLA_URL,
-  LA_PAZ_TIME_ZONE,
   VALHALLA_PROFILE,
-  formatLaPazDateTime,
+  formatLocalDateTime,
   isochrone,
   optimizedRoute,
   route,
@@ -129,18 +128,54 @@ describe('valhalla', () => {
     })
   })
 
-  it('envía la hora local de La Paz para el tráfico histórico', async () => {
+  it('envía la hora local en el formato de Valhalla para el tráfico histórico', async () => {
     const fetchMock = mockFetch()
     const departure = new Date('2026-12-11T20:30:00Z')
 
     await route([center, malecon], 'car', { dateTime: departure })
 
-    expect(formatLaPazDateTime(departure)).toBe('2026-12-11T13:30')
-    expect(LA_PAZ_TIME_ZONE).toBe('America/Mazatlan')
+    expect(formatLocalDateTime(departure, 'America/Mazatlan')).toBe(
+      '2026-12-11T13:30',
+    )
+    expect(formatLocalDateTime(departure, 'America/Mexico_City')).toBe(
+      '2026-12-11T14:30',
+    )
     expect(requestOf(fetchMock).body.date_time).toEqual({
       type: 1,
-      value: '2026-12-11T13:30',
+      value: formatLocalDateTime(departure),
     })
+  })
+
+  it('permite resolver una ruta con el motor local sin llamar al servidor', async () => {
+    const fetchMock = mockFetch()
+    const localRouter = vi.fn(async () => routeResponse)
+
+    const result = await route([center, malecon], 'walk', { localRouter })
+
+    expect(result).toEqual(routeResponse)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(localRouter).toHaveBeenCalledWith(
+      '/route',
+      expect.objectContaining({
+        costing: 'pedestrian',
+        locations: [
+          { lat: center.lat, lon: center.lng },
+          { lat: malecon.lat, lon: malecon.lng },
+        ],
+      }),
+      expect.anything(),
+    )
+  })
+
+  it('cae al servidor cuando el motor local no tiene la zona', async () => {
+    const fetchMock = mockFetch()
+    const localRouter = vi.fn(async () => null)
+
+    const result = await route([center, malecon], 'walk', { localRouter })
+
+    expect(result).toEqual(routeResponse)
+    expect(localRouter).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('permite llegar a una hora y valida el formato', async () => {

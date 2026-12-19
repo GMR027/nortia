@@ -63,6 +63,7 @@
   "routeError": "No pudimos calcular la ruta.",
   "routeUnavailable": "El motor de rutas no está disponible.",
   "noRoute": "No encontramos una ruta entre esos puntos.",
+  "offlineMissingPack": "Sin conexión. Esta zona no está descargada; descarga su paquete en Rutas sin conexión.",
   "retry": "Reintentar",
   "unitKm": "km",
   "unitM": "m",

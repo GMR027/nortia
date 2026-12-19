@@ -90,6 +90,12 @@ este APK.
   export/import y eliminación.
 - **Mapas sin conexión**: catálogo público, zonas personalizadas, cuota por
   perfil, progreso, pausa/reanudación, borrado y sincronización de descargas.
+- **Rutas sin conexión**: catálogo de paquetes Valhalla por región, descarga con
+  progreso y cancelación, verificación SHA-256, extracción Zstandard/tar y
+  almacenamiento local; las rutas dentro de una región instalada se calculan en
+  el dispositivo con `valhalla-mobile` y, si no hay paquete o el motor local
+  falla, se usa el Valhalla online. En Ajustes → Rutas sin conexión se pueden
+  instalar, actualizar y eliminar paquetes.
 - **Cola offline** persistente para lugares, favoritos, fotos, recorridos y
   ajustes, con reintento automático por WorkManager al volver la red.
 - **Servicio en primer plano** para navegación y grabación con notificación,
@@ -146,5 +152,3 @@ este APK.
 - **Voz Piper neuronal nativa**: esta versión usa el motor TTS nativo de Android
   (voces del sistema, seleccionables) con preferencias de idioma/velocidad/volumen;
   integrar modelos Piper requiere empaquetar/descargar motor y modelos externos.
-- La app no hace commit automático; el árbol de trabajo conserva los cambios
-  pendientes de revisión.

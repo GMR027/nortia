@@ -75,6 +75,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       { to: '/settings/map', key: 'navMap', icon: Map },
       { to: '/settings/voice', key: 'navVoice', icon: Volume2 },
       { to: '/settings/offline', key: 'navOffline', icon: WifiOff },
+      { to: '/settings/route-packs', key: 'navRoutePacks', icon: Route },
       { to: '/settings/storage', key: 'navStorage', icon: HardDrive },
     ],
   },

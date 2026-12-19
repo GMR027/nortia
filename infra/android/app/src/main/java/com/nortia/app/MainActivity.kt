@@ -47,6 +47,7 @@ import com.nortia.app.ui.MapScreen
 import com.nortia.app.ui.MfaScreen
 import com.nortia.app.ui.NavigationScreen
 import com.nortia.app.ui.OfflineMapsScreen
+import com.nortia.app.ui.RoutePacksScreen
 import com.nortia.app.ui.OnboardingScreen
 import com.nortia.app.ui.PlaceDetailScreen
 import com.nortia.app.ui.PlaceFormScreen
@@ -165,6 +166,7 @@ fun NortiaApp(vm: NortiaViewModel) {
             AppScreen.TrackRecord -> TrackRecordScreen(vm)
             is AppScreen.TrackDetail -> TrackDetailScreen(current.trackId, vm)
             AppScreen.OfflineMaps -> OfflineMapsScreen(vm)
+            AppScreen.RoutePacks -> RoutePacksScreen(vm)
             AppScreen.Security -> SecurityScreen(vm)
             AppScreen.SettingsManeuver -> SettingsManeuverScreen(vm)
             AppScreen.SettingsMap3D -> SettingsMap3DScreen(vm)

@@ -21,7 +21,6 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.URLEncoder
 import java.time.Instant
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
@@ -661,9 +660,8 @@ object ApiClient {
         throw ApiException(Strings.tr("No pudimos cargar los lugares cercanos."), lastError?.message)
     }
 
-    private fun isoLaPazDateTime(): String {
-        val zone = ZoneId.of("America/Mazatlan")
-        return ZonedDateTime.now(zone).format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"))
+    private fun isoLocalDateTime(): String {
+        return ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"))
     }
 
     private fun valhallaProfile(mode: String): String = when (mode) {
@@ -709,39 +707,67 @@ object ApiClient {
             if (truck.length() > 0) costingOptions.put("truck", truck)
         }
         if (costingOptions.length() > 0) body.put("costing_options", costingOptions)
-        body.put("date_time", JSONObject().put("type", 1).put("value", isoLaPazDateTime()))
+        body.put("date_time", JSONObject().put("type", 1).put("value", isoLocalDateTime()))
 
-        val request = Request.Builder()
-            .url("${AppConfig.VALHALLA_URL}/route")
-            .header("Content-Type", "application/json")
-            .post(body.toString().toRequestBody(JSON_MEDIA))
-            .build()
-        val responseText = withContext(Dispatchers.IO) {
+        val bodyText = body.toString()
+        val localPack = RoutePacksManager.coveredPack(origin, destination)
+        if (localPack == null && !RoutePacksManager.hasNetwork()) {
+            throw ApiException(Strings.tr("Sin conexión. Esta zona no está descargada; descarga su paquete en Rutas sin conexión."))
+        }
+
+        var responseText: String? = null
+        if (localPack != null) {
             try {
-                routeClient.newCall(request).execute().use { response ->
-                    val text = response.body?.string().orEmpty()
-                    if (!response.isSuccessful) {
-                        val details = try {
-                            JSONObject(text).optString("error")
-                        } catch (_: Exception) {
-                            ""
-                        }
-                        val lower = details.lowercase() + " " + text.lowercase()
-                        if (lower.contains("unconnected") || lower.contains("no path") || lower.contains("no route") || lower.contains("no suitable edges")) {
-                            throw ApiException(Strings.tr("No encontramos una ruta entre esos puntos. Prueba en otra zona de Baja California Sur."))
-                        }
-                        if (response.code >= 500) throw ApiException(Strings.tr("El motor de rutas no está disponible."))
-                        throw ApiException(Strings.tr("No pudimos calcular la ruta."))
-                    }
-                    text
+                responseText = withContext(Dispatchers.IO) {
+                    RoutePacksManager.routeLocal(localPack, bodyText)
                 }
-            } catch (e: ApiException) {
-                throw e
-            } catch (e: IOException) {
-                throw ApiException(Strings.tr("No pudimos conectar con el motor de rutas."))
+            } catch (e: LocalRoutingException) {
+                if (e.noRoute) {
+                    throw ApiException(Strings.tr("No encontramos una ruta entre esos puntos. Prueba en otra zona."))
+                }
+                // Si el motor local falla por datos o versión, se intenta el servidor online.
+                responseText = null
             }
         }
-        val trip = JSONObject(responseText).optJSONObject("trip")
+
+        if (responseText == null) {
+            if (!RoutePacksManager.hasNetwork()) {
+                throw ApiException(Strings.tr("No pudimos conectar con el motor de rutas."))
+            }
+            val request = Request.Builder()
+                .url("${AppConfig.VALHALLA_URL}/route")
+                .header("Content-Type", "application/json")
+                .post(bodyText.toRequestBody(JSON_MEDIA))
+                .build()
+            responseText = withContext(Dispatchers.IO) {
+                try {
+                    routeClient.newCall(request).execute().use { response ->
+                        val text = response.body?.string().orEmpty()
+                        if (!response.isSuccessful) {
+                            val details = try {
+                                JSONObject(text).optString("error")
+                            } catch (_: Exception) {
+                                ""
+                            }
+                            val lower = details.lowercase() + " " + text.lowercase()
+                            if (lower.contains("unconnected") || lower.contains("no path") || lower.contains("no route") || lower.contains("no suitable edges")) {
+                                throw ApiException(Strings.tr("No encontramos una ruta entre esos puntos. Prueba en otra zona."))
+                            }
+                            if (response.code >= 500) throw ApiException(Strings.tr("El motor de rutas no está disponible."))
+                            throw ApiException(Strings.tr("No pudimos calcular la ruta."))
+                        }
+                        text
+                    }
+                } catch (e: ApiException) {
+                    throw e
+                } catch (e: IOException) {
+                    throw ApiException(Strings.tr("No pudimos conectar con el motor de rutas."))
+                }
+            }
+        }
+        val rawResponse = responseText
+            ?: throw ApiException(Strings.tr("El motor de rutas devolvió una respuesta vacía."))
+        val trip = JSONObject(rawResponse).optJSONObject("trip")
             ?: throw ApiException(Strings.tr("El motor de rutas devolvió una respuesta vacía."))
         val legs = trip.optJSONArray("legs") ?: JSONArray()
         val coordinates = ArrayList<GeoPoint>()

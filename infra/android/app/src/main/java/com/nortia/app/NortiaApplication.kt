@@ -3,6 +3,7 @@ package com.nortia.app
 import android.app.Application
 import com.nortia.app.data.OfflineMapsManager
 import com.nortia.app.data.OfflineQueue
+import com.nortia.app.data.RoutePacksManager
 import com.nortia.app.data.SessionStore
 import com.nortia.app.i18n.AppLocale
 import com.nortia.app.service.NavigationForegroundService
@@ -27,6 +28,7 @@ class NortiaApplication : Application() {
         UpdateManager.init(this)
         UpdateCheckWorker.schedule(this)
         OfflineMapsManager.init(this)
+        RoutePacksManager.init(this)
         try {
             if (OfflineQueue.pendingCount(this) > 0) SyncWorker.schedule(this)
         } catch (_: Exception) {

@@ -11,7 +11,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import {
-  formatLaPazDateTime,
+  formatLocalDateTime,
   optimizedRoute,
   route,
   totalAscent,
@@ -33,6 +33,7 @@ import { reversePlace } from './nominatim'
 import { saveNavigationSession } from '../navigation/session'
 import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { useVehicleProfile } from '../vehicle/useVehicleProfile'
+import { localValhallaRouter } from '../routePacks/localValhalla'
 import { readTravelMode, writeTravelMode } from '../vehicle/unit'
 import {
   ebikeRangeWarning,
@@ -184,8 +185,14 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     if (routePoints.length !== slots.length) return
 
     // El camión respeta el orden manual: su costing no se usa con TSP.
+    // Sin conexión no hay optimizador local: se respeta el orden de las paradas.
+    const offline =
+      typeof navigator !== 'undefined' && navigator.onLine === false
     const isOptimized =
-      routePoints.length >= 3 && !keepOrder && mode !== 'truck'
+      routePoints.length >= 3 &&
+      !keepOrder &&
+      mode !== 'truck' &&
+      !offline
     const controller = new AbortController()
     controllerRef.current?.abort()
     controllerRef.current = controller
@@ -222,11 +229,12 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
 
     const options = {
       baseUrl: VALHALLA_BASE_URL,
+      localRouter: localValhallaRouter,
       language: locale,
       units: 'kilometers' as const,
       signal: controller.signal,
       turnLanes: true,
-      dateTime: formatLaPazDateTime(),
+      dateTime: formatLocalDateTime(),
       ...(supportsElevation
         ? { elevationInterval: ELEVATION_INTERVAL_METERS }
         : {}),
@@ -269,6 +277,11 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
 
       if (problem instanceof ValhallaError && problem.code === 'noRoute') {
         setError('noRoute')
+      } else if (
+        problem instanceof ValhallaError &&
+        problem.code === 'offlineMissingPack'
+      ) {
+        setError('offlineMissingPack')
       } else if (
         problem instanceof ValhallaError &&
         (problem.code === 'unavailable' || problem.code === 'timeout')
@@ -523,7 +536,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
       language: locale,
       stops: points,
       vehicleProfile,
-      departAt: formatLaPazDateTime(),
+      departAt: formatLocalDateTime(),
       createdAt: Date.now(),
     })
     navigate('/navigate')

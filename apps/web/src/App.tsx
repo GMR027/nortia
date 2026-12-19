@@ -48,6 +48,7 @@ import { MapSettingsPage } from './features/settings/MapSettingsPage'
 import { VehicleSettingsPage } from './features/settings/VehicleSettingsPage'
 import { VoiceSettingsPage } from './features/settings/VoiceSettingsPage'
 import { OfflineSettingsPage } from './features/settings/OfflineSettingsPage'
+import { RoutePacksSettingsPage } from './features/settings/RoutePacksSettingsPage'
 import { NotificationsSettingsPage } from './features/settings/NotificationsSettingsPage'
 import { AnnouncementsPage } from './features/announcements/AnnouncementsPage'
 import { LegalPage } from './features/legal/LegalPage'
@@ -277,6 +278,10 @@ export default function App() {
                       <Route path="map" element={<MapSettingsPage />} />
                       <Route path="voice" element={<VoiceSettingsPage />} />
                       <Route path="offline" element={<OfflineSettingsPage />} />
+                      <Route
+                        path="route-packs"
+                        element={<RoutePacksSettingsPage />}
+                      />
                       <Route path="storage" element={<StorageSettingsPage />} />
                       <Route
                         path="performance"

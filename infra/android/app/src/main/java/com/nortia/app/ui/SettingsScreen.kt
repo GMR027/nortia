@@ -372,6 +372,11 @@ fun SettingsScreen(vm: NortiaViewModel) {
                         if (offlineReadyCount > 0) trf("{0} región(es) en este dispositivo", offlineReadyCount)
                         else tr("Descarga regiones o la zona visible del mapa"),
                     ) { vm.go(AppScreen.OfflineMaps) }
+                    HorizontalDivider()
+                    SettingsLinkRow(
+                        tr("Rutas sin conexión"),
+                        tr("Descarga paquetes de Valhalla para calcular rutas sin internet"),
+                    ) { vm.go(AppScreen.RoutePacks) }
                 }
 
                 Spacer(Modifier.height(12.dp))

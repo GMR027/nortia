@@ -14,6 +14,7 @@ import {
   VALHALLA_BASE_URL,
 } from '../routing/constants'
 import { useImmersive3D } from '../map/useImmersive3D'
+import { localValhallaRouter } from '../routePacks/localValhalla'
 import { BatteryNotice } from './BatteryNotice'
 import { JunctionView } from './JunctionView'
 import { buildManeuverSceneGeometry } from './maneuverMap'
@@ -378,6 +379,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     try {
       const response = await requestRoute(points, mode, {
         baseUrl: VALHALLA_BASE_URL,
+        localRouter: localValhallaRouter,
         language: session.language,
         units: 'kilometers',
         turnLanes: true,

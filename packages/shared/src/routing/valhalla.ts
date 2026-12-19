@@ -47,14 +47,15 @@ export const VALHALLA_PROFILE: Record<TravelMode, ValhallaProfile> = {
 
 export const DEFAULT_VALHALLA_URL = 'http://localhost:8002'
 
-/** Zona horaria de La Paz, Baja California Sur. */
-export const LA_PAZ_TIME_ZONE = 'America/Mazatlan'
-
 /**
- * Hora local de La Paz en el formato que entiende Valhalla.
+ * Hora local en el formato que entiende Valhalla.
  * En simple: “2026-12-11T13:30” para que Valhalla sepa a qué hora salimos.
+ * Si no se indica `timeZone`, se usa la zona horaria del dispositivo.
  */
-export function formatLaPazDateTime(date: Date = new Date()): string {
+export function formatLocalDateTime(
+  date: Date = new Date(),
+  timeZone?: string,
+): string {
   if (Number.isNaN(date.getTime())) {
     throw new ValhallaError(
       'invalidInput',
@@ -63,7 +64,7 @@ export function formatLaPazDateTime(date: Date = new Date()): string {
   }
 
   const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: LA_PAZ_TIME_ZONE,
+    ...(timeZone ? { timeZone } : {}),
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -85,9 +86,20 @@ export type RoutePoint = {
   name?: string
 }
 
+export type ValhallaLocalRouter = (
+  path: string,
+  body: Record<string, unknown>,
+  options: ValhallaRequestOptions,
+) => Promise<unknown | null> | unknown | null
+
 export type ValhallaRequestOptions = {
   /** Por defecto http://localhost:8002. En la app se usa /valhalla (proxy). */
   baseUrl?: string
+  /**
+   * Motor local opcional. Si devuelve una respuesta, no se llama al servidor;
+   * si devuelve null, se sigue con la petición HTTP normal.
+   */
+  localRouter?: ValhallaLocalRouter
   language?: 'es' | 'en'
   units?: 'kilometers' | 'miles'
   costingOptions?: Record<string, Record<string, unknown>>
@@ -115,6 +127,7 @@ export type ValhallaErrorCode =
   | 'cancelled'
   | 'badRequest'
   | 'noRoute'
+  | 'offlineMissingPack'
 
 export class ValhallaError extends Error {
   readonly code: ValhallaErrorCode
@@ -333,7 +346,7 @@ function dateTimeOptions(options: ValhallaRequestOptions) {
   const value =
     typeof options.dateTime === 'string'
       ? options.dateTime.trim()
-      : formatLaPazDateTime(options.dateTime)
+      : formatLocalDateTime(options.dateTime)
 
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
     throw new ValhallaError(
@@ -374,6 +387,22 @@ async function post<T>(
   options: ValhallaRequestOptions,
   defaultTimeoutMs: number,
 ): Promise<T> {
+  if (options.signal?.aborted) {
+    throw new ValhallaError('cancelled', 'La petición a Valhalla se canceló.')
+  }
+
+  if (options.localRouter) {
+    const localResult = await options.localRouter(
+      path,
+      body as Record<string, unknown>,
+      options,
+    )
+
+    if (localResult !== null && localResult !== undefined) {
+      return localResult as T
+    }
+  }
+
   const baseUrl = (options.baseUrl ?? DEFAULT_VALHALLA_URL).replace(/\/+$/, '')
   const timeoutMs = options.timeoutMs ?? defaultTimeoutMs
   const controller = new AbortController()

@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@adret-maps/valhalla-wasm": "3.9.0-alpha.2",
     "@diffusionstudio/piper-wasm": "^1.0.0",
     "@fontsource-variable/inter": "^5.3.0",
     "@mapbox/vector-tile": "^3.0.0",

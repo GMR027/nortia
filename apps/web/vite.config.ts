@@ -16,6 +16,14 @@ const valhallaProxy = {
   },
 }
 
+// En desarrollo/pruebas locales los catálogos y paquetes vienen del clúster.
+const routePacksProxy = {
+  '/route-packs': {
+    target: 'https://nortia.iguzman.com.mx',
+    changeOrigin: true,
+  },
+}
+
 // Supabase viaja por el mismo origen HTTPS en pruebas con celular para evitar
 // contenido mixto y CORS. `/sb/auth/v1/...` se reenvía a Kong sin el prefijo.
 const supabaseProxy = {
@@ -108,9 +116,9 @@ export default defineConfig({
         ],
       },
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
-        globIgnores: ['**/piper/**', '**/*.wasm', '**/sw.js'],
-        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,wasm}'],
+        globIgnores: ['**/piper/**', '**/sw.js', '**/ort*.wasm'],
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       },
       devOptions: {
         enabled: true,
@@ -124,20 +132,24 @@ export default defineConfig({
   optimizeDeps: {
     // Se importan dentro del worker de voz; preoptimizarlos evita que Vite
     // recargue la app entera la primera vez que se habla.
-    include: ['@mintplex-labs/piper-tts-web', 'onnxruntime-web'],
+    include: [
+      '@mintplex-labs/piper-tts-web',
+      'onnxruntime-web',
+      '@adret-maps/valhalla-wasm',
+    ],
   },
   server: {
     host: true,
     port: serverPort,
     strictPort: true,
     https: mobileHttps,
-    proxy: { ...valhallaProxy, ...supabaseProxy },
+    proxy: { ...valhallaProxy, ...supabaseProxy, ...routePacksProxy },
   },
   preview: {
     host: true,
     port: serverPort,
     strictPort: true,
     https: mobileHttps,
-    proxy: { ...valhallaProxy, ...supabaseProxy },
+    proxy: { ...valhallaProxy, ...supabaseProxy, ...routePacksProxy },
   },
 })

@@ -320,7 +320,7 @@ fun RoutePlannerScreen(vm: NortiaViewModel) {
                         Text(tr("Calcular ruta"))
                     }
                 }
-                Text(tr("Las rutas están disponibles en Baja California Sur."),
+                Text(tr("Las rutas están disponibles en las regiones cubiertas de Nortia."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),

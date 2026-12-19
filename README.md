@@ -9,8 +9,9 @@ la protección en dos pasos, el perfil con avatar y usuario único, la exportaci
 de datos y la eliminación de cuenta. También incluye el planificador de rutas
 con **Valhalla** y **Nominatim** y la **navegación guiada** con voz, cámara 3D,
 recalculo automático de desvíos, vista de maniobra configurable, marcador de
-posición personalizable, voz natural offline, mapas sin conexión, datos sin
-conexión, recorridos y ahorro de batería. El planificador
+posición personalizable, voz natural offline, mapas sin conexión, rutas sin
+conexión con paquetes Valhalla por región, datos sin conexión, recorridos y
+ahorro de batería. El planificador
 admite **caminar, bici, auto, camión y ebici**; el camión usa altura, peso, ancho
 y largo, y el ebici avisa si la ruta supera su autonomía sin bloquearla. No hay
 búsqueda general.
@@ -183,6 +184,17 @@ recuperación de contraseña. No se envía nada a Internet.
    Sin internet, el mapa cambia solo al modo offline y muestra el banner
    **“Modo offline activo”**. Al recargar, el service worker de la PWA abre la
    app y el mapa desde la caché.
+
+   **Rutas sin conexión.** En **Ajustes → Rutas sin conexión** descarga el
+   paquete de Valhalla de cada región (Colorado, Baja California Sur, Ciudad de
+   México, Jalisco y Nuevo León). Cada paquete se guarda en el dispositivo y se
+   verifica con SHA-256. Cuando el origen y el destino caen dentro de una región
+   instalada, la ruta se calcula en el dispositivo: en web con
+   `@adret-maps/valhalla-wasm` en un Web Worker y en Android con
+   `valhalla-mobile`. Sin paquete instalado o si el motor local falla se usa
+   Valhalla online; sin conexión y sin cobertura se muestra un aviso para
+   descargar el paquete de la zona. Sin red se respeta el orden manual de las
+   paradas.
 
    **Datos sin conexión.** Los lugares creados sin internet se guardan en el
    dispositivo y se suben al reconectar. Las fotos añadidas a un lugar existente
@@ -623,6 +635,7 @@ respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
 | `/settings/navigation/view` | Cuenta verificada | Vista de maniobra con preview, modo, posición, activación, antelación y duración. |
 | `/settings/voice` | Cuenta verificada | Voz, descarga de modelos, volumen y velocidad. |
 | `/settings/offline` | Cuenta verificada | Zonas descargadas, cuota, progreso y rectángulo personalizado. |
+| `/settings/route-packs` | Cuenta verificada | Catálogo, descarga, actualización y borrado de paquetes Valhalla para rutas sin conexión. |
 | `/settings/storage` | Cuenta verificada | Uso real de fotos y mapas descargados, cuota y accesos para gestionar. |
 | `/settings/marker` | Cuenta verificada | Redirige a los ajustes del marcador dentro de Navegación. |
 | `/settings/navigation/marker` | Cuenta verificada | Presets, preview animado, ancla, escala 0.5–2.0, rotación e imagen personalizada. |
@@ -735,9 +748,19 @@ La Edge Function `register` crea la cuenta y guarda la aceptación con
 ## 9. Rutas con Valhalla
 
 El motor de rutas es **Valhalla 3.9.3**, autoalojado en Docker y escuchando en
-`http://localhost:8002`. Usa un extracto de **Baja California Sur** (unos 12 MB,
-de OSM France) que incluye La Paz y el resto del estado. No necesita claves ni
-servicios de pago.
+`http://localhost:8002`. En desarrollo local usa un extracto de **Baja
+California Sur** (unos 12 MB, de OSM France) que incluye La Paz y el resto del
+estado; el clúster de producción sirve un dataset combinado con **Colorado,
+Baja California Sur, Ciudad de México, Jalisco y Nuevo León**. No necesita
+claves ni servicios de pago.
+
+Además, la app puede calcular rutas sin conexión con **paquetes Valhalla por
+región** descargados desde `/route-packs/catalog.json` (ver
+`DESPLIEGUE.md`). En web el paquete de teselas se guarda en OPFS y se ejecuta
+con `@adret-maps/valhalla-wasm` en un Web Worker; en Android se descarga el
+`.tar.zst`, se verifica SHA-256 y se ejecuta con `valhalla-mobile`. Si no hay
+paquete instalado o el motor local falla, se usa el Valhalla online cuando hay
+conexión.
 
 **Qué se puede pedir.** El cliente compartido
 `packages/shared/src/routing/valhalla.ts` expone:
@@ -773,8 +796,8 @@ El mapeo de los seis modos ya existe: `walk → pedestrian`, `bike → bicycle`,
   unidad correspondiente.
 - **Ebici:** usa `bicycle` con `use_hills=0`. Si la ruta supera la autonomía,
   muestra un aviso y permite iniciar la navegación; no bloquea.
-- Se envía `date_time` con la hora local de La Paz. El extracto actual **no
-  tiene dataset de tráfico histórico**, así que el ETA se etiqueta como
+- Se envía `date_time` con la hora local del dispositivo. El extracto actual
+  **no tiene dataset de tráfico histórico**, así que el ETA se etiqueta como
   **“Tiempo estimado sin tráfico”**; el código queda listo para un `traffic.tar`
   futuro.
 - Resumen de distancia, tiempo y **desnivel** (solo caminar/bici/ebici). No se
@@ -1200,9 +1223,13 @@ proxy.
 
 **Valhalla dice que no hay ruta**
 
-La cobertura actual es **Baja California Sur**. Si el origen o el destino están
-fuera del extracto, Valhalla no puede conectarlos. El planificador muestra un
-aviso amable. Cambia el extracto y reconstruye los tiles; el resto de la app no
+En producción Valhalla cubre **Colorado, Baja California Sur, Ciudad de México,
+Jalisco y Nuevo León**; en desarrollo local el extracto por defecto es **Baja
+California Sur**. Si el origen o el destino están fuera del extracto, el
+servidor no puede conectarlos. El planificador muestra un aviso amable. Sin
+conexión, instala el paquete de la región en **Ajustes → Rutas sin conexión**;
+si falta, la app muestra un aviso específico para descargarlo. En desarrollo
+puedes cambiar el extracto y reconstruir los tiles; el resto de la app no
 cambia.
 
 **No aparecen resultados al buscar un lugar**
@@ -1456,7 +1483,9 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   navegación, la próxima maniobra, el ETA, los avisos de voz a 1 km/300 m/ahora,
   el cambio de GPS en rectas y la sesión de navegación. También prueba el perfil de vehículo, el
   costing del camión, el aviso de autonomía del ebici, `date_time` con la hora
-  de La Paz y la comprobación de desvío cada 10 s. Para la vista de maniobra
+  local del dispositivo y la comprobación de desvío cada 10 s. Para las rutas
+  sin conexión prueba el catálogo de paquetes, la cobertura por bbox, el índice
+  local, el SHA-256 incremental y el enrutado local con fallback al servidor. Para la vista de maniobra
   prueba la activación por tipo, la prioridad de túneles y puentes, la distancia
   de 200/1000 m, el diseño automático, los carriles, la duración y los túneles
   activos. Para el marcador prueba la limpieza de ajustes, los límites de

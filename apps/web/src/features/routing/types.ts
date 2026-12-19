@@ -24,4 +24,8 @@ export type RouteCandidate = {
 
 export type PlannerStatus = 'idle' | 'loading' | 'ready' | 'error'
 
-export type PlannerError = 'routeError' | 'routeUnavailable' | 'noRoute'
+export type PlannerError =
+  | 'routeError'
+  | 'routeUnavailable'
+  | 'noRoute'
+  | 'offlineMissingPack'
