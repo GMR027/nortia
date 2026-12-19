@@ -173,6 +173,74 @@ test('mapa: el botón de ubicación recentra en el usuario', async ({
   expect(zoom).toBeGreaterThanOrEqual(15)
 })
 
+test('mapa: una lectura automática tardía no pisa la ubicación manual', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await prepare(page)
+  await mockGeocoding(page)
+  await page.addInitScript(() => {
+    let calls = 0
+    const makePosition = (
+      latitude: number,
+      longitude: number,
+      accuracy: number,
+    ) =>
+      ({
+        coords: { latitude, longitude, accuracy },
+        timestamp: Date.now(),
+      }) as unknown as GeolocationPosition
+    const geolocation = {
+      getCurrentPosition(success: PositionCallback) {
+        calls += 1
+        ;(
+          window as unknown as { __routePackGeoTestCalls?: number }
+        ).__routePackGeoTestCalls = calls
+        if (calls === 1) {
+          window.setTimeout(
+            () => success(makePosition(24.1426, -110.3128, 2500)),
+            1500,
+          )
+        } else {
+          window.setTimeout(
+            () => success(makePosition(24.05464, -110.29785, 12)),
+            50,
+          )
+        }
+      },
+      watchPosition() {
+        return 1
+      },
+      clearWatch() {},
+    } as Geolocation
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: geolocation,
+    })
+  })
+
+  await page.goto('/map')
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible()
+  await page.waitForFunction(
+    () =>
+      (
+        window as unknown as { __routePackGeoTestCalls?: number }
+      ).__routePackGeoTestCalls === 1,
+  )
+
+  await page.getByRole('button', { name: 'Centrar en mi ubicación' }).click()
+
+  const actual = { lat: 24.05464, lng: -110.29785 }
+  await expect
+    .poll(() => mapCenterDistance(page, actual))
+    .toBeLessThan(0.01)
+
+  await page.waitForTimeout(1800)
+  await expect
+    .poll(() => mapCenterDistance(page, actual))
+    .toBeLessThan(0.01)
+})
+
 test('mapa: la barra de búsqueda busca un lugar y actualiza la ciudad', async ({
   page,
 }) => {

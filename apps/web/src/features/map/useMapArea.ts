@@ -9,7 +9,8 @@ import { formatMapArea } from './mapArea'
 
 const MOVE_DEBOUNCE_MS = 450
 const MIN_REVERSE_DISTANCE_M = 250
-const GEOLOCATION_TIMEOUT_MS = 8_000
+const GEOLOCATION_TIMEOUT_MS = 12_000
+const MANUAL_GEOLOCATION_TIMEOUT_MS = 15_000
 
 type RequestedCenter = {
   lat: number
@@ -69,6 +70,7 @@ export function useMapArea(): MapAreaState {
   const controllerRef = useRef<AbortController | null>(null)
   const timerRef = useRef<number | null>(null)
   const geolocationAskedRef = useRef(false)
+  const geoRequestIdRef = useRef(0)
 
   const resolveArea = useCallback(
     (lat: number, lng: number, options?: { force?: boolean }) => {
@@ -186,15 +188,21 @@ export function useMapArea(): MapAreaState {
 
     if (typeof navigator === 'undefined' || !navigator.geolocation) return
 
+    geoRequestIdRef.current += 1
+    const requestId = geoRequestIdRef.current
+
     try {
       navigator.geolocation.getCurrentPosition(
-        (position) => applyUserPosition(position, { center: true, zoom: false }),
+        (position) => {
+          if (requestId !== geoRequestIdRef.current) return
+          applyUserPosition(position, { center: true, zoom: false })
+        },
         () => {
           // Sin permiso o sin señal el panel conserva el texto Nortia.
         },
         {
-          enableHighAccuracy: false,
-          maximumAge: 60_000,
+          enableHighAccuracy: true,
+          maximumAge: 0,
           timeout: GEOLOCATION_TIMEOUT_MS,
         },
       )
@@ -213,17 +221,24 @@ export function useMapArea(): MapAreaState {
       return
     }
 
+    // Esta lectura manual invalida cualquier solicitud automática pendiente:
+    // una respuesta vieja no debe mover el mapa después de una más reciente.
+    geolocationAskedRef.current = true
+    geoRequestIdRef.current += 1
+    const requestId = geoRequestIdRef.current
     setLocating(true)
     setLocationError(null)
 
     try {
       navigator.geolocation.getCurrentPosition(
         (position) => {
+          if (requestId !== geoRequestIdRef.current) return
           setLocating(false)
           setLocationError(null)
           applyUserPosition(position, { center: true, zoom: true })
         },
         (problem) => {
+          if (requestId !== geoRequestIdRef.current) return
           setLocating(false)
           if (problem.code === problem.PERMISSION_DENIED) {
             setLocationError('denied')
@@ -235,11 +250,12 @@ export function useMapArea(): MapAreaState {
         },
         {
           enableHighAccuracy: true,
-          maximumAge: 10_000,
-          timeout: GEOLOCATION_TIMEOUT_MS,
+          maximumAge: 0,
+          timeout: MANUAL_GEOLOCATION_TIMEOUT_MS,
         },
       )
     } catch {
+      if (requestId !== geoRequestIdRef.current) return
       setLocating(false)
       setLocationError('unavailable')
     }
@@ -247,6 +263,7 @@ export function useMapArea(): MapAreaState {
 
   useEffect(() => {
     return () => {
+      geoRequestIdRef.current += 1
       controllerRef.current?.abort()
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current)

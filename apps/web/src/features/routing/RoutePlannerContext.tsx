@@ -620,7 +620,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
               void updatePreferences({ locationConsent: false })
             }
           },
-          { enableHighAccuracy: false, maximumAge: 60_000, timeout: 8_000 },
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 15_000 },
         )
       } catch {
         stop()
