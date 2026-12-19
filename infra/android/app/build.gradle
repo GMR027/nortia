@@ -50,8 +50,8 @@ android {
         applicationId 'com.nortia.app'
         minSdk 26
         targetSdk 37
-        versionCode 3
-        versionName '0.3.0'
+        versionCode 4
+        versionName '0.4.0'
         buildConfigField 'String', 'PUBLIC_URL', "\"${publicUrl}\""
         buildConfigField 'String', 'SUPABASE_URL', "\"${publicUrl}/sb\""
         buildConfigField 'String', 'VALHALLA_URL', "\"${publicUrl}/valhalla\""
