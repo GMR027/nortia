@@ -9,10 +9,17 @@ import { nextGpsMode, type GpsMode } from '../navigation/navigation'
 import {
   ascentMeters,
   buildElevationProfile,
+  parseElevationProfile,
+  parseWaypoints,
   trackDistanceM,
   type ElevationSample,
 } from './trackGeometry'
-import type { RecordedTrack, TrackElevationPoint } from './types'
+import type {
+  RecordedTrack,
+  TrackDraft,
+  TrackElevationPoint,
+  TrackWaypoint,
+} from './types'
 
 export type RecorderStatus = 'idle' | 'recording' | 'paused'
 
@@ -52,7 +59,10 @@ export function useTrackRecorder() {
   const { preferences, loading: preferencesLoading } = useUserPreferences()
   const locationConsent = preferences.locationConsent
   const [status, setStatus] = useState<RecorderStatus>('idle')
+  const [startedAt, setStartedAt] = useState<string | null>(null)
   const [points, setPoints] = useState<Array<[number, number]>>([])
+  const [waypoints, setWaypoints] = useState<TrackWaypoint[]>([])
+  const [profile, setProfile] = useState<TrackElevationPoint[]>([])
   const [distanceM, setDistanceM] = useState(0)
   const [elapsedS, setElapsedS] = useState(0)
   const [ascentM, setAscentM] = useState(0)
@@ -67,6 +77,7 @@ export function useTrackRecorder() {
   const activeStartedMsRef = useRef<number | null>(null)
   const accumulatedMsRef = useRef(0)
   const pointsRef = useRef<Array<[number, number]>>([])
+  const waypointsRef = useRef<TrackWaypoint[]>([])
   const samplesRef = useRef<ElevationSample[]>([])
   const distanceRef = useRef(0)
   const lastRef = useRef<LatLng | null>(null)
@@ -164,10 +175,12 @@ export function useTrackRecorder() {
       },
     ]
 
+    const nextProfile = buildElevationProfile(samplesRef.current)
     setPoints(pointsRef.current)
     setDistanceM(distanceRef.current)
     setCurrentElevation(altitude)
-    setAscentM(ascentMeters(buildElevationProfile(samplesRef.current)))
+    setProfile(nextProfile)
+    setAscentM(ascentMeters(nextProfile))
     setError(null)
   }, [])
 
@@ -240,10 +253,13 @@ export function useTrackRecorder() {
     clearWatch()
     clearTimer()
     const now = Date.now()
-    startedAtRef.current = new Date(now).toISOString()
+    const startedAtIso = new Date(now).toISOString()
+    startedAtRef.current = startedAtIso
+    setStartedAt(startedAtIso)
     activeStartedMsRef.current = now
     accumulatedMsRef.current = 0
     pointsRef.current = []
+    waypointsRef.current = []
     samplesRef.current = []
     distanceRef.current = 0
     lastRef.current = null
@@ -256,6 +272,8 @@ export function useTrackRecorder() {
     setStatus('recording')
     setGpsMode('high')
     setPoints([])
+    setWaypoints([])
+    setProfile([])
     setDistanceM(0)
     setElapsedS(0)
     setAscentM(0)
@@ -345,8 +363,100 @@ export function useTrackRecorder() {
       durationS,
       points: trackPoints,
       elevationProfile: profile,
+      waypoints: [...waypointsRef.current],
     }
   }, [clearTimer, clearWatch])
+
+  const markWaypoint = useCallback((label?: string): TrackWaypoint | null => {
+    if (statusRef.current === 'idle') return null
+    const sample = samplesRef.current[samplesRef.current.length - 1]
+    if (!sample) return null
+
+    const waypoint: TrackWaypoint = {
+      lat: sample.lat,
+      lng: sample.lng,
+      recordedAt: new Date().toISOString(),
+    }
+    const clean = label?.trim().slice(0, 120)
+    if (clean) waypoint.label = clean
+
+    const next = [...waypointsRef.current, waypoint]
+    waypointsRef.current = next
+    setWaypoints(next)
+    return waypoint
+  }, [])
+
+  const removeWaypoint = useCallback((index: number) => {
+    if (index < 0 || index >= waypointsRef.current.length) return
+    const next = waypointsRef.current.filter((_, i) => i !== index)
+    waypointsRef.current = next
+    setWaypoints(next)
+  }, [])
+
+  const restoreDraft = useCallback(
+    (draft: TrackDraft) => {
+      if (statusRef.current !== 'idle') return
+      if (!Array.isArray(draft.points) || draft.points.length < 1) return
+
+      clearWatch()
+      clearTimer()
+      startedAtRef.current = draft.startedAt
+      activeStartedMsRef.current = null
+      accumulatedMsRef.current = Math.max(0, Math.round(draft.elapsedS * 1000))
+
+      const restoredPoints = draft.points.map(
+        ([lng, lat]) => [lng, lat] as [number, number],
+      )
+      const parsedProfile = parseElevationProfile(draft.elevationProfile)
+      let cumulative = 0
+      const samples: ElevationSample[] =
+        parsedProfile.length >= 2
+          ? parsedProfile.map((point) => ({
+              lng: point.lng,
+              lat: point.lat,
+              ele: point.ele,
+              distanceM: point.d,
+              t: point.t ?? null,
+            }))
+          : restoredPoints.map(([lng, lat], index) => {
+              if (index > 0) {
+                const [prevLng, prevLat] = restoredPoints[index - 1]
+                cumulative += distanceMeters(
+                  { lat: prevLat, lng: prevLng },
+                  { lat, lng },
+                )
+              }
+              return { lng, lat, ele: null, distanceM: cumulative }
+            })
+
+      pointsRef.current = restoredPoints
+      waypointsRef.current = parseWaypoints(draft.waypoints)
+      samplesRef.current = samples
+      distanceRef.current = Number.isFinite(draft.distanceM)
+        ? draft.distanceM
+        : cumulative
+      lastRef.current = null
+      lastHeadingRef.current = null
+      straightSamplesRef.current = 0
+      gpsModeRef.current = 'high'
+      skipFirstPointRef.current = true
+
+      statusRef.current = 'paused'
+      setStatus('paused')
+      setStartedAt(draft.startedAt)
+      setPoints(restoredPoints)
+      setWaypoints(waypointsRef.current)
+      setDistanceM(distanceRef.current)
+      setElapsedS(Math.max(0, Math.floor(accumulatedMsRef.current / 1000)))
+      const restoredProfile = buildElevationProfile(samples)
+      setProfile(restoredProfile)
+      setAscentM(ascentMeters(restoredProfile))
+      setCurrentElevation(samples[samples.length - 1]?.ele ?? null)
+      setGpsMode('high')
+      setError(null)
+    },
+    [clearTimer, clearWatch],
+  )
 
   const cancel = useCallback(() => {
     clearWatch()
@@ -355,6 +465,7 @@ export function useTrackRecorder() {
     activeStartedMsRef.current = null
     accumulatedMsRef.current = 0
     pointsRef.current = []
+    waypointsRef.current = []
     samplesRef.current = []
     distanceRef.current = 0
     lastRef.current = null
@@ -362,8 +473,12 @@ export function useTrackRecorder() {
     straightSamplesRef.current = 0
     gpsModeRef.current = 'high'
     skipFirstPointRef.current = false
+    startedAtRef.current = null
+    setStartedAt(null)
     setStatus('idle')
     setPoints([])
+    setWaypoints([])
+    setProfile([])
     setDistanceM(0)
     setElapsedS(0)
     setAscentM(0)
@@ -376,7 +491,10 @@ export function useTrackRecorder() {
     status,
     recording: status === 'recording',
     paused: status === 'paused',
+    startedAt,
     points,
+    waypoints,
+    profile,
     distanceM,
     elapsedS,
     ascentM,
@@ -388,5 +506,8 @@ export function useTrackRecorder() {
     resume,
     stop,
     cancel,
+    markWaypoint,
+    removeWaypoint,
+    restoreDraft,
   }
 }

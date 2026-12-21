@@ -8,6 +8,10 @@ export type POICategory = {
   icon: string
   sort_order: number
   osm_tags: Record<string, string[]>
+  /** Nulo o ausente en las categorías globales; dueño en los marcadores personales. */
+  user_id?: string | null
+  /** Ruta privada de la imagen del marcador en el bucket markers. */
+  image_path?: string | null
 }
 
 export type POI = {

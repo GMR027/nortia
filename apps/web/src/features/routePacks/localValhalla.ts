@@ -235,6 +235,9 @@ export async function localValhallaRouter(
   options: ValhallaRequestOptions,
 ): Promise<unknown | null> {
   if (path !== '/route') return null
+  // En línea se usa siempre el servidor para no quedar atados a un paquete
+  // descargado que pueda estar desactualizado; el paquete local es para offline.
+  if (typeof navigator !== 'undefined' && navigator.onLine !== false) return null
   if (
     typeof window === 'undefined' ||
     typeof Worker === 'undefined' ||

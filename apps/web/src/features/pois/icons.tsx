@@ -34,6 +34,7 @@ export const POI_ICONS: Record<string, ComponentType<LucideProps>> = {
   binoculars: Binoculars,
   'square-parking': SquareParking,
   zap: Zap,
+  'map-pin': MapPin,
 }
 
 export function getPOIIcon(icon: string): ComponentType<LucideProps> {

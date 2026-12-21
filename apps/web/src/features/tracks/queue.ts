@@ -1,11 +1,19 @@
 import { createStore, del, entries, get, set } from 'idb-keyval'
-import { parseElevationProfile } from './trackGeometry'
-import type { LocalTrack } from './types'
+import {
+  parseElevationProfile,
+  parseWaypoints,
+} from './trackGeometry'
+import type { LocalTrack, TrackDraft } from './types'
 
 const store = createStore('nortia-offline-tracks', 'track-queue')
+const draftStore = createStore('nortia-offline-tracks', 'track-drafts')
 
 function key(userId: string, trackId: string): string {
   return `track:${userId}:${trackId}`
+}
+
+function draftKey(userId: string): string {
+  return `draft:${userId}`
 }
 
 function normalizeTrack(track: LocalTrack): LocalTrack {
@@ -13,6 +21,7 @@ function normalizeTrack(track: LocalTrack): LocalTrack {
     ...track,
     ascentM: Number.isFinite(track.ascentM) ? track.ascentM : 0,
     elevationProfile: parseElevationProfile(track.elevationProfile),
+    waypoints: parseWaypoints(track.waypoints),
   }
 }
 
@@ -66,4 +75,36 @@ export async function deleteLocalTracksForUser(userId: string): Promise<void> {
   await Promise.all(
     tracks.map((track) => del(key(userId, track.id), store)),
   )
+  await deleteTrackDraft(userId)
+}
+
+export async function getTrackDraft(
+  userId: string,
+): Promise<TrackDraft | null> {
+  const draft = await get<TrackDraft>(draftKey(userId), draftStore)
+  if (!draft || draft.userId !== userId) return null
+  if (!Array.isArray(draft.points) || draft.points.length < 1) return null
+
+  return {
+    ...draft,
+    points: draft.points,
+    elevationProfile: parseElevationProfile(draft.elevationProfile),
+    waypoints: parseWaypoints(draft.waypoints),
+  }
+}
+
+export async function putTrackDraft(draft: TrackDraft): Promise<void> {
+  await set(
+    draftKey(draft.userId),
+    {
+      ...draft,
+      elevationProfile: parseElevationProfile(draft.elevationProfile),
+      waypoints: parseWaypoints(draft.waypoints),
+    },
+    draftStore,
+  )
+}
+
+export async function deleteTrackDraft(userId: string): Promise<void> {
+  await del(draftKey(userId), draftStore)
 }

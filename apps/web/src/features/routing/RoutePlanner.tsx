@@ -15,6 +15,7 @@ import { PlaceAutocomplete } from './PlaceAutocomplete'
 import { RouteAlternatives } from './RouteAlternatives'
 import { RoutePreferences } from './RoutePreferences'
 import { RouteSummary } from './RouteSummary'
+import { RouteTrackPicker } from './RouteTrackPicker'
 import { TravelModeSelector } from './TravelModeSelector'
 import { useRoutePlanner } from './RoutePlannerContext'
 
@@ -262,6 +263,8 @@ export function RoutePlanner() {
               {t('maxStops')}
             </p>
           ) : null}
+
+          <RouteTrackPicker />
 
           <div className="mt-5">
             <TravelModeSelector value={mode} onChange={setMode} />

@@ -242,6 +242,7 @@ object OfflineQueue {
                     points = pts,
                     elevationProfile = profile,
                     createdAt = p.optString("createdAt"),
+                    waypoints = parseWaypoints(p.optJSONArray("waypoints")),
                 )
                 ApiClient.upsertTrack(token, userId, track)
             }
@@ -272,6 +273,7 @@ object OfflineQueue {
             .put("ascentM", track.ascentM)
             .put("durationS", track.durationS)
             .put("profile", elevationProfileJson(track.elevationProfile))
+            .put("waypoints", waypointsJson(track.waypoints))
             .put("createdAt", track.createdAt)
     }
 }

@@ -275,37 +275,114 @@ object ApiClient {
     }
 
     suspend fun fetchCategories(token: String?): List<PoiCategory> {
-        val body = rest("GET", "/poi_categories?select=id,slug,name_es,name_en,icon,sort_order,osm_tags&order=sort_order.asc", token)
+        val body = rest(
+            "GET",
+            "/poi_categories?select=id,slug,name_es,name_en,icon,sort_order,osm_tags,user_id,image_path&user_id=is.null&order=sort_order.asc",
+            token,
+        )
         val array = JSONArray(body)
-        val result = ArrayList<PoiCategory>()
+        val result = ArrayList<PoiCategory>(array.length())
         for (i in 0 until array.length()) {
-            val item = array.getJSONObject(i)
-            val tags = mutableMapOf<String, List<String>>()
-            val osm = item.optJSONObject("osm_tags")
-            if (osm != null) {
-                for (key in osm.keys()) {
-                    val arr = osm.optJSONArray(key) ?: continue
-                    val values = ArrayList<String>()
-                    for (j in 0 until arr.length()) values.add(arr.optString(j))
-                    if (values.isNotEmpty()) tags[key] = values
-                }
-            }
-            result.add(
-                PoiCategory(
-                    id = item.optString("id"),
-                    slug = item.optString("slug"),
-                    nameEs = item.optString("name_es"),
-                    nameEn = item.optString("name_en"),
-                    icon = item.optString("icon"),
-                    osmTags = tags,
-                ),
-            )
+            val item = array.optJSONObject(i) ?: continue
+            result.add(parseCategory(item))
         }
         return result
     }
 
+    suspend fun fetchPersonalPlaceMarkers(token: String, userId: String): List<PoiCategory> {
+        val body = rest(
+            "GET",
+            "/poi_categories?select=id,slug,name_es,name_en,icon,sort_order,osm_tags,user_id,image_path&user_id=eq.${Uri.encode(userId)}&order=created_at.asc",
+            token,
+        )
+        val array = JSONArray(body)
+        val result = ArrayList<PoiCategory>(array.length())
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            result.add(parseCategory(item))
+        }
+        return result
+    }
+
+    private fun parseCategory(item: JSONObject): PoiCategory {
+        val tags = mutableMapOf<String, List<String>>()
+        val osm = item.optJSONObject("osm_tags")
+        if (osm != null) {
+            for (key in osm.keys()) {
+                val arr = osm.optJSONArray(key) ?: continue
+                val values = ArrayList<String>()
+                for (j in 0 until arr.length()) values.add(arr.optString(j))
+                if (values.isNotEmpty()) tags[key] = values
+            }
+        }
+        return PoiCategory(
+            id = item.optString("id"),
+            slug = item.optString("slug"),
+            nameEs = item.optString("name_es"),
+            nameEn = item.optString("name_en"),
+            icon = item.optString("icon"),
+            osmTags = tags,
+            active = item.optBoolean("is_active", true),
+            userId = item.optStringOrNull("user_id"),
+            imagePath = item.optStringOrNull("image_path"),
+        )
+    }
+
+    suspend fun createPlaceMarker(
+        token: String,
+        userId: String,
+        id: String,
+        name: String,
+        icon: String,
+        imagePath: String?,
+    ) {
+        val body = JSONObject()
+            .put("id", id)
+            .put("user_id", userId)
+            .put("slug", "personal-$id")
+            .put("name_es", name.trim())
+            .put("name_en", name.trim())
+            .put("icon", icon)
+            .put("sort_order", 0)
+            .put("is_active", true)
+            .put("osm_tags", JSONObject())
+            .put("image_path", imagePath ?: JSONObject.NULL)
+        rest("POST", "/poi_categories", token, body, prefer = "return=minimal")
+    }
+
+    suspend fun updatePlaceMarker(
+        token: String,
+        userId: String,
+        id: String,
+        name: String,
+        icon: String,
+        imagePath: String?,
+    ) {
+        val body = JSONObject()
+            .put("name_es", name.trim())
+            .put("name_en", name.trim())
+            .put("icon", icon)
+            .put("image_path", imagePath ?: JSONObject.NULL)
+        rest(
+            "PATCH",
+            "/poi_categories?id=eq.${Uri.encode(id)}&user_id=eq.${Uri.encode(userId)}",
+            token,
+            body,
+            prefer = "return=minimal",
+        )
+    }
+
+    suspend fun deletePlaceMarker(token: String, userId: String, id: String) {
+        rest(
+            "DELETE",
+            "/poi_categories?id=eq.${Uri.encode(id)}&user_id=eq.${Uri.encode(userId)}",
+            token,
+            prefer = "return=minimal",
+        )
+    }
+
     suspend fun fetchSavedPlaces(token: String, userId: String): List<SavedPlace> {
-        val query = "/saved_places?select=id,name,description,category_id,latitude,longitude,address,is_favorite,photos(object_path,deleted_at),category:poi_categories(name_es,name_en)&user_id=eq.$userId&order=is_favorite.desc,updated_at.desc"
+        val query = "/saved_places?select=id,name,description,category_id,latitude,longitude,address,is_favorite,photos(object_path,deleted_at),category:poi_categories(slug,name_es,name_en,icon,image_path)&user_id=eq.$userId&order=is_favorite.desc,updated_at.desc"
         val array = JSONArray(rest("GET", query, token))
         val result = ArrayList<SavedPlace>()
         for (i in 0 until array.length()) {
@@ -334,6 +411,9 @@ object ApiClient {
                     address = item.optStringOrNull("address"),
                     isFavorite = item.optBoolean("is_favorite", false),
                     photoPaths = paths,
+                    categorySlug = category?.optStringOrNull("slug"),
+                    categoryIcon = category?.optStringOrNull("icon"),
+                    categoryImagePath = category?.optStringOrNull("image_path"),
                 ),
             )
         }
@@ -671,6 +751,39 @@ object ApiClient {
         else -> "auto"
     }
 
+    private suspend fun requestRemoteRoute(bodyText: String): String = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("${AppConfig.VALHALLA_URL}/route")
+            .header("Content-Type", "application/json")
+            .post(bodyText.toRequestBody(JSON_MEDIA))
+            .build()
+        try {
+            routeClient.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    val details = try {
+                        JSONObject(text).optString("error")
+                    } catch (_: Exception) {
+                        ""
+                    }
+                    val lower = details.lowercase() + " " + text.lowercase()
+                    if (lower.contains("unconnected") || lower.contains("no path") || lower.contains("no route") || lower.contains("no suitable edges")) {
+                        throw ApiException(Strings.tr("No encontramos una ruta entre esos puntos. Prueba en otra zona."), "route_no_route")
+                    }
+                    if (response.code >= 500) {
+                        throw ApiException(Strings.tr("El motor de rutas no está disponible."), "route_server_unavailable")
+                    }
+                    throw ApiException(Strings.tr("No pudimos calcular la ruta."), "route_bad_request")
+                }
+                text
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: IOException) {
+            throw ApiException(Strings.tr("No pudimos conectar con el motor de rutas."), "route_network_error")
+        }
+    }
+
     suspend fun route(
         origin: GeoPoint,
         destination: GeoPoint,
@@ -680,15 +793,16 @@ object ApiClient {
         truckWeightT: Double? = null,
         truckWidthM: Double? = null,
         truckLengthM: Double? = null,
+        via: List<GeoPoint> = emptyList(),
     ): RoutePlan {
         val profile = valhallaProfile(mode)
+        val allStops = listOf(origin) + via + listOf(destination)
+        val locations = JSONArray()
+        for (point in allStops) {
+            locations.put(JSONObject().put("lat", point.lat).put("lon", point.lng))
+        }
         val body = JSONObject()
-        body.put(
-            "locations",
-            JSONArray()
-                .put(JSONObject().put("lat", origin.lat).put("lon", origin.lng))
-                .put(JSONObject().put("lat", destination.lat).put("lon", destination.lng)),
-        )
+        body.put("locations", locations)
         body.put("costing", profile)
         body.put(
             "directions_options",
@@ -710,59 +824,43 @@ object ApiClient {
         body.put("date_time", JSONObject().put("type", 1).put("value", isoLocalDateTime()))
 
         val bodyText = body.toString()
-        val localPack = RoutePacksManager.coveredPack(origin, destination)
-        if (localPack == null && !RoutePacksManager.hasNetwork()) {
+        val hasNetwork = RoutePacksManager.hasNetwork()
+        val localPack = RoutePacksManager.coveredPack(origin, destination)?.takeIf { pack ->
+            allStops.all { point -> pack.bbox.contains(point.lat, point.lng) }
+        }
+        if (localPack == null && !hasNetwork) {
             throw ApiException(Strings.tr("Sin conexión. Esta zona no está descargada; descarga su paquete en Rutas sin conexión."))
         }
 
+        // En línea se prioriza el servidor para usar siempre el grafo más reciente.
+        // El paquete local queda como respaldo sin conexión o si el servidor no responde.
         var responseText: String? = null
-        if (localPack != null) {
+        var onlineError: ApiException? = null
+        if (hasNetwork) {
             try {
-                responseText = withContext(Dispatchers.IO) {
-                    RoutePacksManager.routeLocal(localPack, bodyText)
-                }
-            } catch (e: LocalRoutingException) {
-                if (e.noRoute) {
-                    throw ApiException(Strings.tr("No encontramos una ruta entre esos puntos. Prueba en otra zona."))
-                }
-                // Si el motor local falla por datos o versión, se intenta el servidor online.
-                responseText = null
+                responseText = requestRemoteRoute(bodyText)
+            } catch (e: ApiException) {
+                onlineError = e
+                val canFallback = e.code == "route_server_unavailable" || e.code == "route_network_error"
+                if (localPack == null || !canFallback) throw e
             }
         }
 
         if (responseText == null) {
-            if (!RoutePacksManager.hasNetwork()) {
-                throw ApiException(Strings.tr("No pudimos conectar con el motor de rutas."))
-            }
-            val request = Request.Builder()
-                .url("${AppConfig.VALHALLA_URL}/route")
-                .header("Content-Type", "application/json")
-                .post(bodyText.toRequestBody(JSON_MEDIA))
-                .build()
-            responseText = withContext(Dispatchers.IO) {
-                try {
-                    routeClient.newCall(request).execute().use { response ->
-                        val text = response.body?.string().orEmpty()
-                        if (!response.isSuccessful) {
-                            val details = try {
-                                JSONObject(text).optString("error")
-                            } catch (_: Exception) {
-                                ""
-                            }
-                            val lower = details.lowercase() + " " + text.lowercase()
-                            if (lower.contains("unconnected") || lower.contains("no path") || lower.contains("no route") || lower.contains("no suitable edges")) {
-                                throw ApiException(Strings.tr("No encontramos una ruta entre esos puntos. Prueba en otra zona."))
-                            }
-                            if (response.code >= 500) throw ApiException(Strings.tr("El motor de rutas no está disponible."))
-                            throw ApiException(Strings.tr("No pudimos calcular la ruta."))
-                        }
-                        text
-                    }
-                } catch (e: ApiException) {
-                    throw e
-                } catch (e: IOException) {
-                    throw ApiException(Strings.tr("No pudimos conectar con el motor de rutas."))
+            val pack = localPack
+                ?: throw onlineError
+                    ?: ApiException(Strings.tr("No pudimos conectar con el motor de rutas."))
+            try {
+                responseText = withContext(Dispatchers.IO) {
+                    RoutePacksManager.routeLocal(pack, bodyText)
                 }
+            } catch (e: LocalRoutingException) {
+                if (e.noRoute) {
+                    throw onlineError
+                        ?: ApiException(Strings.tr("No encontramos una ruta entre esos puntos. Prueba en otra zona."))
+                }
+                throw onlineError
+                    ?: ApiException(Strings.tr("No pudimos conectar con el motor de rutas."))
             }
         }
         val rawResponse = responseText
@@ -779,14 +877,20 @@ object ApiClient {
             val shape = leg.optString("shape")
             val decoded = decodeValhallaShape(shape)
             if (decoded.isEmpty()) continue
-            coordinates.addAll(decoded)
+            val previousCoord = coordinates.lastOrNull()
+            val first = decoded.first()
+            val skipFirst = previousCoord != null &&
+                kotlin.math.abs(previousCoord.lat - first.lat) < 1e-7 &&
+                kotlin.math.abs(previousCoord.lng - first.lng) < 1e-7
+            val legIndexBase = coordinates.size - if (skipFirst) 1 else 0
+            coordinates.addAll(if (skipFirst) decoded.drop(1) else decoded)
             val legEndIndex = coordinates.size - 1
             val legManeuvers = leg.optJSONArray("maneuvers") ?: JSONArray()
             for (mIndex in 0 until legManeuvers.length()) {
                 val maneuver = legManeuvers.optJSONObject(mIndex) ?: continue
                 val instruction = maneuver.optString("instruction").trim()
-                val beginIndex = (legStartIndex + maneuver.optInt("begin_shape_index", 0)).coerceIn(legStartIndex, legEndIndex)
-                val endIndex = (legStartIndex + maneuver.optInt("end_shape_index", maneuver.optInt("begin_shape_index", 0)))
+                val beginIndex = (legIndexBase + maneuver.optInt("begin_shape_index", 0)).coerceIn(0, legEndIndex)
+                val endIndex = (legIndexBase + maneuver.optInt("end_shape_index", maneuver.optInt("begin_shape_index", 0)))
                     .coerceIn(beginIndex, legEndIndex)
                 val street = maneuver.optJSONArray("street_names")?.optString(0)?.takeIf { it.isNotBlank() }
                 val roundaboutExit = if (maneuver.has("roundabout_exit_count") && !maneuver.isNull("roundabout_exit_count")) {
@@ -808,8 +912,6 @@ object ApiClient {
             }
             val summary = leg.optJSONObject("summary")
             if (summary != null) totalMeters += summary.optDouble("length", 0.0) * 1000.0
-            legStartIndex = coordinates.size
-            if (legIndex > 0) legStartIndex = coordinates.size
         }
         if (coordinates.size < 2) throw ApiException(Strings.tr("La ruta no tiene suficientes puntos."))
         val summary = trip.optJSONObject("summary")
@@ -1128,7 +1230,7 @@ object ApiClient {
     // ── Recorridos ──────────────────────────────────────────────────────────
 
     suspend fun fetchTracks(token: String): List<Track> {
-        val query = "/tracks?select=id,name,mode,started_at,ended_at,distance_m,ascent_m,duration_s,elevation_profile,created_at&order=started_at.desc&limit=200"
+        val query = "/tracks?select=id,name,mode,started_at,ended_at,distance_m,ascent_m,duration_s,elevation_profile,waypoints,created_at&order=started_at.desc&limit=200"
         val arr = JSONArray(rest("GET", query, token))
         val result = ArrayList<Track>(arr.length())
         for (i in 0 until arr.length()) {
@@ -1149,6 +1251,7 @@ object ApiClient {
                     points = points,
                     elevationProfile = profile,
                     createdAt = item.optString("created_at"),
+                    waypoints = parseWaypoints(item.optJSONArray("waypoints")),
                 ),
             )
         }
@@ -1167,6 +1270,7 @@ object ApiClient {
             .put("ascent_m", track.ascentM)
             .put("duration_s", track.durationS)
             .put("elevation_profile", elevationProfileJson(track.elevationProfile))
+            .put("waypoints", waypointsJson(track.waypoints))
             .put("path", trackEwkt(track.points))
         rest(
             "POST",
@@ -1523,6 +1627,17 @@ object ApiClient {
             .delete()
             .build()
         execute(request)
+    }
+
+    suspend fun downloadBytes(url: String): ByteArray? = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder().url(url).get().build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) null else response.body?.bytes()
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
 }

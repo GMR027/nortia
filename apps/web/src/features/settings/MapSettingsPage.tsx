@@ -16,7 +16,7 @@ import { createPOIIconDataUrl } from '../pois/icons'
 import { SettingsToggle } from './SettingsUI'
 import { MapColorProfilesSection } from './MapColorProfilesSection'
 
-const SAVED_PREVIEW_ICON = createSavedPlaceIcon('favorite', 72)
+const SAVED_PREVIEW_ICON = createSavedPlaceIcon('favorite', 72, 'binoculars')
 const POI_PREVIEW_ICON = createPOIIconDataUrl('fuel', 64)
 
 const primaryButtonClass =

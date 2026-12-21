@@ -18,15 +18,11 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useLocale } from '@nortia/shared/i18n'
 import { FullPageLoading } from '../../components/FullPageLoading'
 import { BrandLogo } from '../../components/BrandLogo'
 import { useAuth } from '../auth/AuthContext'
-import {
-  FALLBACK_POI_CATEGORIES,
-  categoryName,
-  usePOICategories,
-} from '../pois/categories'
+import { PlaceCategoryBadge } from './PlaceCategoryBadge'
+import { usePlaceCategories } from './markerCategories'
 import { ConfirmDialog } from './ConfirmDialog'
 import {
   deleteSavedPlace,
@@ -53,7 +49,6 @@ type DetailState = {
 
 function PendingDraftDetail({ draft }: { draft: PlaceDraft }) {
   const { t } = useTranslation('places')
-  const { locale } = useLocale()
   const {
     queuedPhotos,
     syncing,
@@ -66,8 +61,7 @@ function PendingDraftDetail({ draft }: { draft: PlaceDraft }) {
   const draftPhotos = queuedPhotos.filter(
     (photo) => photo.placeId === draft.id,
   )
-  const categoriesQuery = usePOICategories()
-  const categories = categoriesQuery.data ?? FALLBACK_POI_CATEGORIES
+  const { categories } = usePlaceCategories()
   const category = categories.find(
     (item) => item.slug === draft.payload.category_slug,
   )
@@ -110,9 +104,7 @@ function PendingDraftDetail({ draft }: { draft: PlaceDraft }) {
             {draft.payload.name}
           </h1>
           {category ? (
-            <p className="mt-2 inline-flex rounded-md border border-map-border px-2 py-0.5 text-base text-map-muted">
-              {categoryName(category, locale)}
-            </p>
+            <PlaceCategoryBadge category={category} className="mt-2" />
           ) : null}
           <p className="mt-2 text-base text-map-muted">
             {draft.payload.address || t('noAddress')}
@@ -189,7 +181,6 @@ function PendingDraftDetail({ draft }: { draft: PlaceDraft }) {
 
 export function PlaceDetailPage() {
   const { t } = useTranslation('places')
-  const { locale } = useLocale()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -395,9 +386,7 @@ export function PlaceDetailPage() {
               </h1>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 {category ? (
-                  <span className="rounded-md border border-map-border px-2 py-0.5 text-base text-map-muted">
-                    {categoryName(category, locale)}
-                  </span>
+                  <PlaceCategoryBadge category={category} />
                 ) : null}
                 {place.tags.map((tag) => (
                   <span

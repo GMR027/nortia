@@ -93,6 +93,8 @@ import com.nortia.app.data.GeoPoint
 import com.nortia.app.data.GeocodeResult
 import com.nortia.app.data.LocationHelper
 import com.nortia.app.data.Poi
+import com.nortia.app.data.Track
+import com.nortia.app.data.TrackRecorderStatus
 import com.nortia.app.data.formatDistance
 import com.nortia.app.data.formatDuration
 import com.nortia.app.map.NortiaMapView
@@ -136,6 +138,11 @@ fun MapScreen(vm: NortiaViewModel) {
     val mapStyle by vm.mapStyle.collectAsState()
     val colorProfiles by vm.mapColorProfiles.collectAsState()
     val activeColorProfileId by vm.activeMapColorProfileId.collectAsState()
+    val mapTracksVisible by vm.mapTracksVisible.collectAsState()
+    val selectedMapTrackId by vm.selectedMapTrackId.collectAsState()
+    val tracks by vm.tracks.collectAsState()
+    val recording by vm.recordingState.collectAsState()
+    val selectedMapTrack = tracks.firstOrNull { it.id == selectedMapTrackId }
     val unreadCount = notifications.count { it.readAt == null }
     val configuration = LocalConfiguration.current
     val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
@@ -431,6 +438,25 @@ fun MapScreen(vm: NortiaViewModel) {
                                     )
                                 }
                             }
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FilterChip(
+                                    selected = mapTracksVisible,
+                                    onClick = { vm.toggleMapTracks() },
+                                    label = { Text(tr("Recorridos")) },
+                                )
+                                Text(
+                                    tr(if (mapTracksVisible) "Recorridos visibles en el mapa" else "Recorridos ocultos"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             Spacer(Modifier.height(4.dp))
                         }
                     }
@@ -497,7 +523,9 @@ fun MapScreen(vm: NortiaViewModel) {
         }
 
         // Tarjetas inferiores compactas
-        val hasBottomCard = route != null || selectedPoi != null || selectedResult != null || selectedPoint != null
+        val hasBottomCard = route != null || selectedMapTrack != null ||
+            selectedPoi != null || selectedResult != null || selectedPoint != null ||
+            recording.status != TrackRecorderStatus.IDLE
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -507,6 +535,41 @@ fun MapScreen(vm: NortiaViewModel) {
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (recording.status != TrackRecorderStatus.IDLE) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shadowElevation = 6.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                tr(if (recording.status == TrackRecorderStatus.RECORDING) "● Grabando recorrido" else "Ⅱ Grabación en pausa"),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (recording.status == TrackRecorderStatus.RECORDING) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                            )
+                            Text(
+                                "${formatDistance(recording.distanceM)} · ${formatDuration(recording.elapsedS)} · ${recording.points} pts",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        TextButton(onClick = { vm.go(AppScreen.TrackRecord) }) {
+                            Text(tr("Ver grabación"))
+                        }
+                    }
+                }
+            }
+
             val currentRoute = route
             if (currentRoute != null) {
                 BottomInfoCard(
@@ -541,6 +604,84 @@ fun MapScreen(vm: NortiaViewModel) {
                             style = if (landscape) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                             maxLines = 1,
                         )
+                    }
+                }
+            } else if (selectedMapTrack != null) {
+                val track = selectedMapTrack
+                if (track.waypoints.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        shadowElevation = 6.dp,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Text(
+                                tr("Puntos del recorrido"),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                track.waypoints.forEachIndexed { index, waypoint ->
+                                    OutlinedButton(
+                                        onClick = { vm.openRouteTo(waypoint.lat, waypoint.lng, waypoint.label) },
+                                        modifier = Modifier.height(38.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    ) {
+                                        Text(
+                                            waypoint.label?.trim()?.takeIf { it.isNotEmpty() }
+                                                ?: trf("Punto {0}", index + 1),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                BottomInfoCard(
+                    title = track.name,
+                    subtitle = "${formatDistance(track.distanceM)} · ${formatDuration(track.durationS)} · ${trf("{0} puntos marcados", track.waypoints.size)}",
+                    landscape = landscape,
+                ) {
+                    Button(
+                        onClick = { vm.openTrackAsRoute(track) },
+                        modifier = if (landscape) Modifier.height(36.dp) else Modifier.weight(1f).height(40.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) {
+                        Text(
+                            tr("Usar como ruta"),
+                            style = if (landscape) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { vm.go(AppScreen.TrackDetail(track.id)) },
+                        modifier = if (landscape) Modifier.height(36.dp) else Modifier.weight(1f).height(40.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) {
+                        Text(
+                            tr("Ver recorrido"),
+                            style = if (landscape) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                        )
+                    }
+                    TextButton(
+                        onClick = { vm.closeMapTrackSelection() },
+                        modifier = if (landscape) Modifier.height(36.dp) else Modifier.height(40.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                    ) {
+                        Text(tr("Cerrar"), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                     }
                 }
             } else if (selectedPoi != null) {

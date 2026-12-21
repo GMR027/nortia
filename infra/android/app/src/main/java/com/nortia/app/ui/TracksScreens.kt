@@ -76,6 +76,8 @@ import com.nortia.app.data.TrackRecorderStatus
 import com.nortia.app.data.formatDistance
 import com.nortia.app.data.formatDuration
 import com.nortia.app.data.gpxFileName
+import com.nortia.app.data.trackPoints
+import com.nortia.app.data.trackRouteStops
 import com.nortia.app.i18n.AppLocale
 import com.nortia.app.i18n.Strings
 import kotlinx.coroutines.Dispatchers
@@ -376,6 +378,7 @@ fun TrackRecordScreen(vm: NortiaViewModel) {
     var mode by remember { mutableStateOf(savedMode.ifBlank { "walk" }) }
     var showCancelConfirm by remember { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf(false) }
+    var waypointLabel by remember { mutableStateOf("") }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -508,6 +511,68 @@ fun TrackRecordScreen(vm: NortiaViewModel) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            tr("Puntos del recorrido"),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = waypointLabel,
+                            onValueChange = { waypointLabel = it.take(120) },
+                            label = { Text(tr("Nombre del punto")) },
+                            placeholder = { Text(tr("Nombre del punto (opcional)")) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                if (vm.markWaypoint(waypointLabel)) waypointLabel = ""
+                            },
+                            enabled = state.points > 0,
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(tr("Marcar punto"))
+                        }
+                        if (state.waypoints.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            state.waypoints.forEachIndexed { index, waypoint ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            waypoint.label?.trim()?.takeIf { it.isNotEmpty() }
+                                                ?: trf("Punto {0}", index + 1),
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                        Text(
+                                            String.format(Locale.US, "%.5f, %.5f", waypoint.lat, waypoint.lng),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    IconButton(onClick = { vm.removeWaypoint(index) }) {
+                                        Icon(Icons.Default.Delete, contentDescription = tr("Quitar punto"))
+                                    }
+                                }
+                            }
+                        } else {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                tr("Aún no has marcado puntos en este recorrido."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
 
                     if (state.status == TrackRecorderStatus.RECORDING) {
@@ -651,6 +716,60 @@ fun TrackDetailScreen(trackId: String, vm: NortiaViewModel) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.tertiary,
                         )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (trackRouteStops(track) != null) {
+                        Button(
+                            onClick = { vm.openTrackAsRoute(track) },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                        ) { Text(tr("Usar como ruta"), maxLines = 1) }
+                    }
+                    if (trackPoints(track).size >= 2) {
+                        OutlinedButton(
+                            onClick = { vm.openTrackOnMap(track.id) },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                        ) { Text(tr("Ver en el mapa"), maxLines = 1) }
+                    }
+                }
+
+                SettingsSectionCard(title = tr("Puntos del recorrido")) {
+                    if (track.waypoints.isEmpty()) {
+                        Text(
+                            tr("Este recorrido no tiene puntos marcados."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        track.waypoints.forEachIndexed { index, waypoint ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        waypoint.label?.trim()?.takeIf { it.isNotEmpty() }
+                                            ?: trf("Punto {0}", index + 1),
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    Text(
+                                        String.format(Locale.US, "%.5f, %.5f", waypoint.lat, waypoint.lng),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                TextButton(onClick = { vm.openRouteTo(waypoint.lat, waypoint.lng, waypoint.label) }) {
+                                    Text(tr("Ir a este punto"))
+                                }
+                            }
+                        }
                     }
                 }
 

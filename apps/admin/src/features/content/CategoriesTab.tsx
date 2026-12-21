@@ -81,6 +81,7 @@ export function CategoriesTab() {
     const { data, error: queryError } = await supabase
       .from('poi_categories')
       .select('*')
+      .is('user_id', null)
       .order('sort_order')
     if (queryError) {
       setError(true)
@@ -108,7 +109,11 @@ export function CategoriesTab() {
       is_active: form.isActive,
     }
     const { error: saveError } = form.id
-      ? await supabase.from('poi_categories').update(payload).eq('id', form.id)
+      ? await supabase
+          .from('poi_categories')
+          .update(payload)
+          .eq('id', form.id)
+          .is('user_id', null)
       : await supabase.from('poi_categories').insert(payload)
     setSaving(false)
     if (saveError) {
@@ -127,6 +132,7 @@ export function CategoriesTab() {
       .from('poi_categories')
       .delete()
       .eq('id', deleteTarget.id)
+      .is('user_id', null)
     setBusy(false)
     setDeleteTarget(null)
     if (deleteError) {

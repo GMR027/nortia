@@ -88,6 +88,8 @@ type NavigationMapProps = {
   is3D: boolean
   following: boolean
   northUp: boolean
+  arrived: boolean
+  finishLabel: string
   routeProgress: number
   routeEdges: ValhallaTraceEdge[][]
   onUserMove: () => void
@@ -128,6 +130,42 @@ function createDestinationElement(): HTMLDivElement {
     <rect x="17.5" y="12" width="2" height="14" rx="1" fill="#f4f1e8" />
     <path d="M19.5 12 L28 15.5 L19.5 19 Z" fill="#f4f1e8" />
   </svg>`
+  return element
+}
+
+function createFinishElement(label: string): HTMLDivElement {
+  const element = document.createElement('div')
+  element.setAttribute('data-testid', 'navigation-finish-flag')
+  element.setAttribute('aria-hidden', 'true')
+  element.style.pointerEvents = 'none'
+  element.style.width = '88px'
+  element.style.height = '86px'
+  element.style.display = 'flex'
+  element.style.flexDirection = 'column'
+  element.style.alignItems = 'center'
+  element.style.justifyContent = 'center'
+  element.style.filter = 'drop-shadow(0 3px 7px rgba(0, 0, 0, 0.45))'
+  element.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56">
+    <circle cx="28" cy="28" r="24" fill="#f4f1e8" stroke="#0b1a2b" stroke-width="4" />
+    <path d="M18 12v33" stroke="#0b1a2b" stroke-width="3.6" stroke-linecap="round" />
+    <rect x="20.5" y="15" width="25" height="17" rx="2" fill="#ffffff" stroke="#0b1a2b" stroke-width="2.2" />
+    <path d="M22 16h7.67v7.5H22zM37.34 16H45v7.5h-7.66zM29.67 23.5h7.67V31h-7.67z" fill="#0b1a2b" />
+  </svg>`
+  const badge = document.createElement('span')
+  badge.textContent = label
+  badge.style.marginTop = '-4px'
+  badge.style.padding = '1px 8px'
+  badge.style.borderRadius = '999px'
+  badge.style.border = '1.5px solid #f2c200'
+  badge.style.background = '#0b1a2b'
+  badge.style.color = '#f4f1e8'
+  badge.style.fontFamily = 'Inter, Arial, sans-serif'
+  badge.style.fontSize = '11px'
+  badge.style.fontWeight = '800'
+  badge.style.lineHeight = '1.5'
+  badge.style.letterSpacing = '0.08em'
+  badge.style.textTransform = 'uppercase'
+  element.appendChild(badge)
   return element
 }
 
@@ -245,6 +283,8 @@ export function NavigationMap({
   is3D,
   following,
   northUp,
+  arrived,
+  finishLabel,
   routeProgress,
   routeEdges,
   onUserMove,
@@ -402,8 +442,10 @@ export function NavigationMap({
     if (!destination) return
 
     const marker = new Marker({
-      element: createDestinationElement(),
-      anchor: 'bottom',
+      element: arrived
+        ? createFinishElement(finishLabel)
+        : createDestinationElement(),
+      anchor: arrived ? 'center' : 'bottom',
     })
       .setLngLat(destination)
       .addTo(map)
@@ -411,7 +453,7 @@ export function NavigationMap({
     return () => {
       marker.remove()
     }
-  }, [map, trip])
+  }, [arrived, finishLabel, map, trip])
 
   useEffect(() => {
     if (!map) return
@@ -579,6 +621,7 @@ export function NavigationMap({
         data-immersive-3d={immersive3D ? 'true' : 'false'}
         data-corridor-3d={signalsActive ? 'true' : 'false'}
         data-traffic-signals={trafficSignals.length}
+        data-arrived={arrived ? 'true' : 'false'}
         className="absolute inset-0 h-full w-full"
       />
       <UserMarker

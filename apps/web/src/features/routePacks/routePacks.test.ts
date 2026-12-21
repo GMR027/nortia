@@ -13,6 +13,7 @@ import {
   readInstalledRoutePacks,
   upsertInstalledRoutePack,
 } from './localIndex'
+import { localValhallaRouter } from './localValhalla'
 
 const sampleCatalog = {
   schema_version: 1,
@@ -161,5 +162,24 @@ describe('índice local de paquetes instalados', () => {
         { lat: 20.6597, lng: -103.3496 },
       ]),
     ).toBeNull()
+  })
+})
+
+describe('motor local de rutas', () => {
+  it('en línea delega al servidor aunque haya paquete instalado', async () => {
+    vi.stubGlobal('navigator', { onLine: true })
+
+    await expect(
+      localValhallaRouter(
+        '/route',
+        {
+          locations: [
+            { lat: 24.1425475, lon: -110.312904 },
+            { lat: 24.1436012, lon: -110.3118794 },
+          ],
+        },
+        {},
+      ),
+    ).resolves.toBeNull()
   })
 })

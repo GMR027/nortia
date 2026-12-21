@@ -51,6 +51,7 @@ import com.nortia.app.ui.RoutePacksScreen
 import com.nortia.app.ui.OnboardingScreen
 import com.nortia.app.ui.PlaceDetailScreen
 import com.nortia.app.ui.PlaceFormScreen
+import com.nortia.app.ui.PlaceMarkersScreen
 import com.nortia.app.ui.PlacesScreen
 import com.nortia.app.ui.RegisterScreen
 import com.nortia.app.ui.RoutePlannerScreen
@@ -156,6 +157,7 @@ fun NortiaApp(vm: NortiaViewModel) {
             AppScreen.Verify -> VerifyScreen(vm)
             AppScreen.Onboarding -> OnboardingScreen(vm)
             AppScreen.Places -> PlacesScreen(vm)
+            is AppScreen.PlaceMarkers -> PlaceMarkersScreen(current, vm)
             is AppScreen.PlaceDetail -> PlaceDetailScreen(current.placeId, vm)
             is AppScreen.PlaceForm -> PlaceFormScreen(current, vm)
             AppScreen.RoutePlanner -> RoutePlannerScreen(vm)

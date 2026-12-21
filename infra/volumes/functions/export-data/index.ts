@@ -18,6 +18,7 @@ type PhotoRow = {
 type ExportPayload = {
   profile?: { avatar_url?: string | null } | null
   photos?: PhotoRow[]
+  place_markers?: Array<{ id: string; image_path?: string | null }>
 }
 
 function fileExtension(mime: string): string {
@@ -34,16 +35,22 @@ function avatarObjectPath(avatarUrl: string | null | undefined): string | null {
   return decodeURIComponent(avatarUrl.slice(index + marker.length).split('?')[0])
 }
 
-function readme(photoCount: number, missingCount: number): string {
+function readme(
+  photoCount: number,
+  missingCount: number,
+  markerImageCount: number,
+): string {
   return [
     'Nortia · exportación de datos',
     '',
     'Este ZIP contiene tu información personal:',
-    '- datos.json: perfil, ajustes, lugares, fotos, recorridos y aceptaciones legales.',
+    '- datos.json: perfil, ajustes, lugares, marcadores personales, fotos, recorridos y aceptaciones legales.',
     '- fotos/: tus fotos de lugares, si las tienes.',
+    '- marcadores/: las imágenes de tus marcadores personales, si las tienes.',
     '- avatar.jpg: tu foto de perfil, si la tienes.',
     '',
     `Fotos incluidas: ${photoCount}. Fotos no disponibles: ${missingCount}.`,
+    `Imágenes de marcadores incluidas: ${markerImageCount}.`,
     'El enlace de descarga vence en 24 horas.',
     '',
     'Nortia · data export',
@@ -121,7 +128,28 @@ Deno.serve(async (request: Request) => {
       }
     }
 
-    files['LEEME.txt'] = strToU8(readme(includedPhotos, missingPhotos.length))
+    const placeMarkers = Array.isArray(payload.place_markers)
+      ? payload.place_markers
+      : []
+    let includedMarkerImages = 0
+
+    for (const marker of placeMarkers) {
+      if (!marker.image_path) continue
+      const { data: markerBlob, error: markerError } = await service.storage
+        .from('markers')
+        .download(marker.image_path)
+
+      if (markerError || !markerBlob) continue
+
+      files[`marcadores/${marker.id}.png`] = new Uint8Array(
+        await markerBlob.arrayBuffer(),
+      )
+      includedMarkerImages += 1
+    }
+
+    files['LEEME.txt'] = strToU8(
+      readme(includedPhotos, missingPhotos.length, includedMarkerImages),
+    )
     files['datos.json'] = strToU8(JSON.stringify(data, null, 2))
 
     const zipped = zipSync(files, { level: 6 })

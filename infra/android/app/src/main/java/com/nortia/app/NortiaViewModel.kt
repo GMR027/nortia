@@ -15,6 +15,7 @@ import com.nortia.app.data.BBox
 import com.nortia.app.data.ElevationSample
 import com.nortia.app.data.ExportResult
 import com.nortia.app.data.FallbackData
+import com.nortia.app.data.FinishedRecording
 import com.nortia.app.data.GeoPoint
 import com.nortia.app.data.GeocodeResult
 import com.nortia.app.data.GpxException
@@ -33,6 +34,10 @@ import com.nortia.app.data.OfflineQueue
 import com.nortia.app.data.OfflineRegion
 import com.nortia.app.data.Poi
 import com.nortia.app.data.PoiCategory
+import com.nortia.app.data.PoiIcons
+import com.nortia.app.data.PlaceMarkerImage
+import com.nortia.app.data.PlaceMarkerImageCache
+import com.nortia.app.data.PlaceMarkerImageException
 import com.nortia.app.data.Profile
 import com.nortia.app.data.RoutePackCatalogEntry
 import com.nortia.app.data.RoutePacksManager
@@ -43,8 +48,10 @@ import com.nortia.app.data.SessionStore
 import com.nortia.app.data.StorageQuotas
 import com.nortia.app.data.StorageUsage
 import com.nortia.app.data.Track
-import com.nortia.app.data.TrackRecorder
 import com.nortia.app.data.TrackRecorderStatus
+import com.nortia.app.data.TrackWaypoint
+import com.nortia.app.data.trackPoints
+import com.nortia.app.data.trackRouteStops
 import com.nortia.app.data.UpdateDownloadState
 import com.nortia.app.data.UpdateRules
 import com.nortia.app.data.TrackStore
@@ -63,6 +70,7 @@ import com.nortia.app.i18n.AppLocale
 import com.nortia.app.i18n.Strings
 import com.nortia.app.map.MapController
 import com.nortia.app.service.NavigationForegroundService
+import com.nortia.app.service.TrackRecordingService
 import com.nortia.app.service.UpdateDownloadService
 import com.nortia.app.update.UpdateManager
 import com.nortia.app.worker.NotificationWorker
@@ -90,6 +98,7 @@ sealed interface AppScreen {
     data object Verify : AppScreen
     data object Onboarding : AppScreen
     data object Places : AppScreen
+    data class PlaceMarkers(val fromSettings: Boolean = false) : AppScreen
     data class PlaceDetail(val placeId: String) : AppScreen
     data class PlaceForm(
         val placeId: String? = null,
@@ -133,6 +142,8 @@ data class RecordingUiState(
     val ascentM: Double = 0.0,
     val elevation: Double? = null,
     val gpsMode: String = "high",
+    val waypoints: List<TrackWaypoint> = emptyList(),
+    val recovered: Boolean = false,
 )
 
 class NortiaViewModel(application: Application) : AndroidViewModel(application) {
@@ -230,6 +241,8 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
     val recordingName = MutableStateFlow("")
     val recordingMode = MutableStateFlow("walk")
     val lastRecordedTrackId = MutableStateFlow<String?>(null)
+    val mapTracksVisible = MutableStateFlow(true)
+    val selectedMapTrackId = MutableStateFlow<String?>(null)
 
     // Mapas sin conexión
     val offlineRegions = MutableStateFlow<List<OfflineRegion>>(emptyList())
@@ -276,6 +289,12 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
     val selectedPoi = MutableStateFlow<Poi?>(null)
 
     val categories = MutableStateFlow(FallbackData.categories)
+    val personalPlaceMarkers = MutableStateFlow<List<PoiCategory>>(emptyList())
+    val personalPlaceMarkersLoading = MutableStateFlow(false)
+    val personalPlaceMarkersError = MutableStateFlow<String?>(null)
+    val placeMarkerImageModels = MutableStateFlow<Map<String, Any>>(emptyMap())
+    val placeMarkerImageFiles = MutableStateFlow<Map<String, File>>(emptyMap())
+    val placeMarkerBusy = MutableStateFlow(false)
     val activeCategories = MutableStateFlow(setOf("gas_station", "hospital"))
     val pois = MutableStateFlow<List<Poi>>(emptyList())
     val poiLoading = MutableStateFlow(false)
@@ -294,6 +313,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
 
     val routeOrigin = MutableStateFlow(GeocodeResult("center", "La Paz, Baja California Sur", null, AppConfig.INITIAL_LAT, AppConfig.INITIAL_LNG, "city"))
     val routeDestination = MutableStateFlow<GeocodeResult?>(null)
+    val routeStops = MutableStateFlow<List<GeocodeResult>>(emptyList())
     val plannerQuery = MutableStateFlow("")
     val plannerResults = MutableStateFlow<List<GeocodeResult>>(emptyList())
     val plannerSearchLoading = MutableStateFlow(false)
@@ -316,11 +336,9 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
     private var mapMarkerSizeSyncJob: Job? = null
     private var updateCheckJob: Job? = null
     private var legalReturnScreen: AppScreen? = null
-    private val recorder = TrackRecorder()
-    private var recordingStartedAtMs: Long = 0L
-    private var recordingLocationCancel: (() -> Unit)? = null
-    private var recordingTimerJob: Job? = null
+    private var recoveryAnnounced = false
     private val syncedOfflineStatus = HashMap<String, String>()
+    private val markerImageRequests = mutableSetOf<String>()
 
     init {
         AppLocale.current = store.language
@@ -342,15 +360,47 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
                 val cached = loadCategoriesCache()
                 if (cached.isNotEmpty()) categories.value = cached
             }
+            syncPlaceMarkerMapData()
         }
         viewModelScope.launch {
             OfflineMapsManager.states.collectLatest { states ->
                 syncOfflineStatuses(states)
             }
         }
+        TrackRecordingService.restoreFromDisk(app)
+        TrackRecordingService.consumeFinished(app)?.let { handleFinishedRecording(it) }
         viewModelScope.launch {
-            val active = TrackStore.loadActive(app)
-            if (active != null) restoreActiveRecording(active)
+            TrackRecordingService.state.collect { snapshot ->
+                recordingState.value = RecordingUiState(
+                    status = snapshot.status,
+                    points = snapshot.points,
+                    distanceM = snapshot.distanceM,
+                    elapsedS = snapshot.elapsedS,
+                    ascentM = snapshot.ascentM,
+                    elevation = snapshot.elevation,
+                    gpsMode = snapshot.gpsMode,
+                    waypoints = snapshot.waypoints,
+                    recovered = snapshot.recovered,
+                )
+                if (snapshot.name.isNotBlank()) recordingName.value = snapshot.name
+                if (snapshot.mode in listOf("walk", "bike", "car", "truck", "ebike")) {
+                    recordingMode.value = snapshot.mode
+                }
+                if (
+                    snapshot.recovered &&
+                    snapshot.status == TrackRecorderStatus.PAUSED &&
+                    !recoveryAnnounced
+                ) {
+                    recoveryAnnounced = true
+                    say("Recuperamos un recorrido sin terminar. Puedes continuarlo o descartarlo.")
+                }
+            }
+        }
+        viewModelScope.launch {
+            TrackRecordingService.finished.collect { finished ->
+                val pending = TrackRecordingService.consumeFinished(app) ?: finished
+                handleFinishedRecording(pending)
+            }
         }
         syncPendingCount()
         refreshMapStyle()
@@ -370,8 +420,10 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
     private fun resolveCategoryId(raw: String?): String? {
         if (raw == null) return null
         if (isValidUuid(raw)) return raw
-        return categories.value.firstOrNull { it.id == raw || it.slug == raw }?.id?.takeIf { isValidUuid(it) }
+        return allPlaceCategories().firstOrNull { it.id == raw || it.slug == raw }?.id?.takeIf { isValidUuid(it) }
     }
+
+    private fun allPlaceCategories(): List<PoiCategory> = categories.value + personalPlaceMarkers.value
 
     private fun categoriesCacheFile(): File = File(app.filesDir, "categories_cache.json")
 
@@ -389,7 +441,9 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
                         .put("name_en", cat.nameEn)
                         .put("icon", cat.icon)
                         .put("osm_tags", tags)
-                        .put("active", cat.active),
+                        .put("active", cat.active)
+                        .put("user_id", cat.userId ?: JSONObject.NULL)
+                        .put("image_path", cat.imagePath ?: JSONObject.NULL),
                 )
             }
             categoriesCacheFile().writeText(arr.toString())
@@ -424,6 +478,8 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
                             icon = item.optString("icon"),
                             osmTags = tags,
                             active = item.optBoolean("active", true),
+                            userId = item.optStringOrNull("user_id"),
+                            imagePath = item.optStringOrNull("image_path"),
                         ),
                     )
                 }
@@ -431,6 +487,396 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
             }
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    // ── Marcadores personales de lugares ────────────────────────────────────
+
+    private fun placeMarkersCacheFile(): File = File(app.filesDir, "place_markers_cache.json")
+
+    private fun savePersonalPlaceMarkersCache(list: List<PoiCategory>) {
+        try {
+            val arr = JSONArray()
+            for (cat in list) {
+                arr.put(
+                    JSONObject()
+                        .put("id", cat.id)
+                        .put("slug", cat.slug)
+                        .put("name_es", cat.nameEs)
+                        .put("name_en", cat.nameEn)
+                        .put("icon", cat.icon)
+                        .put("active", cat.active)
+                        .put("user_id", cat.userId ?: JSONObject.NULL)
+                        .put("image_path", cat.imagePath ?: JSONObject.NULL),
+                )
+            }
+            placeMarkersCacheFile().writeText(arr.toString())
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun loadPersonalPlaceMarkersCache(): List<PoiCategory> {
+        return try {
+            val file = placeMarkersCacheFile()
+            if (!file.exists()) emptyList() else {
+                val arr = JSONArray(file.readText())
+                val result = ArrayList<PoiCategory>(arr.length())
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    result.add(
+                        PoiCategory(
+                            id = item.optString("id"),
+                            slug = item.optString("slug"),
+                            nameEs = item.optString("name_es"),
+                            nameEn = item.optString("name_en"),
+                            icon = item.optString("icon"),
+                            osmTags = emptyMap(),
+                            active = item.optBoolean("active", true),
+                            userId = item.optStringOrNull("user_id"),
+                            imagePath = item.optStringOrNull("image_path"),
+                        ),
+                    )
+                }
+                result
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun registerPlaceMarkerImage(path: String, file: File) {
+        placeMarkerImageFiles.value = placeMarkerImageFiles.value + (path to file)
+        placeMarkerImageModels.value = placeMarkerImageModels.value + (path to file)
+    }
+
+    private fun clearPlaceMarkerImage(path: String) {
+        placeMarkerImageFiles.value = placeMarkerImageFiles.value - path
+        placeMarkerImageModels.value = placeMarkerImageModels.value - path
+    }
+
+    private fun pendingPlaceIds(): Set<String> = try {
+        OfflineQueue.load(app)
+            .filter { it.type == "place_upsert" || it.type == "place_favorite" }
+            .mapNotNull { it.payload.optStringOrNull("id") }
+            .toSet()
+    } catch (_: Exception) {
+        emptySet()
+    }
+
+    private fun syncPlaceMarkerMapData() {
+        map()?.setPlaceMarkerData(
+            allPlaceCategories(),
+            placeMarkerImageFiles.value,
+            pendingPlaceIds(),
+        )
+    }
+
+    /**
+     * Carga las imágenes de los marcadores personales desde la caché local y,
+     * si faltan, las descarga con una URL firmada para tenerlas sin conexión.
+     */
+    private fun ensurePlaceMarkerImages(markers: List<PoiCategory>) {
+        val paths = markers.mapNotNull { it.imagePath?.takeIf { p -> p.isNotBlank() } }
+        val valid = paths.toSet()
+        val files = placeMarkerImageFiles.value.filterKeys { it in valid }.toMutableMap()
+        val models = placeMarkerImageModels.value.filterKeys { it in valid }.toMutableMap()
+        var changed = files.size != placeMarkerImageFiles.value.size || models.size != placeMarkerImageModels.value.size
+        for (path in paths) {
+            if (models.containsKey(path)) continue
+            val cached = PlaceMarkerImageCache.readFile(app, path)
+            if (cached != null) {
+                files[path] = cached
+                models[path] = cached
+                changed = true
+            }
+        }
+        if (changed) {
+            placeMarkerImageFiles.value = files
+            placeMarkerImageModels.value = models
+        }
+        val current = session.value ?: run {
+            syncPlaceMarkerMapData()
+            return
+        }
+        val missing = paths.filter { !models.containsKey(it) && markerImageRequests.add(it) }
+        if (missing.isEmpty()) {
+            syncPlaceMarkerMapData()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                for (path in missing) {
+                    try {
+                        val url = ApiClient.signedMarkerUrl(current.accessToken, path)
+                        if (url != null) {
+                            val bytes = ApiClient.downloadBytes(url)
+                            val file = bytes?.let { PlaceMarkerImageCache.save(app, path, it) }
+                            if (file != null) {
+                                registerPlaceMarkerImage(path, file)
+                            } else {
+                                placeMarkerImageModels.value = placeMarkerImageModels.value + (path to url)
+                            }
+                        }
+                    } catch (_: Exception) {
+                    } finally {
+                        markerImageRequests.remove(path)
+                    }
+                }
+            } finally {
+                syncPlaceMarkerMapData()
+            }
+        }
+    }
+
+    fun loadPersonalPlaceMarkers() {
+        val current = session.value ?: return
+        personalPlaceMarkersLoading.value = true
+        personalPlaceMarkersError.value = null
+        viewModelScope.launch {
+            try {
+                val list = ApiClient.fetchPersonalPlaceMarkers(current.accessToken, current.userId)
+                personalPlaceMarkers.value = list
+                savePersonalPlaceMarkersCache(list)
+                ensurePlaceMarkerImages(list)
+                syncPlaceMarkerMapData()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val cached = loadPersonalPlaceMarkersCache()
+                if (cached.isNotEmpty() && isNetworkFailure(e)) {
+                    personalPlaceMarkers.value = cached
+                    ensurePlaceMarkerImages(cached)
+                    syncPlaceMarkerMapData()
+                    personalPlaceMarkersError.value = Strings.tr("Sin conexión: mostrando tus marcadores guardados en este dispositivo.")
+                } else {
+                    if (cached.isNotEmpty() && personalPlaceMarkers.value.isEmpty()) {
+                        personalPlaceMarkers.value = cached
+                        ensurePlaceMarkerImages(cached)
+                        syncPlaceMarkerMapData()
+                    }
+                    personalPlaceMarkersError.value =
+                        (e as? ApiException)?.message ?: Strings.tr("No pudimos cargar tus marcadores. Revisa tu conexión e inténtalo de nuevo.")
+                }
+            } finally {
+                personalPlaceMarkersLoading.value = false
+            }
+        }
+    }
+
+    fun clearPlaceMarkersError() {
+        personalPlaceMarkersError.value = null
+    }
+
+    private fun placeMarkerErrorMessage(e: Exception, fallbackKey: String): String =
+        (e as? ApiException)?.message?.takeIf { it.isNotBlank() } ?: Strings.tr(fallbackKey)
+
+    fun createPlaceMarker(
+        name: String,
+        icon: String,
+        imageBytes: ByteArray?,
+        onDone: (String?, PoiCategory?) -> Unit = { _, _ -> },
+    ) {
+        val current = session.value ?: run {
+            onDone(Strings.tr("Inicia sesión para guardar marcadores."), null)
+            return
+        }
+        val clean = name.trim()
+        if (clean.isEmpty()) {
+            onDone(Strings.tr("Escribe un nombre para el marcador."), null)
+            return
+        }
+        if (clean.length > PlaceMarkerImage.MAX_NAME_LENGTH) {
+            onDone(Strings.tr("El nombre del marcador es demasiado largo."), null)
+            return
+        }
+        if (personalPlaceMarkers.value.size >= PlaceMarkerImage.MAX_MARKERS) {
+            onDone(Strings.tr("Puedes crear hasta 50 marcadores personales."), null)
+            return
+        }
+        if (placeMarkerBusy.value) return
+        placeMarkerBusy.value = true
+        viewModelScope.launch {
+            var uploadedPath: String? = null
+            try {
+                val prepared = imageBytes?.let { withContext(Dispatchers.IO) { PlaceMarkerImage.prepare(it) } }
+                val id = UUID.randomUUID().toString()
+                val normalizedIcon = PoiIcons.normalize(icon)
+                if (prepared != null) {
+                    val path = "${current.userId}/place-markers/$id-${UUID.randomUUID()}.png"
+                    ApiClient.uploadMarkerImage(current.accessToken, path, prepared, "image/png")
+                    uploadedPath = path
+                }
+                val marker = PoiCategory(
+                    id = id,
+                    slug = "personal-$id",
+                    nameEs = clean,
+                    nameEn = clean,
+                    icon = normalizedIcon,
+                    osmTags = emptyMap(),
+                    active = true,
+                    userId = current.userId,
+                    imagePath = uploadedPath,
+                )
+                ApiClient.createPlaceMarker(current.accessToken, current.userId, id, clean, normalizedIcon, uploadedPath)
+                personalPlaceMarkers.value = personalPlaceMarkers.value.filterNot { it.id == id } + marker
+                savePersonalPlaceMarkersCache(personalPlaceMarkers.value)
+                if (prepared != null && uploadedPath != null) {
+                    PlaceMarkerImageCache.save(app, uploadedPath, prepared)?.let { registerPlaceMarkerImage(uploadedPath, it) }
+                }
+                ensurePlaceMarkerImages(personalPlaceMarkers.value)
+                syncPlaceMarkerMapData()
+                say("Marcador guardado.")
+                placeMarkerBusy.value = false
+                onDone(null, marker)
+            } catch (e: CancellationException) {
+                placeMarkerBusy.value = false
+                throw e
+            } catch (e: PlaceMarkerImageException) {
+                if (uploadedPath != null) runCatching { ApiClient.deleteMarkerImage(current.accessToken, uploadedPath) }
+                placeMarkerBusy.value = false
+                onDone(e.message ?: Strings.tr("No pudimos preparar la imagen. Inténtalo de nuevo."), null)
+            } catch (e: Exception) {
+                if (uploadedPath != null) runCatching { ApiClient.deleteMarkerImage(current.accessToken, uploadedPath) }
+                placeMarkerBusy.value = false
+                onDone(placeMarkerErrorMessage(e, "No pudimos guardar el marcador. Inténtalo de nuevo."), null)
+            }
+        }
+    }
+
+    fun updatePlaceMarker(
+        marker: PoiCategory,
+        name: String,
+        icon: String,
+        imageBytes: ByteArray?,
+        removeImage: Boolean,
+        onDone: (String?, PoiCategory?) -> Unit = { _, _ -> },
+    ) {
+        val current = session.value ?: run {
+            onDone(Strings.tr("Inicia sesión para guardar marcadores."), null)
+            return
+        }
+        val clean = name.trim()
+        if (clean.isEmpty()) {
+            onDone(Strings.tr("Escribe un nombre para el marcador."), null)
+            return
+        }
+        if (clean.length > PlaceMarkerImage.MAX_NAME_LENGTH) {
+            onDone(Strings.tr("El nombre del marcador es demasiado largo."), null)
+            return
+        }
+        if (placeMarkerBusy.value) return
+        placeMarkerBusy.value = true
+        viewModelScope.launch {
+            val previousPath = marker.imagePath
+            var uploadedPath: String? = null
+            var newLocalFile: File? = null
+            try {
+                val prepared = imageBytes?.let { withContext(Dispatchers.IO) { PlaceMarkerImage.prepare(it) } }
+                val normalizedIcon = PoiIcons.normalize(icon)
+                if (prepared != null) {
+                    val path = "${current.userId}/place-markers/${marker.id}-${UUID.randomUUID()}.png"
+                    ApiClient.uploadMarkerImage(current.accessToken, path, prepared, "image/png")
+                    uploadedPath = path
+                    newLocalFile = PlaceMarkerImageCache.save(app, path, prepared)
+                }
+                val nextPath = when {
+                    uploadedPath != null -> uploadedPath
+                    removeImage -> null
+                    else -> previousPath
+                }
+                ApiClient.updatePlaceMarker(current.accessToken, current.userId, marker.id, clean, normalizedIcon, nextPath)
+                val updated = marker.copy(
+                    nameEs = clean,
+                    nameEn = clean,
+                    icon = normalizedIcon,
+                    imagePath = nextPath,
+                )
+                personalPlaceMarkers.value = personalPlaceMarkers.value.map { if (it.id == marker.id) updated else it }
+                savePersonalPlaceMarkersCache(personalPlaceMarkers.value)
+                if (uploadedPath != null && newLocalFile != null) {
+                    registerPlaceMarkerImage(uploadedPath, newLocalFile)
+                }
+                if (previousPath != null && previousPath != nextPath) {
+                    PlaceMarkerImageCache.delete(app, previousPath)
+                    clearPlaceMarkerImage(previousPath)
+                    runCatching { ApiClient.deleteMarkerImage(current.accessToken, previousPath) }
+                }
+                ensurePlaceMarkerImages(personalPlaceMarkers.value)
+                syncPlaceMarkerMapData()
+                say("Marcador actualizado.")
+                placeMarkerBusy.value = false
+                onDone(null, updated)
+            } catch (e: CancellationException) {
+                if (uploadedPath != null) runCatching { ApiClient.deleteMarkerImage(current.accessToken, uploadedPath) }
+                if (uploadedPath != null) PlaceMarkerImageCache.delete(app, uploadedPath)
+                placeMarkerBusy.value = false
+                throw e
+            } catch (e: PlaceMarkerImageException) {
+                if (uploadedPath != null) {
+                    runCatching { ApiClient.deleteMarkerImage(current.accessToken, uploadedPath) }
+                    PlaceMarkerImageCache.delete(app, uploadedPath)
+                }
+                placeMarkerBusy.value = false
+                onDone(e.message ?: Strings.tr("No pudimos preparar la imagen. Inténtalo de nuevo."), null)
+            } catch (e: Exception) {
+                if (uploadedPath != null) {
+                    runCatching { ApiClient.deleteMarkerImage(current.accessToken, uploadedPath) }
+                    PlaceMarkerImageCache.delete(app, uploadedPath)
+                }
+                placeMarkerBusy.value = false
+                onDone(placeMarkerErrorMessage(e, "No pudimos guardar el marcador. Inténtalo de nuevo."), null)
+            }
+        }
+    }
+
+    fun deletePlaceMarker(marker: PoiCategory, onDone: (String?) -> Unit = {}) {
+        val current = session.value ?: run {
+            onDone(Strings.tr("Inicia sesión para eliminar marcadores."))
+            return
+        }
+        if (placeMarkerBusy.value) return
+        placeMarkerBusy.value = true
+        viewModelScope.launch {
+            try {
+                ApiClient.deletePlaceMarker(current.accessToken, current.userId, marker.id)
+                personalPlaceMarkers.value = personalPlaceMarkers.value.filterNot { it.id == marker.id }
+                savePersonalPlaceMarkersCache(personalPlaceMarkers.value)
+                marker.imagePath?.let { path ->
+                    PlaceMarkerImageCache.delete(app, path)
+                    clearPlaceMarkerImage(path)
+                    runCatching { ApiClient.deleteMarkerImage(current.accessToken, path) }
+                }
+                if (savedPlaces.value.any { it.categoryId == marker.id }) {
+                    val updated = savedPlaces.value.map { place ->
+                        if (place.categoryId == marker.id) {
+                            place.copy(
+                                categoryId = null,
+                                categoryName = null,
+                                categoryNameEn = null,
+                                categorySlug = null,
+                                categoryIcon = null,
+                                categoryImagePath = null,
+                            )
+                        } else {
+                            place
+                        }
+                    }
+                    savedPlaces.value = updated
+                    savePlacesCache(updated)
+                    map()?.setSavedPlaces(updated)
+                }
+                ensurePlaceMarkerImages(personalPlaceMarkers.value)
+                syncPlaceMarkerMapData()
+                say("Marcador eliminado.")
+                placeMarkerBusy.value = false
+                onDone(null)
+            } catch (e: CancellationException) {
+                placeMarkerBusy.value = false
+                throw e
+            } catch (e: Exception) {
+                placeMarkerBusy.value = false
+                onDone(placeMarkerErrorMessage(e, "No pudimos eliminar el marcador. Inténtalo de nuevo."))
+            }
         }
     }
 
@@ -457,6 +903,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
             }
             applyServerSettings(current)
             loadSecurity(silent = true)
+            loadPersonalPlaceMarkers()
             loadSavedPlaces()
             refreshNotifications()
             loadTracks()
@@ -480,6 +927,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
         UpdateCheckWorker.schedule(app)
         viewModelScope.launch { applyServerSettings(current) }
         loadSecurity(silent = true)
+        loadPersonalPlaceMarkers()
         loadSavedPlaces()
         refreshNotifications()
         loadTracks()
@@ -494,7 +942,15 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
         this.controller = controller
         controller.onMapClick = { point -> onMapClick(point) }
         controller.onPoiClick = { poi -> selectPoi(poi) }
+        controller.onSavedPlaceClick = { placeId ->
+            val place = savedPlaces.value.firstOrNull { it.id == placeId }
+            if (place != null) {
+                loadPhotoUrls(place.photoPaths)
+                screen.value = AppScreen.PlaceDetail(placeId)
+            }
+        }
         controller.onCameraIdle = { bounds -> onCameraIdle(bounds) }
+        controller.onTrackClick = { trackId -> selectMapTrack(trackId) }
         applyMapStyle(controller)
         controller.setMap3DImmersive(map3DImmersive.value)
         controller.setReduceMotion(a11yReduceMotion.value)
@@ -509,8 +965,13 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
         controller.setSearchResult(selectedResult.value)
         controller.setPois(pois.value, categories.value)
         controller.setSavedPlaces(savedPlaces.value)
+        controller.setPlaceMarkerData(allPlaceCategories(), placeMarkerImageFiles.value, pendingPlaceIds())
         controller.setRoute(route.value)
         route.value?.let { controller.fitRoute(it) }
+        syncMapTracks(controller)
+        selectedMapTrackId.value?.let { id ->
+            tracks.value.firstOrNull { it.id == id }?.let { controller.fitTrack(it) }
+        }
         viewModelScope.launch {
             delay(800)
             if (this@NortiaViewModel.controller !== controller) return@launch
@@ -596,6 +1057,10 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
         selectedPoint.value = point
         selectedPoi.value = null
         selectedResult.value = null
+        if (selectedMapTrackId.value != null) {
+            selectedMapTrackId.value = null
+            map()?.setSelectedTrack(null)
+        }
         map()?.setSelectedPoint(point)
         map()?.setSearchResult(null)
     }
@@ -915,10 +1380,22 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
         selectedPoint.value = null
         selectedPoi.value = null
         photoUrls.value = emptyMap()
+        personalPlaceMarkers.value = emptyList()
+        personalPlaceMarkersLoading.value = false
+        personalPlaceMarkersError.value = null
+        placeMarkerBusy.value = false
+        placeMarkerImageModels.value = emptyMap()
+        placeMarkerImageFiles.value = emptyMap()
+        markerImageRequests.clear()
+        PlaceMarkerImageCache.clear(app)
+        File(app.filesDir, "place_markers_cache.json").delete()
         map()?.setSavedPlaces(emptyList())
+        map()?.setPlaceMarkerData(emptyList(), emptyMap(), emptySet())
         map()?.setRoute(null)
         map()?.setSelectedPoint(null)
         map()?.setSearchResult(null)
+        selectedMapTrackId.value = null
+        map()?.setTracks(emptyList(), mapTracksVisible.value, null)
         NotificationWorker.cancel(app)
         NavigationForegroundService.stop(app)
         TrackStore.saveLocal(app, emptyList())
@@ -958,6 +1435,9 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
                         .put("categoryId", place.categoryId ?: JSONObject.NULL)
                         .put("categoryName", place.categoryName ?: JSONObject.NULL)
                         .put("categoryNameEn", place.categoryNameEn ?: JSONObject.NULL)
+                        .put("categorySlug", place.categorySlug ?: JSONObject.NULL)
+                        .put("categoryIcon", place.categoryIcon ?: JSONObject.NULL)
+                        .put("categoryImagePath", place.categoryImagePath ?: JSONObject.NULL)
                         .put("latitude", place.latitude)
                         .put("longitude", place.longitude)
                         .put("address", place.address ?: JSONObject.NULL)
@@ -989,6 +1469,9 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
                             categoryId = item.optStringOrNull("categoryId"),
                             categoryName = item.optStringOrNull("categoryName"),
                             categoryNameEn = item.optStringOrNull("categoryNameEn"),
+                            categorySlug = item.optStringOrNull("categorySlug"),
+                            categoryIcon = item.optStringOrNull("categoryIcon"),
+                            categoryImagePath = item.optStringOrNull("categoryImagePath"),
                             latitude = item.optDouble("latitude"),
                             longitude = item.optDouble("longitude"),
                             address = item.optStringOrNull("address"),
@@ -1092,7 +1575,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
         val placeId = id ?: UUID.randomUUID().toString()
         val effectiveCategoryId = resolveCategoryId(categoryId)
         val matchedCategory = categoryId?.let { cid ->
-            categories.value.firstOrNull { it.id == cid || it.slug == cid }
+            allPlaceCategories().firstOrNull { it.id == cid || it.slug == cid }
         }
         val categoryName = matchedCategory?.nameEs
         val existing = savedPlaces.value.firstOrNull { it.id == placeId }
@@ -1108,6 +1591,9 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
             address = address?.trim()?.takeIf { it.isNotEmpty() },
             isFavorite = isFavorite,
             photoPaths = existing?.photoPaths.orEmpty(),
+            categorySlug = matchedCategory?.slug ?: existing?.categorySlug,
+            categoryIcon = matchedCategory?.icon ?: existing?.categoryIcon,
+            categoryImagePath = matchedCategory?.imagePath ?: existing?.categoryImagePath,
         )
         updatePlacesOptimistic { list ->
             if (list.any { it.id == placeId }) list.map { if (it.id == placeId) optimistic else it }
@@ -1311,10 +1797,29 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
 
     // ── Rutas ───────────────────────────────────────────────────────────────
 
+    private val routeModes = listOf("walk", "bike", "car", "truck", "ebike")
+    private val maxRouteStops = 3
+
+    private fun formatRouteCoords(lat: Double, lng: Double): String =
+        String.format(java.util.Locale.US, "%.5f, %.5f", lat, lng)
+
+    private fun applyCurrentOriginIfAvailable() {
+        val loc = userLocation.value ?: return
+        routeOrigin.value = GeocodeResult("current", Strings.tr("Mi ubicación"), null, loc.lat, loc.lng, null)
+    }
+
+    private fun clearRouteResultForNewPlan() {
+        route.value = null
+        routeError.value = null
+        map()?.setRoute(null)
+    }
+
     fun openRoutePlanner(destination: GeocodeResult? = null) {
         routeError.value = null
+        routeStops.value = emptyList()
         val chosen = destination ?: routeDestination.value ?: selectedResult.value
-        routeDestination.value = chosen
+        if (destination != null) routeDestination.value = chosen
+        else if (routeDestination.value == null) routeDestination.value = chosen
         val loc = userLocation.value
         if (loc != null) {
             routeOrigin.value = GeocodeResult("current", Strings.tr("Mi ubicación"), null, loc.lat, loc.lng, null)
@@ -1323,6 +1828,77 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
         plannerResults.value = emptyList()
         plannerSearchError.value = null
         screen.value = AppScreen.RoutePlanner
+    }
+
+    /** Abre Rutas con un destino concreto (p. ej. un punto marcado) y calcula. */
+    fun openRouteTo(lat: Double, lng: Double, label: String? = null): Boolean {
+        if (!lat.isFinite() || !lng.isFinite() || lat !in -90.0..90.0 || lng !in -180.0..180.0) return false
+        clearRouteResultForNewPlan()
+        routeStops.value = emptyList()
+        val cleanLabel = label?.trim()?.take(120)?.takeIf { it.isNotEmpty() }
+            ?: Strings.tr("Punto seleccionado")
+        val destination = GeocodeResult(
+            id = "point-${String.format(java.util.Locale.US, "%.5f-%.5f", lat, lng)}",
+            label = cleanLabel,
+            detail = formatRouteCoords(lat, lng),
+            lat = lat,
+            lng = lng,
+            type = null,
+        )
+        routeDestination.value = destination
+        applyCurrentOriginIfAvailable()
+        plannerQuery.value = destination.label
+        plannerResults.value = emptyList()
+        plannerSearchError.value = null
+        screen.value = AppScreen.RoutePlanner
+        calculateRoute()
+        return true
+    }
+
+    /** Rellena origen, puntos marcados y fin de un recorrido y recalcula con Valhalla. */
+    fun openTrackAsRoute(track: Track, autoCalculate: Boolean = true): Boolean {
+        val routeStopsData = trackRouteStops(track, maxRouteStops) ?: return false
+        clearRouteResultForNewPlan()
+        if (track.mode in routeModes) routeMode.value = track.mode
+        routeOrigin.value = GeocodeResult(
+            id = "track-origin-${track.id}",
+            label = Strings.tr("Inicio del recorrido"),
+            detail = formatRouteCoords(routeStopsData.origin.lat, routeStopsData.origin.lng),
+            lat = routeStopsData.origin.lat,
+            lng = routeStopsData.origin.lng,
+            type = null,
+        )
+        routeStops.value = routeStopsData.stops.mapIndexed { index, stop ->
+            GeocodeResult(
+                id = "track-stop-${track.id}-$index",
+                label = stop.label?.trim()?.take(120)?.takeIf { it.isNotEmpty() }
+                    ?: Strings.trf("Punto {0}", index + 1),
+                detail = formatRouteCoords(stop.lat, stop.lng),
+                lat = stop.lat,
+                lng = stop.lng,
+                type = null,
+            )
+        }
+        val destination = GeocodeResult(
+            id = "track-destination-${track.id}",
+            label = Strings.tr("Fin del recorrido"),
+            detail = formatRouteCoords(routeStopsData.destination.lat, routeStopsData.destination.lng),
+            lat = routeStopsData.destination.lat,
+            lng = routeStopsData.destination.lng,
+            type = null,
+        )
+        routeDestination.value = destination
+        plannerQuery.value = destination.label
+        plannerResults.value = emptyList()
+        plannerSearchError.value = null
+        screen.value = AppScreen.RoutePlanner
+        if (autoCalculate) calculateRoute()
+        return true
+    }
+
+    fun useTrackAsRoute(trackId: String): Boolean {
+        val track = findTrack(trackId) ?: return false
+        return openTrackAsRoute(track)
     }
 
     fun setRouteOrigin(result: GeocodeResult) {
@@ -1340,6 +1916,17 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearRouteDestination() {
         routeDestination.value = null
+    }
+
+    fun addRouteStop(result: GeocodeResult) {
+        if (routeStops.value.size >= maxRouteStops) return
+        routeStops.value = routeStops.value + result
+    }
+
+    fun removeRouteStop(index: Int) {
+        val current = routeStops.value
+        if (index !in current.indices) return
+        routeStops.value = current.filterIndexed { i, _ -> i != index }
     }
 
     fun onPlannerQueryChange(query: String) {
@@ -1374,7 +1961,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setRouteMode(mode: String) {
-        routeMode.value = mode
+        if (mode in routeModes) routeMode.value = mode
     }
 
     fun calculateRoute() {
@@ -1384,6 +1971,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val origin = routeOrigin.value
+        val via = routeStops.value.map { GeoPoint(it.lat, it.lng) }
         routeLoading.value = true
         routeError.value = null
         viewModelScope.launch {
@@ -1398,6 +1986,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
                     truckWeightT = vehicle.truckWeightT,
                     truckWidthM = vehicle.truckWidthM,
                     truckLengthM = vehicle.truckLengthM,
+                    via = via,
                 )
                 route.value = plan
                 map()?.setRoute(plan)
@@ -1416,6 +2005,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
     fun clearRoute() {
         route.value = null
         routeError.value = null
+        routeStops.value = emptyList()
         map()?.setRoute(null)
     }
 
@@ -1502,6 +2092,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
         try {
             pendingSyncCount.value = OfflineQueue.pendingCount(app)
             lastSyncError.value = OfflineQueue.lastError(app)
+            syncPlaceMarkerMapData()
         } catch (_: Exception) {
         }
     }
@@ -2463,95 +3054,17 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
 
     // ── Recorridos ──────────────────────────────────────────────────────────
 
-    private fun publishRecordingState() {
-        recordingState.value = RecordingUiState(
-            status = recorder.status,
-            points = recorder.pointCount,
-            distanceM = recorder.distance,
-            elapsedS = recorder.elapsedSeconds(),
-            ascentM = recorder.ascent,
-            elevation = recorder.currentElevation,
-            gpsMode = recorder.gpsMode,
-        )
-    }
-
-    private fun startRecordingLocationAndTimer() {
-        recordingLocationCancel?.invoke()
-        recordingLocationCancel = LocationHelper.startUpdates(app) { location ->
-            if (recorder.onLocation(location)) {
-                publishRecordingState()
-                TrackStore.saveActive(app, recorder, recordingStartedAtMs, recordingName.value, recordingMode.value)
-                val now = System.currentTimeMillis()
-                if (now - lastRecordingServiceUpdate > 15_000L) {
-                    lastRecordingServiceUpdate = now
-                    val name = recordingName.value.ifBlank { Strings.tr("Recorrido") }
-                    NavigationForegroundService.update(
-                        app,
-                        Strings.tr("Grabando recorrido"),
-                        Strings.trf(
-                            "{0} · {1} m · {2} s",
-                            name,
-                            "%.0f".format(recorder.distance),
-                            recorder.elapsedSeconds(),
-                        ),
-                    )
-                }
-            }
-        }
-        recordingTimerJob?.cancel()
-        recordingTimerJob = viewModelScope.launch {
-            while (true) {
-                publishRecordingState()
-                delay(1_000)
-            }
-        }
-    }
-
-    private var lastRecordingServiceUpdate = 0L
-
-    private fun stopRecordingUpdates(clearActive: Boolean) {
-        recordingLocationCancel?.invoke()
-        recordingLocationCancel = null
-        recordingTimerJob?.cancel()
-        recordingTimerJob = null
-        NavigationForegroundService.stop(app)
-        if (clearActive) TrackStore.clearActive(app)
-    }
-
-    private fun restoreActiveRecording(active: JSONObject) {
-        try {
-            val startedAtMs = active.optLong("startedAtMs", System.currentTimeMillis())
-            val accumulatedMs = active.optLong("accumulatedMs", 0L)
-            val points = ArrayList<GeoPoint>()
-            val arr = active.optJSONArray("points")
-            if (arr != null) {
-                for (i in 0 until arr.length()) {
-                    val pair = arr.optJSONArray(i) ?: continue
-                    points.add(GeoPoint(pair.optDouble(1), pair.optDouble(0)))
-                }
-            }
-            val profile = com.nortia.app.data.parseElevationProfile(active.optJSONArray("profile"))
-            if (points.size < 2) {
-                TrackStore.clearActive(app)
-                return
-            }
-            recordingStartedAtMs = startedAtMs
-            recordingName.value = active.optString("name").ifBlank { Strings.tr("Recorrido recuperado") }
-            recordingMode.value = active.optString("mode", "walk")
-            recorder.restore(startedAtMs, accumulatedMs, points, profile, TrackRecorderStatus.PAUSED)
-            publishRecordingState()
-            say("Recuperamos un recorrido sin terminar. Puedes continuarlo o descartarlo.")
-        } catch (_: Exception) {
-            TrackStore.clearActive(app)
-        }
-    }
+    private val recordingModes = listOf("walk", "bike", "car", "truck", "ebike")
 
     fun setRecordingName(name: String) {
         recordingName.value = name
+        TrackRecordingService.setSessionName(app, name)
     }
 
     fun setRecordingMode(mode: String) {
-        if (mode in listOf("walk", "bike", "car", "truck", "ebike")) recordingMode.value = mode
+        if (mode !in recordingModes) return
+        recordingMode.value = mode
+        TrackRecordingService.setSessionMode(app, mode)
     }
 
     fun startRecording(name: String, mode: String) {
@@ -2564,87 +3077,82 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
             say("Concede permiso de ubicación para grabar un recorrido.")
             return
         }
-        recordingName.value = name.trim().ifBlank {
+        val cleanName = name.trim().ifBlank {
             Strings.trf("Recorrido {0}", java.time.LocalDate.now())
-        }
-        if (mode in listOf("walk", "bike", "car", "truck", "ebike")) recordingMode.value = mode
-        recordingStartedAtMs = System.currentTimeMillis()
-        recorder.start(recordingStartedAtMs)
-        lastRecordingServiceUpdate = 0L
-        publishRecordingState()
-        TrackStore.saveActive(app, recorder, recordingStartedAtMs, recordingName.value, recordingMode.value)
-        NavigationForegroundService.start(
-            app,
-            Strings.tr("Grabando recorrido"),
-            Strings.trf("{0} · modo {1}", recordingName.value, localizedMode(recordingMode.value)),
-        )
-        startRecordingLocationAndTimer()
+        }.take(80)
+        val cleanMode = mode.takeIf { it in recordingModes } ?: "walk"
+        recoveryAnnounced = false
+        recordingName.value = cleanName
+        recordingMode.value = cleanMode
+        TrackRecordingService.start(app, cleanName, cleanMode)
     }
 
     fun pauseRecording() {
-        if (recorder.status != TrackRecorderStatus.RECORDING) return
-        recorder.pause()
-        stopRecordingUpdates(clearActive = false)
-        publishRecordingState()
-        TrackStore.saveActive(app, recorder, recordingStartedAtMs, recordingName.value, recordingMode.value)
+        TrackRecordingService.pause(app)
     }
 
     fun resumeRecording() {
-        if (recorder.status != TrackRecorderStatus.PAUSED) return
-        recorder.resume()
-        publishRecordingState()
-        NavigationForegroundService.start(
-            app,
-            Strings.tr("Grabando recorrido"),
-            Strings.trf(
-                "{0} · modo {1}",
-                recordingName.value.ifBlank { Strings.tr("Recorrido") },
-                localizedMode(recordingMode.value),
-            ),
-        )
-        startRecordingLocationAndTimer()
+        TrackRecordingService.resume(app)
     }
 
     fun cancelRecording() {
-        stopRecordingUpdates(clearActive = true)
-        recorder.cancel()
+        TrackRecordingService.cancel(app)
         recordingState.value = RecordingUiState()
     }
 
     fun discardRecoveredRecording() {
-        if (recorder.status == TrackRecorderStatus.PAUSED) {
-            stopRecordingUpdates(clearActive = true)
-            recorder.cancel()
+        if (recordingState.value.status == TrackRecorderStatus.PAUSED) {
+            TrackRecordingService.cancel(app)
             recordingState.value = RecordingUiState()
             say("Recorrido descartado.")
         }
     }
 
     fun stopRecording() {
-        if (recorder.status == TrackRecorderStatus.IDLE) {
+        val state = recordingState.value
+        if (state.status == TrackRecorderStatus.IDLE) {
             say("No hay una grabación activa.")
             return
         }
-        val recorded = recorder.stop()
-        stopRecordingUpdates(clearActive = true)
-        publishRecordingState()
-        if (recorded == null || recorded.points.size < 2) {
+        if (state.points < 2) {
+            TrackRecordingService.cancel(app)
+            recordingState.value = RecordingUiState()
             say("No hubo suficientes puntos GPS para guardar el recorrido.")
             return
         }
+        TrackRecordingService.stop(app)
+    }
+
+    fun markWaypoint(label: String = ""): Boolean {
+        val waypoint = TrackRecordingService.markWaypoint(app, label)
+        if (waypoint == null) {
+            say("Espera a que llegue la primera ubicación para marcar un punto.")
+            return false
+        }
+        say("Punto marcado.")
+        return true
+    }
+
+    fun removeWaypoint(index: Int) {
+        TrackRecordingService.removeWaypoint(app, index)
+    }
+
+    private fun handleFinishedRecording(finished: FinishedRecording) {
         val current = session.value
         if (current == null) {
             say("Inicia sesión para guardar el recorrido.")
             return
         }
+        val recorded = finished.recorded
+        if (recorded.points.size < 2) return
         val now = Instant.now().toString()
         val track = Track(
             id = UUID.randomUUID().toString(),
             userId = current.userId,
-            name = recordingName.value.trim().ifBlank {
+            name = finished.name.trim().ifBlank {
                 Strings.trf("Recorrido {0}", recorded.startedAt.take(10))
             }.take(80),
-            mode = recordingMode.value,
+            mode = finished.mode.takeIf { it in recordingModes } ?: "walk",
             startedAt = recorded.startedAt,
             endedAt = recorded.endedAt,
             distanceM = recorded.distanceM,
@@ -2654,6 +3162,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
             elevationProfile = recorded.elevationProfile,
             createdAt = now,
             pending = true,
+            waypoints = recorded.waypoints,
         )
         saveNewTrack(track)
     }
@@ -2662,6 +3171,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
         val merged = listOf(track) + tracks.value.filterNot { it.id == track.id }
         tracks.value = merged
         TrackStore.saveLocal(app, merged)
+        syncMapTracks()
         lastRecordedTrackId.value = track.id
         screen.value = AppScreen.TrackDetail(track.id)
         val current = session.value
@@ -2698,6 +3208,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
         val next = tracks.value.map { if (it.id == id) transform(it) else it }
         tracks.value = next
         TrackStore.saveLocal(app, next)
+        syncMapTracks()
     }
 
     fun loadTracks() {
@@ -2705,6 +3216,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
         val current = session.value
         if (current == null) {
             tracks.value = local.sortedByDescending { it.startedAt }
+            syncMapTracks()
             return
         }
         tracksLoading.value = true
@@ -2730,6 +3242,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
                 }
             } finally {
                 tracksLoading.value = false
+                syncMapTracks()
             }
         }
     }
@@ -2765,6 +3278,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
             elevationProfile = imported.recorded.elevationProfile,
             createdAt = now,
             pending = true,
+            waypoints = imported.waypoints,
         )
         saveNewTrack(track)
     }
@@ -2772,6 +3286,10 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
     fun deleteTrack(track: Track) {
         tracks.value = tracks.value.filterNot { it.id == track.id }
         TrackStore.saveLocal(app, tracks.value)
+        if (selectedMapTrackId.value == track.id) {
+            selectedMapTrackId.value = null
+        }
+        syncMapTracks()
         if (screen.value == AppScreen.TrackDetail(track.id)) screen.value = AppScreen.Tracks
         val current = session.value ?: return
         viewModelScope.launch {
@@ -2805,6 +3323,51 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun findTrack(id: String): Track? = tracks.value.firstOrNull { it.id == id }
+
+    // ── Capa de recorridos en el mapa ───────────────────────────────────────
+
+    private fun syncMapTracks(target: MapController? = map()) {
+        val list = tracks.value
+        val selected = selectedMapTrackId.value
+        if (selected != null && list.none { it.id == selected }) {
+            selectedMapTrackId.value = null
+        }
+        target?.setTracks(list, mapTracksVisible.value, selectedMapTrackId.value)
+    }
+
+    fun toggleMapTracks() {
+        val next = !mapTracksVisible.value
+        mapTracksVisible.value = next
+        map()?.setTracksVisible(next)
+    }
+
+    fun selectMapTrack(trackId: String) {
+        val track = tracks.value.firstOrNull { it.id == trackId } ?: return
+        selectedMapTrackId.value = track.id
+        selectedPoint.value = null
+        selectedPoi.value = null
+        selectedResult.value = null
+        map()?.setSelectedPoint(null)
+        map()?.setSearchResult(null)
+        map()?.setSelectedTrack(track.id)
+    }
+
+    fun closeMapTrackSelection() {
+        selectedMapTrackId.value = null
+        map()?.setSelectedTrack(null)
+    }
+
+    fun openTrackOnMap(trackId: String) {
+        val track = tracks.value.firstOrNull { it.id == trackId } ?: return
+        selectedMapTrackId.value = track.id
+        mapTracksVisible.value = true
+        screen.value = AppScreen.Map
+        val target = map()
+        if (target != null) {
+            target.setTracks(tracks.value, true, track.id)
+            target.fitTrack(track)
+        }
+    }
 
     // ── Mapas sin conexión ─────────────────────────────────────────────────
 

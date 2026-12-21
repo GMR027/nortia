@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatDistance, formatDuration } from '../routing/format'
+import { FinishFlag } from './FinishFlag'
 import { scaleBarFor } from './mapScale'
 import type {
   GpsMode,
@@ -17,6 +18,7 @@ import type {
 
 type NavigationBottomBarProps = {
   progress: NavigationProgress | null
+  arrived?: boolean
   language: 'es' | 'en'
   gpsMode: GpsMode
   muted: boolean
@@ -35,6 +37,7 @@ function normalizeBearing(bearing: number): number {
 
 export function NavigationBottomBar({
   progress,
+  arrived = false,
   language,
   gpsMode,
   muted,
@@ -116,17 +119,27 @@ export function NavigationBottomBar({
           </div>
 
           <div className="flex items-center gap-1.5 [@media(min-width:640px)_and_(min-height:541px)]:gap-2.5">
-            <Flag
-              aria-hidden="true"
-              size={20}
-              className="size-[18px] shrink-0 text-mercedes-accent [@media(min-width:640px)_and_(min-height:541px)]:size-5"
-            />
+            {arrived ? (
+              <FinishFlag
+                size={20}
+                className="size-[18px] shrink-0 text-mercedes-accent [@media(min-width:640px)_and_(min-height:541px)]:size-5"
+              />
+            ) : (
+              <Flag
+                aria-hidden="true"
+                size={20}
+                className="size-[18px] shrink-0 text-mercedes-accent [@media(min-width:640px)_and_(min-height:541px)]:size-5"
+              />
+            )}
             <div>
               <p className="sr-only text-xs font-medium leading-none text-map-muted [@media(min-width:640px)_and_(min-height:541px)]:not-sr-only">
-                {t('remaining')}
+                {arrived ? t('arrivedTitle') : t('remaining')}
               </p>
-              <p className="whitespace-nowrap text-sm font-semibold leading-none tabular-nums [@media(min-width:640px)_and_(min-height:541px)]:mt-1 [@media(min-width:640px)_and_(min-height:541px)]:text-lg">
-                {distance.value} {distanceUnit}
+              <p
+                data-testid="navigation-distance"
+                className="whitespace-nowrap text-sm font-semibold leading-none tabular-nums [@media(min-width:640px)_and_(min-height:541px)]:mt-1 [@media(min-width:640px)_and_(min-height:541px)]:text-lg"
+              >
+                {arrived ? t('arrivedTitle') : `${distance.value} ${distanceUnit}`}
               </p>
             </div>
           </div>

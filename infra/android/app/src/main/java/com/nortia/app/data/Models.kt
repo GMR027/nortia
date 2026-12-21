@@ -47,7 +47,11 @@ data class PoiCategory(
     val icon: String,
     val osmTags: Map<String, List<String>>,
     val active: Boolean = true,
+    val userId: String? = null,
+    val imagePath: String? = null,
 ) {
+    val isPersonal: Boolean get() = !userId.isNullOrBlank()
+
     fun displayName(english: Boolean = false): String = if (english) nameEn.ifBlank { nameEs } else nameEs.ifBlank { nameEn }
 }
 
@@ -72,6 +76,9 @@ data class SavedPlace(
     val address: String?,
     val isFavorite: Boolean,
     val photoPaths: List<String>,
+    val categorySlug: String? = null,
+    val categoryIcon: String? = null,
+    val categoryImagePath: String? = null,
 )
 
 data class RouteManeuver(
@@ -136,6 +143,13 @@ data class TrackElevationPoint(
     val t: String? = null,
 )
 
+data class TrackWaypoint(
+    val lat: Double,
+    val lng: Double,
+    val label: String? = null,
+    val recordedAt: String? = null,
+)
+
 data class RecordedTrack(
     val startedAt: String,
     val endedAt: String?,
@@ -144,6 +158,13 @@ data class RecordedTrack(
     val durationS: Int,
     val points: List<GeoPoint>,
     val elevationProfile: List<TrackElevationPoint>,
+    val waypoints: List<TrackWaypoint> = emptyList(),
+)
+
+data class FinishedRecording(
+    val name: String,
+    val mode: String,
+    val recorded: RecordedTrack,
 )
 
 data class Track(
@@ -161,6 +182,7 @@ data class Track(
     val createdAt: String,
     val pending: Boolean = false,
     val syncError: String? = null,
+    val waypoints: List<TrackWaypoint> = emptyList(),
 )
 
 // ── Seguridad / MFA ───────────────────────────────────────────────────────

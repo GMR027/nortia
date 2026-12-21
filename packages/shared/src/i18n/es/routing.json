@@ -75,5 +75,11 @@
   "ascentValue": "+{{value}} m",
   "summaryAria": "Resumen de la ruta",
   "alternativesAria": "Rutas disponibles",
-  "resultsAria": "Resultados de búsqueda"
+  "resultsAria": "Resultados de búsqueda",
+  "trackPickerTitle": "Usar un recorrido",
+  "trackPickerBody": "Rellena las paradas con el inicio, los puntos marcados y el fin de un recorrido.",
+  "useTrackRoute": "Usar recorrido",
+  "trackOrigin": "Inicio del recorrido",
+  "trackDestination": "Fin del recorrido",
+  "trackStop": "Punto {{number}}"
 }

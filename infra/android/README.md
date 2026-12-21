@@ -65,6 +65,16 @@ este APK.
 - Búsqueda Nominatim, POIs con Overpass y guardado de lugares/fotos. Los POIs
   usan iconos por categoría equivalentes a la web (Lucide en círculo azul
   marino con borde amarillo).
+- **Marcadores personales de lugares**: hasta 50 por cuenta con nombre, icono
+  integrado y PNG/WebP opcional (64–1024 px, máximo 2 MB, centrado en PNG
+  256×256 transparente). Se guardan en `poi_categories` con `user_id`/`image_path`
+  y en el bucket privado `markers`, se cachean en el dispositivo para usarlos
+  sin conexión y se eligen en el formulario del lugar agrupados como **Mis
+  marcadores** (con creación en línea). En el mapa son una capa de símbolos con
+  miniaturas circulares por marcador, respetan favorito/pendiente y el perfil de
+  color activo, y al tocarlas abren el detalle del lugar. Al eliminar un marcador
+  se avisa de cuántos lugares lo usan y esos lugares vuelven al icono genérico.
+  La gestión está en Ajustes → **Mis marcadores** y en la cabecera de Mis lugares.
 - **Perfiles de color del mapa**: tokens guiados sobre Nortia Design y Noche
   (terreno, agua, edificios, vías, etiquetas, relieve, marcadores de lugares y
   ruta), editor con selector HSV/hex, vista previa, perfiles guardados
@@ -92,9 +102,10 @@ este APK.
   perfil, progreso, pausa/reanudación, borrado y sincronización de descargas.
 - **Rutas sin conexión**: catálogo de paquetes Valhalla por región, descarga con
   progreso y cancelación, verificación SHA-256, extracción Zstandard/tar y
-  almacenamiento local; las rutas dentro de una región instalada se calculan en
-  el dispositivo con `valhalla-mobile` y, si no hay paquete o el motor local
-  falla, se usa el Valhalla online. En Ajustes → Rutas sin conexión se pueden
+  almacenamiento local; con conexión se prioriza el Valhalla online para usar
+  el grafo más reciente y, sin conexión (o como respaldo si el servidor no
+  responde), las rutas dentro de una región instalada se calculan en el
+  dispositivo con `valhalla-mobile`. En Ajustes → Rutas sin conexión se pueden
   instalar, actualizar y eliminar paquetes.
 - **Cola offline** persistente para lugares, favoritos, fotos, recorridos y
   ajustes, con reintento automático por WorkManager al volver la red.

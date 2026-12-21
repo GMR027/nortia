@@ -60,6 +60,8 @@ import com.nortia.app.AppScreen
 import com.nortia.app.NortiaViewModel
 import com.nortia.app.data.GeocodeResult
 import com.nortia.app.data.LocationHelper
+import com.nortia.app.data.formatDistance
+import com.nortia.app.data.trackPoints
 import com.nortia.app.ui.theme.Amber
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -75,11 +77,17 @@ fun RoutePlannerScreen(vm: NortiaViewModel) {
     val error by vm.routeError.collectAsState()
     val mode by vm.routeMode.collectAsState()
     val userLocation by vm.userLocation.collectAsState()
+    val routeStops by vm.routeStops.collectAsState()
+    val tracks by vm.tracks.collectAsState()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var awaitingLocation by remember { mutableStateOf(false) }
     var suppressInput by remember { mutableStateOf(false) }
     BackHandler { vm.go(AppScreen.Map) }
+
+    LaunchedEffect(Unit) {
+        if (vm.tracks.value.isEmpty()) vm.loadTracks()
+    }
 
     LaunchedEffect(suppressInput) {
         if (suppressInput) {
@@ -136,6 +144,53 @@ fun RoutePlannerScreen(vm: NortiaViewModel) {
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
             ) {
+                val pickerTracks = remember(tracks) {
+                    tracks.filter { trackPoints(it).size >= 2 }
+                        .sortedByDescending { it.startedAt }
+                        .take(5)
+                }
+                if (pickerTracks.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(tr("Usar un recorrido"), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                tr("Rellena las paradas con el inicio, los puntos marcados y el fin de un recorrido."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            pickerTracks.forEach { track ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { vm.openTrackAsRoute(track, autoCalculate = false) }
+                                        .padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(track.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        Text(
+                                            "${formatDistance(track.distanceM)} · ${track.waypoints.size} pts",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Text(
+                                        tr("Usar recorrido"),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -170,6 +225,44 @@ fun RoutePlannerScreen(vm: NortiaViewModel) {
                             shape = RoundedCornerShape(12.dp),
                         ) {
                             Text(tr("Usar mi ubicación"))
+                        }
+                    }
+                }
+
+                if (routeStops.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(tr("Paradas"), style = MaterialTheme.typography.titleMedium)
+                    routeStops.forEachIndexed { index, stop ->
+                        Spacer(Modifier.height(8.dp))
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        trf("Parada {0}", index + 1),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(tr(stop.label), fontWeight = FontWeight.SemiBold)
+                                    stop.detail?.let {
+                                        Text(
+                                            it,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                TextButton(onClick = { vm.removeRouteStop(index) }) {
+                                    Text(tr("Quitar"))
+                                }
+                            }
                         }
                     }
                 }

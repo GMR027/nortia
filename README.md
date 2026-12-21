@@ -124,8 +124,9 @@ recuperación de contraseña. No se envía nada a Internet.
    **Mis lugares.** Con una cuenta verificada, el enlace **Mis lugares** del
    mapa abre la lista. **Nuevo lugar** permite elegir el punto en un mini-mapa,
    añadir hasta 10 fotos y guardar. Desde la ficha de un POI, **Guardar lugar**
-   abre el formulario con los datos ya rellenados. Los lugares favoritos se ven
-   en dorado en el mapa.
+   abre el formulario con los datos ya rellenados. En **Mis marcadores** puedes
+   crear marcadores propios con nombre, icono o imagen y usarlos en tus lugares.
+   Los lugares favoritos se ven en dorado en el mapa.
 
    **Rutas.** El botón **Ruta** abre el planificador. Busca un origen y un
    destino con autocompletado, o pulsa el **pin** de cada campo y **marca el
@@ -188,13 +189,14 @@ recuperación de contraseña. No se envía nada a Internet.
    **Rutas sin conexión.** En **Ajustes → Rutas sin conexión** descarga el
    paquete de Valhalla de cada región (Colorado, Baja California Sur, Ciudad de
    México, Jalisco y Nuevo León). Cada paquete se guarda en el dispositivo y se
-   verifica con SHA-256. Cuando el origen y el destino caen dentro de una región
-   instalada, la ruta se calcula en el dispositivo: en web con
-   `@adret-maps/valhalla-wasm` en un Web Worker y en Android con
-   `valhalla-mobile`. Sin paquete instalado o si el motor local falla se usa
-   Valhalla online; sin conexión y sin cobertura se muestra un aviso para
-   descargar el paquete de la zona. Sin red se respeta el orden manual de las
-   paradas.
+   verifica con SHA-256. Con conexión la ruta se calcula siempre con Valhalla
+   online para usar el grafo más reciente. Sin conexión, cuando el origen y el
+   destino caen dentro de una región instalada, la ruta se calcula en el
+   dispositivo: en web con `@adret-maps/valhalla-wasm` en un Web Worker y en
+   Android con `valhalla-mobile`; si el servidor no responde, el paquete
+   instalado también sirve de respaldo. Sin paquete instalado y sin conexión se
+   muestra un aviso para descargar el paquete de la zona. Sin red se respeta el
+   orden manual de las paradas.
 
    **Datos sin conexión.** Los lugares creados sin internet se guardan en el
    dispositivo y se suben al reconectar. Las fotos añadidas a un lugar existente
@@ -339,8 +341,8 @@ recuperación de contraseña. No se envía nada a Internet.
    pnpm db:rls-test
    ```
 
-   `db:check` debe mostrar **22 tablas**, **12 categorías**, **4 ajustes**,
-   **6 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **187
+   `db:check` debe mostrar **22 tablas**, **12 categorías**, **5 ajustes**,
+   **7 buckets** y **RLS activo**. `db:rls-test` debe pasar sus **206
    comprobaciones** de seguridad y Storage. En Studio → Table Editor deben
    aparecer todas las tablas.
 
@@ -528,6 +530,8 @@ pnpm db:check
 | `0038_marker_car_presets.sql` | Añade los presets `car_blue_coupe`, `car_red_coupe` y `suv_blue` al enum `marker_preset`. |
 | `0039_marker_bike_moto_presets.sql` | Añade los presets `bike_basket`, `bike_green`, `bike_black`, `moto_white`, `scooter_yellow` y `scooter_blue`. |
 | `0040_map_marker_size.sql` | `user_settings.map_marker_size` (0.5–2.0, por defecto 1.0) para el tamaño de los marcadores de lugares. |
+| `0047_personal_place_markers.sql` | Marcadores personales en `poi_categories` (`user_id`, `image_path`, slug `personal-*`), RLS de aislamiento y exportación con `place_markers`. |
+| `0048_track_waypoints.sql` | Puntos marcados (`waypoints`) en `tracks` y su inclusión en la exportación de datos. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -582,7 +586,7 @@ pnpm db:rls-test
 ```
 
 `db:check` debe mostrar **22 tablas**, **RLS activo en las 22**, **12
-categorías**, **4 ajustes**, **6 buckets** y **26 políticas de Storage**. En
+categorías**, **5 ajustes**, **7 buckets** y **27 políticas de Storage**. En
 Studio → **Table Editor** deben aparecer las tablas. También verás
 `schema_migrations`: es la libreta interna del sistema de migraciones.
 
@@ -592,13 +596,16 @@ fotos privadas no se filtran, que las fotos públicas aprobadas sí se comparten
 que tres reportes sin resolver marcan la foto como `flagged`, que una foto
 `flagged` deja de ser pública, que el rechazo crea un aviso, que `place-photos`
 rechaza más de 2 MB, que `markers` rechaza texto, que A puede descargar su
-marcador y B no, que `user-exports` bloquea a las 24 horas, que el perfil de
+marcador y B no, que A crea un marcador personal con su imagen y B no lo lee,
+edita ni borra, que un marcador personal exige slug `personal-*` y una ruta de
+imagen en la carpeta de su dueño, que al eliminarlo sus lugares quedan sin
+marcador, que `user-exports` bloquea a las 24 horas, que el perfil de
 vehículo es privado, que los ajustes de vista de maniobra también lo son, que
 la escala del marcador está entre 0.5 y 2.0, que las zonas privadas de mapas
 solo las ve su dueño, que las descargas sin conexión están aisladas por
 usuario, que los avisos y preferencias son privados y que la función de push
 respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
-**187 comprobaciones**.
+**206 comprobaciones**.
 
 ---
 
@@ -614,6 +621,7 @@ respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
 | `/legal/:type` | Todo el mundo | Términos, privacidad, cookies y aviso legal, con historial de versiones. |
 | `/navigate` | Sesión de navegación | Navegación guiada y vista de maniobra. |
 | `/places` | Cuenta verificada | Lista de lugares guardados, favoritos y pendientes de subir. |
+| `/places/markers` | Cuenta verificada | Marcadores personales con icono o imagen para los lugares guardados. |
 | `/places/new` | Cuenta verificada | Crear un lugar con mini-mapa y fotos. |
 | `/places/:id` | Dueño del lugar | Detalle, galería, edición y borrado. |
 | `/places/:id/edit` | Dueño del lugar | Editar los datos del lugar. |
@@ -674,8 +682,9 @@ respeta categoría, silencio e interruptor general. Al terminar borra todo. Son
 - El **usuario** es único y privado. Se guarda en minúsculas, con 3 a 24
   caracteres, números o guion bajo. El avatar se recorta a **400 × 400** y se
   guarda como JPEG.
-- **Exportar mis datos** genera un ZIP con perfil, ajustes, lugares, fotos,
-  recorridos y aceptaciones legales. La descarga vence a las **24 horas**.
+- **Exportar mis datos** genera un ZIP con perfil, ajustes, lugares, marcadores
+  personales (con sus imágenes en `marcadores/`), fotos, recorridos y
+  aceptaciones legales. La descarga vence a las **24 horas**.
 - **Eliminar mi cuenta** pide escribir `ELIMINAR` y una confirmación final.
   Borra la cuenta, sus datos y sus archivos; deja una auditoría con el correo
   hasheado y la fecha de aceptación de ToS si existe.
@@ -758,9 +767,10 @@ Además, la app puede calcular rutas sin conexión con **paquetes Valhalla por
 región** descargados desde `/route-packs/catalog.json` (ver
 `DESPLIEGUE.md`). En web el paquete de teselas se guarda en OPFS y se ejecuta
 con `@adret-maps/valhalla-wasm` en un Web Worker; en Android se descarga el
-`.tar.zst`, se verifica SHA-256 y se ejecuta con `valhalla-mobile`. Si no hay
-paquete instalado o el motor local falla, se usa el Valhalla online cuando hay
-conexión.
+`.tar.zst`, se verifica SHA-256 y se ejecuta con `valhalla-mobile`. Con
+conexión se prioriza el Valhalla online para usar siempre los datos más
+recientes; el paquete local se usa sin conexión y como respaldo si el servidor
+no responde.
 
 **Qué se puede pedir.** El cliente compartido
 `packages/shared/src/routing/valhalla.ts` expone:
@@ -1089,13 +1099,31 @@ disponible. Editar o borrar un lugar ya sincronizado requiere conexión en esta
 fase. En simple: es una mochila local del navegador que se vacía sola cuando
 vuelve internet.
 
+**Marcadores personales.** En `/places/markers` (también en **Mis
+marcadores** de `/places` y de la navegación de Ajustes) cada cuenta crea hasta
+50 marcadores propios con nombre, icono integrado y, opcionalmente, una imagen
+PNG o WebP de 64–1024 px y máximo 2 MB. La imagen se prepara como PNG 256×256
+centrado sobre fondo transparente, sustituye al icono y se guarda en el bucket
+privado `markers` con la ruta
+`{user_id}/place-markers/{category_id}-{uuid}.png`. Se cachea en IndexedDB para
+seguir viéndose sin conexión. Los marcadores viven en `poi_categories` con
+`user_id` y slug `personal-*`; al guardar o editar un lugar se eligen en un
+selector agrupado entre **Categorías generales** y **Mis marcadores**, donde
+también se pueden crear sin salir del formulario. Al eliminar un marcador se
+avisa cuántos lugares lo usan y esos lugares quedan sin marcador
+(`ON DELETE SET NULL`) y vuelven al icono genérico. La exportación incluye
+`place_markers` y sus imágenes en `marcadores/`.
+
 **Marcadores guardados.** El mapa muestra los lugares guardados: dorado con
 estrella para favoritos, navy con marcador para el resto y un marcador punteado
-para los que aún no se han subido. Su tamaño sigue el ajuste **Tamaño de
-marcadores** de **Ajustes → Mapa** (0.5×–2.0×), igual que los POI, su anillo de
-selección y los grupos; se dibujan desde imágenes al doble de resolución para
-que no pixelen. Al crearlos, editarlos o borrarlos, la consulta de TanStack
-Query se invalida y el mapa se actualiza sin recargar.
+para los que aún no se han subido. Si el lugar tiene categoría o marcador
+personal, usa su icono o su imagen recortada en círculo; si no, cae al icono
+genérico. Se conservan los estilos de favorito y pendiente y los colores del
+perfil activo. Su tamaño sigue el ajuste **Tamaño de marcadores** de **Ajustes →
+Mapa** (0.5×–2.0×), igual que los POI, su anillo de selección y los grupos; se
+dibujan desde imágenes al doble de resolución para que no pixelen. Al
+crearlos, editarlos o borrarlos, la consulta de TanStack Query se invalida y el
+mapa se actualiza sin recargar.
 
 **Overpass sin clave.** La app prueba primero **VK Maps Overpass** y luego la
 instancia principal de FOSSGIS. Si quieres usar otro servidor, define
@@ -1490,6 +1518,8 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   de 200/1000 m, el diseño automático, los carriles, la duración y los túneles
   activos. Para el marcador prueba la limpieza de ajustes, los límites de
   escala, los tipos PNG/WebP, la caché de localStorage y el Blob en IndexedDB.
+  Para los marcadores personales prueba la ruta privada de la imagen y los
+  iconos de lugares guardados con categoría, variantes y colores del perfil.
   Para la voz prueba los límites de volumen/velocidad, la selección de voz por
   idioma, los prefijos de 1 km/300 m/ahora y las etapas de anuncio. Para los
   mapas sin conexión prueba la conversión bbox→teselas, la estimación de tamaño,
@@ -1509,7 +1539,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   descarte y las ventanas de fechas; para versiones prueba la comparación
   numérica, las betas y el umbral de actualización; para legal prueba la
   selección de la versión vigente y los documentos pendientes de aceptar. Son
-  **181 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
+  **260 pruebas**. Las **5 pruebas en vivo** de Valhalla se saltan si no está
   encendido; se ejecutan con `pnpm routing:test`.
 - **Playwright** abre la app y el panel en un navegador de verdad y comprueba la
   primera elección de idioma, el cambio español/inglés sin recargar, el mapa y
@@ -1533,7 +1563,10 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   borrado suave, reporta la otra y borra el lugar verificando la limpieza. También
   prueba el guardado sin internet, la sincronización al volver y la protección
   para invitados. También comprueba los estados de moderación del dueño y los
-  motivos nuevos de reporte. Para el planificador simula Nominatim y Valhalla y
+  motivos nuevos de reporte. Para los marcadores personales crea uno con imagen,
+  lo usa en un lugar, verifica su icono personalizado en el mapa, lo edita y lo
+  elimina con el aviso de lugares afectados; también valida la imagen y la
+  creación desde el formulario. Para el planificador simula Nominatim y Valhalla y
   comprueba que la ruta a pie se dibuja en verde, que se puede marcar el origen
   en el mapa, que añadir una parada recalcula, que **Evitar peajes** cambia la
   petición y que las pestañas de alternativas cambian el resumen. Para la
@@ -1579,7 +1612,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   camión, comprueba las medidas enviadas, que la altura cambia la ruta y que el
   ebici avisa sin bloquear. También recorre el shell de Ajustes en escritorio y
   móvil, guarda rendimiento, accesibilidad y privacidad, y comprueba que el
-  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. También comprueba el acceso restringido del panel, las métricas, la búsqueda y el detalle de usuarios, Premium y roles, la auditoría con filtros, el borrado en cascada, la publicación legal con re-aceptación, el editor Markdown, la publicación de versiones, la cola de moderación, los tickets, el baneo temporal, el formulario de soporte con adjunto y el prompt de instalación PWA y los accesos a ruta desde un lugar o un punto marcado, con el origen en la ubicación actual. Son **73 pruebas E2E**. Para
+  almacenamiento suma fotos y descargas reales, y que un recorrido con altitud muestra trazado y gráfico, además del round-trip GPX. También comprueba el acceso restringido del panel, las métricas, la búsqueda y el detalle de usuarios, Premium y roles, la auditoría con filtros, el borrado en cascada, la publicación legal con re-aceptación, el editor Markdown, la publicación de versiones, la cola de moderación, los tickets, el baneo temporal, el formulario de soporte con adjunto y el prompt de instalación PWA y los accesos a ruta desde un lugar o un punto marcado, con el origen en la ubicación actual. Son **86 pruebas E2E**. Para
   ejecutarlas deben estar
   encendidos Supabase, Mailhog, `mail-templates` y `functions`, y el equipo
   necesita internet para los tiles. En simple: es como si una persona abriera
@@ -1624,7 +1657,11 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   restaura `current_version`. Para legal comprueba que los invitados pueden leer
   el historial, que el navegador no puede escribir aceptaciones, que
   `accept-legal` guarda un hash de IP, que una versión nueva conserva la
-  aceptación anterior y que B no lee las aceptaciones de A. Para el panel
+  aceptación anterior y que B no lee las aceptaciones de A. Para los marcadores
+  personales comprueba que A crea, lee, edita y elimina los suyos, que B y el
+  admin no pueden leerlos ni cambiarlos, que el slug debe ser `personal-*`, que
+  la imagen debe vivir en la carpeta del dueño, que la imagen es privada y que
+  al borrar el marcador sus lugares quedan sin categoría. Para el panel
   comprueba que una cuenta normal no puede leer métricas, usuarios, detalle ni
   auditoría, que un admin activa Premium y queda auditado, que no puede cambiar
   roles ni por REST ni por RPC, que un super-admin promueve y degrada, que no
@@ -1639,7 +1676,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   REST pero sí por la RPC de soporte, que el navegador no puede insertar tickets
   directamente, que el bucket `_support` queda privado y que resolver un ticket
   crea un aviso. También valida el baneo temporal o permanente y su reversión.
-  Son **187 comprobaciones**. Limpia todo al terminar.
+  Son **206 comprobaciones**. Limpia todo al terminar.
 - **TypeScript** revisa que los datos tengan el tipo correcto.
 - **Zod** revisa los datos en tiempo de ejecución.
 

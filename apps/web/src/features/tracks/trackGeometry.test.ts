@@ -5,9 +5,11 @@ import {
   gradePercent,
   normalizeTrackPoints,
   parseElevationProfile,
+  parseWaypoints,
   slopeLevel,
   trackDistanceM,
   trackEwkt,
+  trackRouteStops,
 } from './trackGeometry'
 import type { TrackElevationPoint } from './types'
 
@@ -86,6 +88,45 @@ describe('geometría de recorridos', () => {
     expect(slopeLevel(-7.9)).toBe('moderate')
     expect(slopeLevel(8)).toBe('steep')
     expect(slopeLevel(null)).toBe('unknown')
+  })
+
+  it('normaliza waypoints y calcula paradas reutilizables', () => {
+    expect(
+      parseWaypoints([
+        { lat: 24.1, lng: -110.3, label: '  Mirador  ' },
+        { lat: 95, lng: -110.3 },
+        { lat: 24.2, lng: -110.4, label: '' },
+      ]),
+    ).toEqual([
+      { lat: 24.1, lng: -110.3, label: 'Mirador' },
+      { lat: 24.2, lng: -110.4 },
+    ])
+
+    const stops = trackRouteStops(
+      {
+        points: [
+          [-110.3, 24.1],
+          [-110.31, 24.11],
+          [-110.32, 24.12],
+          [-110.33, 24.13],
+          [-110.34, 24.14],
+        ],
+        waypoints: [
+          { lat: 24.1, lng: -110.3, label: 'Inicio' },
+          { lat: 24.11, lng: -110.31, label: 'Uno' },
+          { lat: 24.12, lng: -110.32, label: 'Dos' },
+          { lat: 24.13, lng: -110.33, label: 'Tres' },
+          { lat: 24.14, lng: -110.34, label: 'Fin' },
+        ],
+      },
+      2,
+    )
+    expect(stops?.origin).toEqual({ lat: 24.1, lng: -110.3, label: null })
+    expect(stops?.destination).toEqual({ lat: 24.14, lng: -110.34, label: null })
+    expect(stops?.stops).toEqual([
+      { lat: 24.11, lng: -110.31, label: 'Uno' },
+      { lat: 24.13, lng: -110.33, label: 'Tres' },
+    ])
   })
 
   it('normaliza el trazado dentro del viewBox', () => {

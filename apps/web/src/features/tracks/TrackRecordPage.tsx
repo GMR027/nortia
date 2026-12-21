@@ -1,25 +1,31 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
+  BookmarkPlus,
   Clock3,
   MapPin,
   Mountain,
   Navigation,
   Pause,
   Play,
+  RotateCcw,
   Square,
+  Trash2,
+  X,
 } from 'lucide-react'
 import { useLocale } from '@nortia/shared/i18n'
+import { ConfirmDialog } from '../places/ConfirmDialog'
 import { useOfflinePlaces } from '../places/OfflinePlacesContext'
 import { BrandLogo } from '../../components/BrandLogo'
 import { formatDistance } from '../routing/format'
 import { TRACK_MODES } from './api'
 import { useTrackRecorder } from './useTrackRecorder'
 import { useWakeLock } from './useWakeLock'
-import type { TrackMode } from './types'
+import type { TrackDraft, TrackMode } from './types'
 
 const KEEP_AWAKE_KEY = 'nortia.tracks.keepAwake'
+const DRAFT_INTERVAL_MS = 5_000
 
 const primaryButtonClass =
   'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-mercedes-accent px-5 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60'
@@ -56,7 +62,8 @@ export function TrackRecordPage() {
   const { t } = useTranslation(['tracks', 'common', 'auth'])
   const { locale } = useLocale()
   const navigate = useNavigate()
-  const { saveTrack } = useOfflinePlaces()
+  const { saveTrack, saveTrackDraft, clearTrackDraft, trackDraft } =
+    useOfflinePlaces()
   const recorder = useTrackRecorder()
   const [name, setName] = useState('')
   const [mode, setMode] = useState<TrackMode>('walk')
@@ -64,6 +71,10 @@ export function TrackRecordPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [waypointLabel, setWaypointLabel] = useState('')
+  const [confirmDiscard, setConfirmDiscard] = useState<
+    'active' | 'draft' | null
+  >(null)
   const wakeState = useWakeLock(
     keepAwake,
     recorder.status === 'recording',
@@ -96,9 +107,72 @@ export function TrackRecordPage() {
       document.removeEventListener('visibilitychange', onVisibility)
   }, [pauseRecording, recorder.status, t])
 
+  // Borrador recuperable: se guarda cada pocos segundos y al pausar, marcar
+  // puntos o salir de la pantalla.
+  const draftSnapshotRef = useRef<Omit<TrackDraft, 'userId' | 'updatedAt'> | null>(
+    null,
+  )
+  const suppressPersistRef = useRef(false)
+  draftSnapshotRef.current =
+    active && recorder.startedAt
+      ? {
+          name,
+          mode,
+          status: recorder.paused ? 'paused' : 'recording',
+          startedAt: recorder.startedAt,
+          elapsedS: recorder.elapsedS,
+          distanceM: recorder.distanceM,
+          points: recorder.points,
+          elevationProfile: recorder.profile,
+          waypoints: recorder.waypoints,
+        }
+      : null
+
+  useEffect(() => {
+    if (!active) return
+
+    const persist = () => {
+      if (suppressPersistRef.current) return
+      const snapshot = draftSnapshotRef.current
+      if (snapshot && snapshot.points.length > 0) {
+        void saveTrackDraft(snapshot)
+      }
+    }
+
+    persist()
+    const timer = window.setInterval(persist, DRAFT_INTERVAL_MS)
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') persist()
+    }
+    document.addEventListener('visibilitychange', onHidden)
+
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onHidden)
+      persist()
+    }
+  }, [active, saveTrackDraft])
+
+  useEffect(() => {
+    if (!active || suppressPersistRef.current) return
+    const snapshot = draftSnapshotRef.current
+    if (snapshot && snapshot.points.length > 0) {
+      void saveTrackDraft(snapshot)
+    }
+  }, [active, recorder.status, recorder.waypoints, saveTrackDraft])
+
+  useEffect(() => {
+    if (trackDraft) {
+      setName((current) => current || trackDraft.name)
+      setMode(trackDraft.mode)
+    }
+  }, [trackDraft])
+
   const start = () => {
     setError(null)
     setNotice(null)
+    suppressPersistRef.current = false
+    if (trackDraft) void clearTrackDraft()
     if (!name.trim()) {
       setName(
         `${t('tracks:defaultName')} ${new Date().toLocaleDateString(locale)}`,
@@ -107,12 +181,27 @@ export function TrackRecordPage() {
     recorder.start()
   }
 
+  const restoreDraft = () => {
+    if (!trackDraft) return
+    suppressPersistRef.current = false
+    setError(null)
+    setNotice(t('tracks:draftRestored'))
+    setName(trackDraft.name)
+    setMode(trackDraft.mode)
+    recorder.restoreDraft(trackDraft)
+  }
+
   const stop = async () => {
     setError(null)
     setNotice(null)
+    const snapshot = draftSnapshotRef.current
+    suppressPersistRef.current = true
     const recorded = recorder.stop()
 
     if (!recorded) {
+      if (snapshot && snapshot.points.length > 0) {
+        await saveTrackDraft(snapshot)
+      }
       setError(t('tracks:needPoints'))
       return
     }
@@ -123,10 +212,40 @@ export function TrackRecordPage() {
       await saveTrack(name, mode, recorded)
       navigate('/tracks', { replace: true })
     } catch {
+      if (snapshot && snapshot.points.length > 0) {
+        await saveTrackDraft(snapshot)
+      }
       setError(t('tracks:locationUnavailable'))
     } finally {
       setSaving(false)
     }
+  }
+
+  const markPoint = () => {
+    setError(null)
+    const waypoint = recorder.markWaypoint(waypointLabel)
+    if (!waypoint) {
+      setNotice(t('tracks:waypointNeedsFix'))
+      return
+    }
+    setWaypointLabel('')
+    setNotice(t('tracks:pointMarked'))
+  }
+
+  const discardActive = () => {
+    suppressPersistRef.current = true
+    recorder.cancel()
+    void clearTrackDraft()
+    setNotice(null)
+    setError(null)
+    setConfirmDiscard(null)
+  }
+
+  const discardDraft = () => {
+    void clearTrackDraft()
+    setNotice(null)
+    setError(null)
+    setConfirmDiscard(null)
   }
 
   const recorderError = recorder.error
@@ -187,6 +306,57 @@ export function TrackRecordPage() {
             >
               {notice}
             </p>
+          ) : null}
+
+          {!active && trackDraft ? (
+            <section
+              data-testid="track-draft-card"
+              className="rounded-2xl border border-warning/40 bg-map-elevated p-5 shadow-panel sm:p-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-title font-semibold">
+                    {t('tracks:draftTitle')}
+                  </h2>
+                  <p className="mt-1 text-base leading-relaxed text-map-muted">
+                    {t('tracks:draftBody')}
+                  </p>
+                </div>
+                <RotateCcw
+                  aria-hidden="true"
+                  size={22}
+                  className="text-warning"
+                />
+              </div>
+              <p className="mt-3 text-base font-semibold">
+                {trackDraft.name || t('tracks:defaultName')}
+              </p>
+              <p className="mt-1 text-sm text-map-muted">
+                {t(`tracks:${modeKey(trackDraft.mode)}`)} ·{' '}
+                {formatDistance(trackDraft.distanceM).value}{' '}
+                {formatDistance(trackDraft.distanceM).unit} ·{' '}
+                {clock(trackDraft.elapsedS)} · {t('tracks:points')}:{' '}
+                {trackDraft.points.length}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={restoreDraft}
+                  className={primaryButtonClass}
+                >
+                  <RotateCcw aria-hidden="true" size={18} />
+                  {t('tracks:restoreDraft')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDiscard('draft')}
+                  className={secondaryButtonClass}
+                >
+                  <Trash2 aria-hidden="true" size={18} />
+                  {t('tracks:discardDraft')}
+                </button>
+              </div>
+            </section>
           ) : null}
 
           {!active ? (
@@ -343,6 +513,74 @@ export function TrackRecordPage() {
                 {wakeMessage}
               </p>
 
+              <div className="mt-5 rounded-xl border border-map-border bg-map-primary p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-semibold">
+                    {t('tracks:waypointsTitle')}
+                  </h3>
+                  <span className="text-sm text-map-muted">
+                    {recorder.waypoints.length}
+                  </span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-end gap-2">
+                  <label className="min-w-[12rem] flex-1">
+                    <span className="sr-only">
+                      {t('tracks:pointLabel')}
+                    </span>
+                    <input
+                      type="text"
+                      value={waypointLabel}
+                      onChange={(event) =>
+                        setWaypointLabel(event.target.value.slice(0, 120))
+                      }
+                      placeholder={t('tracks:pointLabelPlaceholder')}
+                      maxLength={120}
+                      className="min-h-11 w-full rounded-lg border border-map-border bg-map-elevated px-3 text-base text-map-text placeholder:text-map-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={markPoint}
+                    disabled={recorder.points.length === 0}
+                    data-testid="mark-waypoint"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-map-border bg-map-elevated px-3 text-sm font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <BookmarkPlus aria-hidden="true" size={17} />
+                    {t('tracks:markPoint')}
+                  </button>
+                </div>
+                {recorder.waypoints.length > 0 ? (
+                  <ul className="mt-3 grid gap-2">
+                    {recorder.waypoints.map((waypoint, index) => (
+                      <li
+                        key={`${waypoint.lat}-${waypoint.lng}-${index}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-map-border bg-map-elevated px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold">
+                            {waypoint.label ||
+                              t('tracks:waypointNumber', { number: index + 1 })}
+                          </p>
+                          <p className="text-xs text-map-muted">
+                            {waypoint.lat.toFixed(5)},{' '}
+                            {waypoint.lng.toFixed(5)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => recorder.removeWaypoint(index)}
+                          aria-label={t('tracks:removePoint')}
+                          title={t('tracks:removePoint')}
+                          className="grid size-10 shrink-0 place-items-center rounded-lg text-map-muted transition-colors hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                        >
+                          <X aria-hidden="true" size={17} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+
               <div className="mt-5 flex flex-wrap gap-3">
                 {recorder.paused ? (
                   <button
@@ -372,6 +610,15 @@ export function TrackRecordPage() {
                   <Square aria-hidden="true" size={17} />
                   {saving ? t('tracks:saving') : t('tracks:stop')}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDiscard('active')}
+                  disabled={saving}
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-danger/50 px-4 text-base font-semibold text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Trash2 aria-hidden="true" size={17} />
+                  {t('tracks:discardDraft')}
+                </button>
               </div>
             </section>
           )}
@@ -381,6 +628,19 @@ export function TrackRecordPage() {
           </p>
         </div>
       </div>
+
+      {confirmDiscard ? (
+        <ConfirmDialog
+          title={t('tracks:discardTitle')}
+          body={t('tracks:discardBody')}
+          confirmLabel={t('tracks:discardConfirm')}
+          cancelLabel={t('common:cancel')}
+          onConfirm={
+            confirmDiscard === 'active' ? discardActive : discardDraft
+          }
+          onClose={() => setConfirmDiscard(null)}
+        />
+      ) : null}
     </main>
   )
 }

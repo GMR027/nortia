@@ -2,8 +2,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FullPageLoading } from '../../components/FullPageLoading'
 import { BrandLogo } from '../../components/BrandLogo'
-import { FALLBACK_POI_CATEGORIES, usePOICategories } from '../pois/categories'
 import { SavedPlaceForm } from './SavedPlaceForm'
+import { usePlaceCategories } from './markerCategories'
 import { useSavedPlace } from './hooks'
 
 function numberParam(value: string | null): number | null {
@@ -18,8 +18,7 @@ export function PlaceFormPage() {
   const [searchParams] = useSearchParams()
   const isEdit = Boolean(id)
   const placeQuery = useSavedPlace(isEdit ? id : undefined)
-  const categoriesQuery = usePOICategories()
-  const categories = categoriesQuery.data ?? FALLBACK_POI_CATEGORIES
+  const { categories } = usePlaceCategories()
 
   const latitude = numberParam(searchParams.get('lat'))
   const longitude = numberParam(searchParams.get('lng'))

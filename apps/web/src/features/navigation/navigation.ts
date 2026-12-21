@@ -88,8 +88,25 @@ export type NavigationProgress = {
   currentStreet?: string
   remainingDistance: number
   remainingTime: number
+  distanceToDestination: number
   eta: Date
   arrived: boolean
+}
+
+export const ARRIVAL_BASE_RADIUS_M = 25
+export const ARRIVAL_MAX_RADIUS_M = 75
+
+/**
+ * Radio para considerar que llegamos al destino. Parte de 25 m y crece con
+ * la precisión del GPS, con un tope para no marcar llegadas antes de tiempo.
+ */
+export function arrivalThreshold(accuracy = 0): number {
+  const safeAccuracy =
+    Number.isFinite(accuracy) && accuracy > 0 ? accuracy : 0
+  return Math.min(
+    ARRIVAL_MAX_RADIUS_M,
+    Math.max(ARRIVAL_BASE_RADIUS_M, safeAccuracy * 1.5),
+  )
 }
 
 function toLatLng([lng, lat]: LngLat): LatLng {
@@ -261,6 +278,7 @@ export function getNavigationProgress(
   position: LatLng,
   heading: number | null,
   now = Date.now(),
+  accuracy = 0,
 ): NavigationProgress {
   const segment = nearestSegment(route, position)
   const from = route.cumulative[segment.index] ?? 0
@@ -283,6 +301,18 @@ export function getNavigationProgress(
     ) ?? null
 
   const remainingDistance = Math.max(0, route.totalDistance - distanceAlong)
+  const destination = toLatLng(route.coordinates[route.coordinates.length - 1])
+  const distanceToDestination = distanceMeters(position, destination)
+  const arrivalRadius = arrivalThreshold(accuracy)
+  const progressRatio =
+    route.totalDistance > 0 ? distanceAlong / route.totalDistance : 1
+  // Evita marcar llegada si la ruta pasa cerca del destino a mitad del camino.
+  const nearRouteEnd =
+    remainingDistance <= arrivalRadius * 2 || progressRatio >= 0.98
+  const arrived =
+    (distanceToDestination <= arrivalRadius && nearRouteEnd) ||
+    (remainingDistance <= arrivalRadius &&
+      segment.distance <= arrivalRadius)
   const distanceToNext = nextManeuver
     ? Math.max(0, nextManeuver.beginDistance - distanceAlong)
     : remainingDistance
@@ -332,9 +362,22 @@ export function getNavigationProgress(
       : {}),
     remainingDistance,
     remainingTime,
+    distanceToDestination,
     eta: new Date(now + remainingTime * 1000),
-    arrived: remainingDistance <= 20,
+    arrived,
   }
+}
+
+/** Coordenada final del viaje, usando la geometría o la última parada. */
+export function tripDestination(trip: ValhallaTrip): LatLng | null {
+  for (let index = trip.legs.length - 1; index >= 0; index -= 1) {
+    const coordinates = decodeValhallaShape(trip.legs[index].shape)
+    const last = coordinates[coordinates.length - 1]
+    if (last) return toLatLng(last)
+  }
+
+  const location = trip.locations?.[trip.locations.length - 1]
+  return location ? { lat: location.lat, lng: location.lon } : null
 }
 
 /** Cada cuánto se comprueba el desvío durante la navegación. */

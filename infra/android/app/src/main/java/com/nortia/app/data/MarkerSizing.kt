@@ -16,6 +16,7 @@ object MarkerSizing {
     private const val VEHICLE_MARKER_BASE_ICON_SIZE = 0.34f
     private const val POI_MARKER_BASE_ICON_SIZE = 0.66f
     private const val SAVED_PLACE_BASE_RADIUS = 7f
+    private const val SAVED_PLACE_BASE_ICON_SIZE = 0.72f
 
     fun normalizeMarkerScale(value: Float): Float =
         normalize(value, MARKER_SCALE_MIN, MARKER_SCALE_MAX, 1.0f)
@@ -36,10 +37,15 @@ object MarkerSizing {
         (POI_MARKER_BASE_ICON_SIZE * normalizeMapMarkerSize(mapMarkerSize))
             .coerceIn(0.33f, 1.32f)
 
-    /** Radio de los círculos de lugares guardados en el mapa. */
+    /** Radio de los círculos de lugares guardados en el mapa (estilo anterior). */
     fun savedPlaceRadius(mapMarkerSize: Float): Float =
         (SAVED_PLACE_BASE_RADIUS * normalizeMapMarkerSize(mapMarkerSize))
             .coerceIn(3.5f, 14f)
+
+    /** Tamaño de icono de los marcadores simbólicos de lugares guardados. */
+    fun savedPlaceIconSize(mapMarkerSize: Float): Float =
+        (SAVED_PLACE_BASE_ICON_SIZE * normalizeMapMarkerSize(mapMarkerSize))
+            .coerceIn(0.36f, 1.44f)
 
     private fun normalize(value: Float, min: Float, max: Float, fallback: Float): Float {
         if (!value.isFinite()) return fallback

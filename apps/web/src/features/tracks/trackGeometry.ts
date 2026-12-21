@@ -1,6 +1,10 @@
 import { lineString } from '@turf/helpers'
 import length from '@turf/length'
-import type { TrackElevationPoint } from './types'
+import { distanceMeters } from '../navigation/geo'
+import type {
+  TrackElevationPoint,
+  TrackWaypoint,
+} from './types'
 
 export type ElevationSample = {
   lng: number
@@ -13,7 +17,9 @@ export type ElevationSample = {
 export type SlopeLevel = 'flat' | 'moderate' | 'steep' | 'unknown'
 
 const MAX_PROFILE_POINTS = 100_000
+const MAX_WAYPOINTS = 500
 const ASCENT_THRESHOLD_M = 2
+const WAYPOINT_ENDPOINT_TOLERANCE_M = 25
 
 export function buildElevationProfile(
   samples: ElevationSample[],
@@ -72,6 +78,178 @@ export function parseElevationProfile(value: unknown): TrackElevationPoint[] {
       return point
     })
     .filter((item): item is TrackElevationPoint => item !== null)
+}
+
+export function parseWaypoints(value: unknown): TrackWaypoint[] {
+  if (!Array.isArray(value)) return []
+
+  return value
+    .slice(0, MAX_WAYPOINTS)
+    .map((item): TrackWaypoint | null => {
+      if (!item || typeof item !== 'object') return null
+      const row = item as Record<string, unknown>
+      const lat = Number(row.lat)
+      const lng = Number(row.lng)
+      if (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng) ||
+        lat < -90 ||
+        lat > 90 ||
+        lng < -180 ||
+        lng > 180
+      ) {
+        return null
+      }
+
+      const waypoint: TrackWaypoint = { lat, lng }
+      if (typeof row.label === 'string' && row.label.trim()) {
+        waypoint.label = row.label.trim().slice(0, 120)
+      }
+      if (
+        typeof row.recordedAt === 'string' &&
+        !Number.isNaN(new Date(row.recordedAt).getTime())
+      ) {
+        waypoint.recordedAt = row.recordedAt
+      }
+      return waypoint
+    })
+    .filter((item): item is TrackWaypoint => item !== null)
+}
+
+export type TrackGeometrySource = {
+  points?: Array<[number, number]>
+  elevationProfile?: TrackElevationPoint[] | null
+  elevation_profile?: TrackElevationPoint[] | null
+  waypoints?: TrackWaypoint[] | null
+}
+
+/** Puntos [lng, lat] del trazado, con el perfil como alternativa sin conexión. */
+export function trackPointsFromTrack(
+  track: TrackGeometrySource | null | undefined,
+): Array<[number, number]> {
+  if (!track) return []
+
+  const profile = track.elevationProfile?.length
+    ? track.elevationProfile
+    : parseElevationProfile(track.elevation_profile)
+  if (profile.length >= 2) {
+    return profile.map((point) => [point.lng, point.lat])
+  }
+
+  const points = Array.isArray(track.points) ? track.points : []
+  const validPoints = points.filter(
+    (point) =>
+      Array.isArray(point) &&
+      Number.isFinite(point[0]) &&
+      Number.isFinite(point[1]),
+  )
+  if (validPoints.length >= 2) return validPoints
+
+  return (track.waypoints ?? []).map((point) => [point.lng, point.lat])
+}
+
+export function trackWaypointsFromTrack(
+  track: TrackGeometrySource | null | undefined,
+): TrackWaypoint[] {
+  return parseWaypoints(track?.waypoints)
+}
+
+export type TrackBounds = {
+  minLng: number
+  minLat: number
+  maxLng: number
+  maxLat: number
+}
+
+export function trackBounds(
+  points: Array<[number, number]>,
+): TrackBounds | null {
+  if (points.length === 0) return null
+
+  let minLng = Infinity
+  let minLat = Infinity
+  let maxLng = -Infinity
+  let maxLat = -Infinity
+  for (const [lng, lat] of points) {
+    if (lng < minLng) minLng = lng
+    if (lng > maxLng) maxLng = lng
+    if (lat < minLat) minLat = lat
+    if (lat > maxLat) maxLat = lat
+  }
+
+  return { minLng, minLat, maxLng, maxLat }
+}
+
+export type TrackRouteWaypoint = {
+  lat: number
+  lng: number
+  label: string | null
+}
+
+export type TrackRouteStops = {
+  origin: TrackRouteWaypoint
+  destination: TrackRouteWaypoint
+  stops: TrackRouteWaypoint[]
+}
+
+/**
+ * Prepara las paradas reutilizables de un recorrido: inicio, puntos
+ * marcados (hasta `maxStops`, repartidos de forma uniforme) y fin.
+ */
+export function trackRouteStops(
+  track: TrackGeometrySource | null | undefined,
+  maxStops = 3,
+): TrackRouteStops | null {
+  const points = trackPointsFromTrack(track)
+  if (points.length < 2) return null
+
+  const [firstLng, firstLat] = points[0]
+  const [lastLng, lastLat] = points[points.length - 1]
+  const origin = { lat: firstLat, lng: firstLng, label: null as string | null }
+  const destination = {
+    lat: lastLat,
+    lng: lastLng,
+    label: null as string | null,
+  }
+
+  const waypoints = trackWaypointsFromTrack(track).filter((waypoint) => {
+    const nearStart =
+      distanceMeters(
+        { lat: waypoint.lat, lng: waypoint.lng },
+        { lat: firstLat, lng: firstLng },
+      ) <= WAYPOINT_ENDPOINT_TOLERANCE_M
+    const nearEnd =
+      distanceMeters(
+        { lat: waypoint.lat, lng: waypoint.lng },
+        { lat: lastLat, lng: lastLng },
+      ) <= WAYPOINT_ENDPOINT_TOLERANCE_M
+    return !nearStart && !nearEnd
+  })
+
+  let selected = waypoints
+  if (maxStops > 0 && waypoints.length > maxStops) {
+    const indexes = new Set<number>()
+    if (maxStops === 1) {
+      indexes.add(Math.floor((waypoints.length - 1) / 2))
+    } else {
+      for (let i = 0; i < maxStops; i += 1) {
+        indexes.add(Math.round((i * (waypoints.length - 1)) / (maxStops - 1)))
+      }
+    }
+    selected = [...indexes]
+      .sort((a, b) => a - b)
+      .map((index) => waypoints[index])
+  }
+
+  return {
+    origin,
+    destination,
+    stops: selected.map((waypoint) => ({
+      lat: waypoint.lat,
+      lng: waypoint.lng,
+      label: waypoint.label?.trim() || null,
+    })),
+  }
 }
 
 /** Construye el LineString con Turf para guardarlo como EWKT en PostGIS. */

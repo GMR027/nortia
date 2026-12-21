@@ -51,6 +51,24 @@ class GpxTest {
     }
 
     @Test
+    fun exportAndParseWaypointsSummary() {
+        val track = sampleTrack().copy(
+            waypoints = listOf(
+                TrackWaypoint(24.1428, -110.3126, "Mirador", "2026-12-18T10:02:00Z"),
+                TrackWaypoint(24.1432, -110.3130, null, null),
+            ),
+        )
+        val xml = exportGpx(track)
+        assertTrue(xml.contains("<wpt lat=\"24.1428\" lon=\"-110.3126\">"))
+        assertTrue(xml.contains("<name>Mirador</name>"))
+        val imported = parseGpx(xml, "con-puntos.gpx")
+        assertEquals(2, imported.waypoints.size)
+        assertEquals("Mirador", imported.waypoints[0].label)
+        assertEquals("2026-12-18T10:02:00Z", imported.waypoints[0].recordedAt)
+        assertEquals(2, imported.recorded.waypoints.size)
+    }
+
+    @Test
     fun parseSupportsMultipleSegmentsWithoutAddingJump() {
         val gpx = """
             <?xml version="1.0"?>

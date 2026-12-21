@@ -2,6 +2,7 @@
 // Prueba local de RLS y Storage. Crea usuarios temporales, comprueba accesos
 // cruzados, sube archivos de prueba y limpia todo al terminar.
 import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -324,6 +325,238 @@ async function run() {
     'A puede leer su propio lugar',
   )
   await expectNoRows('saved_places', placeId, b, 'Lugares')
+
+  // ── Marcadores personales de lugares ──────────────────────────────────
+  const personalMarkerSlug = `personal-${randomUUID()}`
+  const personalMarkerPath = `${a.id}/place-markers/${randomUUID()}.png`
+  uploadedObjects.push({ bucket: 'markers', path: personalMarkerPath })
+  const personalMarkerUpload = await upload(
+    'markers',
+    personalMarkerPath,
+    a,
+    'image/png',
+    TINY_PNG,
+  )
+  assert(
+    personalMarkerUpload.ok,
+    'A puede subir la imagen de un marcador personal en place-markers',
+  )
+  assert(
+    (await download('markers', personalMarkerPath, b)).ok === false,
+    'B no puede descargar la imagen del marcador personal de A',
+  )
+
+  const createdPersonalMarker = await api('/rest/v1/poi_categories?select=id,slug,user_id,image_path', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
+      user_id: a.id,
+      slug: personalMarkerSlug,
+      name_es: 'Mirador de A',
+      name_en: 'Mirador de A',
+      icon: 'binoculars',
+      sort_order: 0,
+      is_active: true,
+      osm_tags: {},
+      image_path: personalMarkerPath,
+    },
+    headers: { Prefer: 'return=representation' },
+  })
+  assert(
+    createdPersonalMarker.ok && createdPersonalMarker.data?.[0]?.id,
+    'A puede crear un marcador personal',
+  )
+  const personalMarkerId = createdPersonalMarker.data?.[0]?.id
+
+  const ownPersonalMarker = await api(
+    `/rest/v1/poi_categories?id=eq.${personalMarkerId}&select=id`,
+    { token: a.token, key: ANON },
+  )
+  assert(
+    ownPersonalMarker.ok && ownPersonalMarker.data?.length === 1,
+    'A puede leer su marcador personal',
+  )
+  await expectNoRows('poi_categories', personalMarkerId, b, 'Marcadores personales')
+  const anonPersonalMarker = await api(
+    `/rest/v1/poi_categories?id=eq.${personalMarkerId}&select=id`,
+    { token: ANON, key: ANON },
+  )
+  assert(
+    anonPersonalMarker.ok &&
+      Array.isArray(anonPersonalMarker.data) &&
+      anonPersonalMarker.data.length === 0,
+    'Un visitante anónimo no puede leer marcadores personales',
+  )
+
+  const crossPersonalMarkerInsert = await api('/rest/v1/poi_categories', {
+    method: 'POST',
+    token: b.token,
+    key: ANON,
+    body: {
+      user_id: a.id,
+      slug: `personal-${randomUUID()}`,
+      name_es: 'Intruso',
+      name_en: 'Intruder',
+      icon: 'map-pin',
+      sort_order: 0,
+      is_active: true,
+      osm_tags: {},
+    },
+    headers: { Prefer: 'return=minimal' },
+  })
+  assert(
+    !crossPersonalMarkerInsert.ok,
+    'B no puede crear un marcador a nombre de A',
+  )
+
+  const invalidPersonalSlug = await api('/rest/v1/poi_categories', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
+      user_id: a.id,
+      slug: `custom-${randomUUID()}`,
+      name_es: 'Slug inválido',
+      name_en: 'Invalid slug',
+      icon: 'map-pin',
+      sort_order: 0,
+      is_active: true,
+      osm_tags: {},
+    },
+    headers: { Prefer: 'return=minimal' },
+  })
+  assert(
+    !invalidPersonalSlug.ok,
+    'Un marcador personal debe usar slug personal-*',
+  )
+
+  const foreignImagePath = await api('/rest/v1/poi_categories', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: {
+      user_id: a.id,
+      slug: `personal-${randomUUID()}`,
+      name_es: 'Ruta ajena',
+      name_en: 'Foreign path',
+      icon: 'map-pin',
+      sort_order: 0,
+      is_active: true,
+      osm_tags: {},
+      image_path: `${b.id}/place-markers/ajena.png`,
+    },
+    headers: { Prefer: 'return=minimal' },
+  })
+  assert(
+    !foreignImagePath.ok,
+    'La imagen de un marcador personal debe vivir en la carpeta de su dueño',
+  )
+
+  const crossPersonalMarkerUpdate = await api(
+    `/rest/v1/poi_categories?id=eq.${personalMarkerId}`,
+    {
+      method: 'PATCH',
+      token: b.token,
+      key: ANON,
+      body: { name_es: 'Cambio ajeno' },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    crossPersonalMarkerUpdate.ok &&
+      Array.isArray(crossPersonalMarkerUpdate.data) &&
+      crossPersonalMarkerUpdate.data.length === 0,
+    'B no puede editar el marcador personal de A',
+  )
+
+  const adminPersonalMarkerUpdate = await api(
+    `/rest/v1/poi_categories?id=eq.${personalMarkerId}`,
+    {
+      method: 'PATCH',
+      token: admin.token,
+      key: ANON,
+      body: { name_es: 'Cambio admin' },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    adminPersonalMarkerUpdate.ok &&
+      Array.isArray(adminPersonalMarkerUpdate.data) &&
+      adminPersonalMarkerUpdate.data.length === 0,
+    'El admin no puede editar marcadores personales ajenos',
+  )
+
+  const crossPersonalMarkerDelete = await api(
+    `/rest/v1/poi_categories?id=eq.${personalMarkerId}`,
+    {
+      method: 'DELETE',
+      token: b.token,
+      key: ANON,
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    crossPersonalMarkerDelete.ok &&
+      Array.isArray(crossPersonalMarkerDelete.data) &&
+      crossPersonalMarkerDelete.data.length === 0,
+    'B no puede eliminar el marcador personal de A',
+  )
+
+  const assignPersonalMarker = await api(
+    `/rest/v1/saved_places?id=eq.${placeId}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { category_id: personalMarkerId },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    assignPersonalMarker.ok &&
+      assignPersonalMarker.data?.[0]?.category_id === personalMarkerId,
+    'A puede usar su marcador personal en un lugar guardado',
+  )
+
+  const ownPersonalMarkerUpdate = await api(
+    `/rest/v1/poi_categories?id=eq.${personalMarkerId}`,
+    {
+      method: 'PATCH',
+      token: a.token,
+      key: ANON,
+      body: { name_es: 'Mirador actualizado', image_path: null },
+      headers: { Prefer: 'return=representation' },
+    },
+  )
+  assert(
+    ownPersonalMarkerUpdate.ok &&
+      ownPersonalMarkerUpdate.data?.[0]?.name_es === 'Mirador actualizado' &&
+      ownPersonalMarkerUpdate.data?.[0]?.image_path === null,
+    'A puede editar su marcador personal y quitar su imagen',
+  )
+
+  const deleteOwnMarker = await api(
+    `/rest/v1/poi_categories?id=eq.${personalMarkerId}`,
+    {
+      method: 'DELETE',
+      token: a.token,
+      key: ANON,
+      headers: { Prefer: 'return=minimal' },
+    },
+  )
+  assert(deleteOwnMarker.ok, 'A puede eliminar su marcador personal')
+
+  const placeAfterMarkerDelete = await api(
+    `/rest/v1/saved_places?id=eq.${placeId}&select=category_id`,
+    { token: a.token, key: ANON },
+  )
+  assert(
+    placeAfterMarkerDelete.ok &&
+      placeAfterMarkerDelete.data?.length === 1 &&
+      placeAfterMarkerDelete.data[0].category_id === null,
+    'Al eliminar un marcador personal sus lugares quedan sin marcador',
+  )
 
   const trackId = await insertRow(
     'tracks',

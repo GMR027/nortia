@@ -37,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,7 +72,7 @@ import com.nortia.app.data.SavedPlace
 import kotlinx.coroutines.launch
 
 @Composable
-private fun ScreenTopBar(
+fun ScreenTopBar(
     title: String,
     onBack: (() -> Unit)? = null,
     actions: @Composable () -> Unit = {},
@@ -108,6 +109,10 @@ fun PlacesScreen(vm: NortiaViewModel) {
     val error by vm.savedPlacesError.collectAsState()
     val photoUrls by vm.photoUrls.collectAsState()
     val session by vm.session.collectAsState()
+    val categories by vm.categories.collectAsState()
+    val personalMarkers by vm.personalPlaceMarkers.collectAsState()
+    val imageModels by vm.placeMarkerImageModels.collectAsState()
+    val allCategories = categories + personalMarkers
     var deleteTarget by remember { mutableStateOf<SavedPlace?>(null) }
     BackHandler { vm.go(AppScreen.Map) }
 
@@ -125,6 +130,9 @@ fun PlacesScreen(vm: NortiaViewModel) {
                 title = tr("Mis lugares"),
                 onBack = { vm.go(AppScreen.Map) },
                 actions = {
+                    TextButton(onClick = { vm.go(AppScreen.PlaceMarkers()) }) {
+                        Text(tr("Marcadores"))
+                    }
                     IconButton(onClick = { vm.loadSavedPlaces() }) {
                         Icon(Icons.Default.Refresh, contentDescription = tr("Actualizar"))
                     }
@@ -236,14 +244,37 @@ fun PlacesScreen(vm: NortiaViewModel) {
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    val subtitle = listOfNotNull(
-                                        if (LocalAppLanguage.current == "en") place.categoryNameEn ?: place.categoryName else place.categoryName,
-                                        place.address,
-                                    )
-                                        .joinToString(" · ")
-                                    if (subtitle.isNotBlank()) {
+                                    val category = allCategories.firstOrNull {
+                                        it.id == place.categoryId || it.slug == place.categorySlug
+                                    }
+                                    val localizedCategory = category?.displayName(LocalAppLanguage.current == "en")
+                                        ?: if (LocalAppLanguage.current == "en") {
+                                            place.categoryNameEn ?: place.categoryName
+                                        } else {
+                                            place.categoryName
+                                        }
+                                    if (!localizedCategory.isNullOrBlank()) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (category != null) {
+                                                PlaceMarkerAvatar(
+                                                    category = category,
+                                                    imageModel = category.imagePath?.let { imageModels[it] },
+                                                    size = 18,
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                            }
+                                            Text(
+                                                localizedCategory,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                    place.address?.takeIf { it.isNotBlank() }?.let {
                                         Text(
-                                            subtitle,
+                                            it,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 2,
@@ -300,6 +331,10 @@ fun PlaceDetailScreen(placeId: String, vm: NortiaViewModel) {
     val places by vm.savedPlaces.collectAsState()
     val photoUrls by vm.photoUrls.collectAsState()
     val uploading by vm.photoUploading.collectAsState()
+    val categories by vm.categories.collectAsState()
+    val personalMarkers by vm.personalPlaceMarkers.collectAsState()
+    val imageModels by vm.placeMarkerImageModels.collectAsState()
+    val allCategories = categories + personalMarkers
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val place = places.firstOrNull { it.id == placeId }
@@ -363,17 +398,31 @@ fun PlaceDetailScreen(placeId: String, vm: NortiaViewModel) {
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Column(Modifier.padding(14.dp)) {
-                        val localizedCategory = if (LocalAppLanguage.current == "en") {
-                            place.categoryNameEn ?: place.categoryName
-                        } else {
-                            place.categoryName
+                        val category = allCategories.firstOrNull {
+                            it.id == place.categoryId || it.slug == place.categorySlug
                         }
+                        val localizedCategory = category?.displayName(LocalAppLanguage.current == "en")
+                            ?: if (LocalAppLanguage.current == "en") {
+                                place.categoryNameEn ?: place.categoryName
+                            } else {
+                                place.categoryName
+                            }
                         if (!localizedCategory.isNullOrBlank()) {
-                            Text(
-                                localizedCategory,
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelLarge,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (category != null) {
+                                    PlaceMarkerAvatar(
+                                        category = category,
+                                        imageModel = category.imagePath?.let { imageModels[it] },
+                                        size = 24,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Text(
+                                    localizedCategory,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
                         }
                         place.address?.takeIf { it.isNotBlank() }?.let {
                             Text(it, modifier = Modifier.padding(top = 4.dp))
@@ -480,6 +529,8 @@ fun PlaceDetailScreen(placeId: String, vm: NortiaViewModel) {
 fun PlaceFormScreen(args: AppScreen.PlaceForm, vm: NortiaViewModel) {
     val places by vm.savedPlaces.collectAsState()
     val categories by vm.categories.collectAsState()
+    val personalMarkers by vm.personalPlaceMarkers.collectAsState()
+    val imageModels by vm.placeMarkerImageModels.collectAsState()
     val loading by vm.savedPlacesLoading.collectAsState()
     val place = args.placeId?.let { id -> places.firstOrNull { it.id == id } }
 
@@ -497,7 +548,7 @@ fun PlaceFormScreen(args: AppScreen.PlaceForm, vm: NortiaViewModel) {
         return
     }
 
-    PlaceFormContent(args, place, categories, loading, vm)
+    PlaceFormContent(args, place, categories, personalMarkers, imageModels, loading, vm)
 }
 
 @Composable
@@ -505,12 +556,16 @@ private fun PlaceFormContent(
     args: AppScreen.PlaceForm,
     place: SavedPlace?,
     categories: List<com.nortia.app.data.PoiCategory>,
+    personalMarkers: List<com.nortia.app.data.PoiCategory>,
+    imageModels: Map<String, Any>,
     loading: Boolean,
     vm: NortiaViewModel,
 ) {
-    val initialCategorySlug = remember(place?.id, args.initialCategorySlug, categories) {
+    val allCategories = categories + personalMarkers
+    val initialCategorySlug = remember(place?.id, args.initialCategorySlug, categories, personalMarkers) {
         args.initialCategorySlug
-            ?: place?.categoryId?.let { id -> categories.firstOrNull { it.id == id }?.slug }
+            ?: place?.categoryId?.let { id -> allCategories.firstOrNull { it.id == id }?.slug }
+            ?: place?.categorySlug
             ?: "gas_station"
     }
     var name by remember(place?.id) { mutableStateOf(place?.name ?: args.initialName.orEmpty()) }
@@ -519,6 +574,7 @@ private fun PlaceFormContent(
     var selectedSlug by remember(place?.id, initialCategorySlug) { mutableStateOf(initialCategorySlug) }
     var favorite by remember(place?.id) { mutableStateOf(place?.isFavorite ?: false) }
     var categoryMenu by remember { mutableStateOf(false) }
+    var showMarkerDialog by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
     val latitude = place?.latitude ?: args.latitude ?: AppConfig.INITIAL_LAT
     val longitude = place?.longitude ?: args.longitude ?: AppConfig.INITIAL_LNG
@@ -566,28 +622,112 @@ private fun PlaceFormContent(
                     shape = RoundedCornerShape(12.dp),
                 )
                 Spacer(Modifier.height(10.dp))
-                Text(tr("Categoría"), style = MaterialTheme.typography.labelLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        tr("Categoría"),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { showMarkerDialog = true }) {
+                        Text(tr("Nuevo marcador"))
+                    }
+                }
+                val selectedCategory = allCategories.firstOrNull { it.slug == selectedSlug }
                 Box {
                     OutlinedButton(
                         onClick = { categoryMenu = true },
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                         shape = RoundedCornerShape(12.dp),
                     ) {
-                        Text(categories.firstOrNull { it.slug == selectedSlug }?.displayName(LocalAppLanguage.current == "en") ?: selectedSlug)
+                        if (selectedCategory != null) {
+                            PlaceMarkerAvatar(
+                                category = selectedCategory,
+                                imageModel = selectedCategory.imagePath?.let { imageModels[it] },
+                                size = 22,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(selectedCategory?.displayName(LocalAppLanguage.current == "en") ?: selectedSlug)
                     }
                     DropdownMenu(
                         expanded = categoryMenu,
                         onDismissRequest = { categoryMenu = false },
                     ) {
+                        Text(
+                            tr("Categorías"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
                         categories.forEach { category ->
                             DropdownMenuItem(
-                                text = { Text(category.displayName(LocalAppLanguage.current == "en")) },
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        PlaceMarkerAvatar(
+                                            category = category,
+                                            imageModel = category.imagePath?.let { imageModels[it] },
+                                            size = 24,
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(category.displayName(LocalAppLanguage.current == "en"))
+                                    }
+                                },
                                 onClick = {
                                     selectedSlug = category.slug
                                     categoryMenu = false
                                 },
                             )
                         }
+                        if (personalMarkers.isNotEmpty()) {
+                            HorizontalDivider()
+                            Text(
+                                tr("Mis marcadores"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                            personalMarkers.forEach { category ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            PlaceMarkerAvatar(
+                                                category = category,
+                                                imageModel = category.imagePath?.let { imageModels[it] },
+                                                size = 24,
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(category.displayName(LocalAppLanguage.current == "en"))
+                                        }
+                                    },
+                                    onClick = {
+                                        selectedSlug = category.slug
+                                        categoryMenu = false
+                                    },
+                                )
+                            }
+                        }
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Default.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(22.dp),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        tr("Nuevo marcador"),
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            },
+                            onClick = {
+                                categoryMenu = false
+                                showMarkerDialog = true
+                            },
+                        )
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -627,7 +767,7 @@ private fun PlaceFormContent(
                             localError = com.nortia.app.i18n.Strings.tr("Escribe un título para el lugar.")
                             return@Button
                         }
-                        val categoryId = categories.firstOrNull { it.slug == selectedSlug }?.id
+                        val categoryId = allCategories.firstOrNull { it.slug == selectedSlug }?.id
                         vm.savePlace(
                             id = place?.id,
                             name = name,
@@ -648,6 +788,18 @@ private fun PlaceFormContent(
                     else Text(tr("Guardar lugar"))
                 }
                 Spacer(Modifier.height(24.dp))
+            }
+            if (showMarkerDialog) {
+                PlaceMarkerEditorDialog(
+                    vm = vm,
+                    marker = null,
+                    personalCount = personalMarkers.size,
+                    onClose = { showMarkerDialog = false },
+                    onSaved = { created ->
+                        created?.let { selectedSlug = it.slug }
+                        showMarkerDialog = false
+                    },
+                )
             }
         }
     }

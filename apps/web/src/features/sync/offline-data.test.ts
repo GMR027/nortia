@@ -59,6 +59,7 @@ function track(overrides: Partial<LocalTrack> = {}): LocalTrack {
       { lng: -110.3, lat: 24.1, ele: 10, d: 0 },
       { lng: -110.31, lat: 24.11, ele: 13, d: 120 },
     ],
+    waypoints: [],
     status: 'pending',
     error: null,
     createdAt: new Date().toISOString(),

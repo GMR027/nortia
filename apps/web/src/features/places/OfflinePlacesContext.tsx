@@ -35,11 +35,20 @@ import { insertTrack } from '../tracks/api'
 import {
   deleteLocalTrack,
   deleteLocalTracksForUser,
+  deleteTrackDraft,
+  getTrackDraft,
   listLocalTracks,
   putLocalTrack,
+  putTrackDraft,
   updateLocalTrack,
 } from '../tracks/queue'
-import type { LocalTrack, RecordedTrack, TrackMode } from '../tracks/types'
+import type {
+  LocalTrack,
+  RecordedTrack,
+  TrackDraft,
+  TrackMode,
+  TrackWaypoint,
+} from '../tracks/types'
 import type {
   PendingPhoto,
   PlaceDraft,
@@ -51,6 +60,7 @@ type OfflinePlacesContextValue = {
   drafts: PlaceDraft[]
   queuedPhotos: QueuedPhoto[]
   tracks: LocalTrack[]
+  trackDraft: TrackDraft | null
   pendingPhotoCount: number
   localPhotoCount: number
   pendingTrackCount: number
@@ -76,6 +86,10 @@ type OfflinePlacesContextValue = {
     mode: TrackMode,
     recorded: RecordedTrack,
   ) => Promise<LocalTrack>
+  saveTrackDraft: (
+    draft: Omit<TrackDraft, 'userId' | 'updatedAt'>,
+  ) => Promise<void>
+  clearTrackDraft: () => Promise<void>
   removeLocalTrack: (trackId: string) => Promise<void>
   syncNow: () => Promise<void>
 }
@@ -119,6 +133,7 @@ export function OfflinePlacesProvider({ children }: { children: ReactNode }) {
   const [drafts, setDrafts] = useState<PlaceDraft[]>([])
   const [queuedPhotos, setQueuedPhotos] = useState<QueuedPhoto[]>([])
   const [tracks, setTracks] = useState<LocalTrack[]>([])
+  const [trackDraft, setTrackDraft] = useState<TrackDraft | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [syncError, setSyncError] = useState<string | null>(null)
@@ -129,6 +144,7 @@ export function OfflinePlacesProvider({ children }: { children: ReactNode }) {
       setDrafts([])
       setQueuedPhotos([])
       setTracks([])
+      setTrackDraft(null)
       setLoaded(true)
       return
     }
@@ -172,13 +188,15 @@ export function OfflinePlacesProvider({ children }: { children: ReactNode }) {
         normalized.push({ ...draft, photoIds })
       }
 
-      const [photos, localTracks] = await Promise.all([
+      const [photos, localTracks, draft] = await Promise.all([
         listQueuedPhotos(user.id),
         listLocalTracks(user.id),
+        getTrackDraft(user.id),
       ])
       const photosById = new Map(photos.map((photo) => [photo.id, photo]))
       setQueuedPhotos(photos)
       setTracks(localTracks)
+      setTrackDraft(draft)
       setDrafts(normalized.map((draft) => hydrateDraft(draft, photosById)))
     } finally {
       setLoaded(true)
@@ -352,6 +370,7 @@ export function OfflinePlacesProvider({ children }: { children: ReactNode }) {
         durationS: recorded.durationS,
         points: recorded.points,
         elevationProfile: recorded.elevationProfile,
+        waypoints: (recorded.waypoints ?? []) as TrackWaypoint[],
         status: 'pending',
         error: null,
         createdAt: now,
@@ -359,6 +378,8 @@ export function OfflinePlacesProvider({ children }: { children: ReactNode }) {
       }
 
       await putLocalTrack(track)
+      await deleteTrackDraft(user.id)
+      setTrackDraft(null)
       await refreshData()
       if (navigator.onLine) {
         void syncNowRef.current()
@@ -367,6 +388,26 @@ export function OfflinePlacesProvider({ children }: { children: ReactNode }) {
     },
     [refreshData, user],
   )
+
+  const saveTrackDraft = useCallback(
+    async (draft: Omit<TrackDraft, 'userId' | 'updatedAt'>) => {
+      if (!user) return
+      const next: TrackDraft = {
+        ...draft,
+        userId: user.id,
+        updatedAt: new Date().toISOString(),
+      }
+      await putTrackDraft(next)
+      setTrackDraft(next)
+    },
+    [user],
+  )
+
+  const clearTrackDraft = useCallback(async () => {
+    if (!user) return
+    await deleteTrackDraft(user.id)
+    setTrackDraft(null)
+  }, [user])
 
   const removeLocalTrack = useCallback(
     async (trackId: string) => {
@@ -546,6 +587,7 @@ export function OfflinePlacesProvider({ children }: { children: ReactNode }) {
       drafts,
       queuedPhotos,
       tracks,
+      trackDraft,
       pendingPhotoCount: pendingPhotos.length,
       localPhotoCount: localPhotos.length,
       pendingTrackCount: tracks.length,
@@ -563,12 +605,15 @@ export function OfflinePlacesProvider({ children }: { children: ReactNode }) {
       setPhotoLocalOnly,
       retryPhoto,
       saveTrack,
+      saveTrackDraft,
+      clearTrackDraft,
       removeLocalTrack,
       syncNow,
     }),
     [
       clearDrafts,
       clearLocalData,
+      clearTrackDraft,
       drafts,
       loaded,
       localPhotos.length,
@@ -583,10 +628,12 @@ export function OfflinePlacesProvider({ children }: { children: ReactNode }) {
       retryPhoto,
       saveDraft,
       saveTrack,
+      saveTrackDraft,
       setPhotoLocalOnly,
       syncError,
       syncing,
       syncNow,
+      trackDraft,
       tracks,
     ],
   )

@@ -9,11 +9,11 @@ import {
   Plus,
   RefreshCw,
   Star,
+  Tag,
   Trash2,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useLocale } from '@nortia/shared/i18n'
-import { categoryName } from '../pois/categories'
+import { PlaceCategoryBadge } from './PlaceCategoryBadge'
 import { BlobPhoto } from './BlobPhoto'
 import { CachedPhotoImage } from './CachedPhotoImage'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -41,7 +41,6 @@ function PlaceCard({
   localPhotos: boolean
 }) {
   const { t } = useTranslation('places')
-  const { locale } = useLocale()
 
   return (
     <Link
@@ -78,9 +77,7 @@ function PlaceCard({
         </div>
 
         {place.category ? (
-          <p className="mt-1 inline-flex rounded-md border border-map-border px-2 py-0.5 text-base text-map-muted">
-            {categoryName(place.category, locale)}
-          </p>
+          <PlaceCategoryBadge category={place.category} className="mt-1" />
         ) : null}
 
         <p className="mt-2 truncate text-base text-map-muted">
@@ -287,6 +284,13 @@ export function PlacesListPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <SyncIndicator />
+            <Link
+              to="/places/markers"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-map-border bg-map-primary px-5 text-base font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:w-auto"
+            >
+              <Tag aria-hidden="true" size={19} />
+              {t('markers.manage')}
+            </Link>
             <Link
               to="/places/new"
               className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-mercedes-accent px-5 text-base font-semibold text-accent-contrast transition-colors hover:bg-mercedes-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:w-auto"

@@ -13,6 +13,7 @@ data class ImportedGpx(
     val mode: String,
     val pointCount: Int,
     val recorded: RecordedTrack,
+    val waypoints: List<TrackWaypoint> = emptyList(),
 )
 
 class GpxException(message: String) : Exception(message)
@@ -64,6 +65,14 @@ fun exportGpx(track: Track): String {
     sb.append("<gpx version=\"1.1\" creator=\"Nortia\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
     sb.append("  <metadata><name>").append(esc(track.name)).append("</name>")
     sb.append("<time>").append(isoFromMillis(startMs)).append("</time></metadata>\n")
+    for (waypoint in track.waypoints.take(MAX_TRACK_WAYPOINTS)) {
+        if (!waypoint.lat.isFinite() || !waypoint.lng.isFinite() ||
+            waypoint.lat !in -90.0..90.0 || waypoint.lng !in -180.0..180.0) continue
+        sb.append("  <wpt lat=\"").append(waypoint.lat).append("\" lon=\"").append(waypoint.lng).append("\">")
+        waypoint.recordedAt?.let { time -> parseIsoMillis(time)?.let { sb.append("<time>").append(isoFromMillis(it)).append("</time>") } }
+        waypoint.label?.trim()?.take(120)?.takeIf { it.isNotEmpty() }?.let { sb.append("<name>").append(esc(it)).append("</name>") }
+        sb.append("</wpt>\n")
+    }
     sb.append("  <trk><name>").append(esc(track.name)).append("</name><type>")
         .append(esc(gpxTypeForMode(track.mode))).append("</type><trkseg>\n")
     for ((index, point) in profile.withIndex()) {
@@ -115,6 +124,20 @@ fun parseGpx(text: String, fileName: String = "recorrido.gpx"): ImportedGpx {
     if (root.tagName.lowercase() != "gpx") throw GpxException(Strings.tr("El archivo no es un GPX."))
     val metadataName = (root.getElementsByTagName("metadata").item(0) as? Element)
         ?.getElementsByTagName("name")?.item(0)?.textContent?.trim()
+    val waypointNodes = root.getElementsByTagName("wpt")
+    val waypoints = ArrayList<TrackWaypoint>()
+    for (i in 0 until waypointNodes.length) {
+        if (waypoints.size >= MAX_TRACK_WAYPOINTS) break
+        val el = waypointNodes.item(i) as? Element ?: continue
+        val lat = el.getAttribute("lat").toDoubleOrNull()
+        val lng = el.getAttribute("lon").toDoubleOrNull()
+        if (lat == null || lng == null || lat !in -90.0..90.0 || lng !in -180.0..180.0) continue
+        val label = el.getElementsByTagName("name")?.item(0)?.textContent?.trim()
+            ?.take(120)?.takeIf { it.isNotEmpty() }
+        val time = el.getElementsByTagName("time")?.item(0)?.textContent?.trim()
+            ?.takeIf { parseIsoMillis(it) != null }
+        waypoints.add(TrackWaypoint(lat = lat, lng = lng, label = label, recordedAt = time))
+    }
     val tracks = root.getElementsByTagName("trk")
     if (tracks.length == 0) throw GpxException(Strings.tr("El GPX no contiene recorridos."))
     var totalPoints = 0
@@ -177,7 +200,9 @@ fun parseGpx(text: String, fileName: String = "recorrido.gpx"): ImportedGpx {
                 durationS = durationS,
                 points = points,
                 elevationProfile = profile,
+                waypoints = waypoints.toList(),
             ),
+            waypoints = waypoints.toList(),
         )
     }
     throw GpxException(Strings.tr("El GPX no tiene puntos suficientes."))

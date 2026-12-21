@@ -189,6 +189,30 @@ begin
     raise exception 'Falta poi_categories.osm_tags. Aplica la migración 0014.';
   end if;
 
+  if (
+    select count(*)
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'poi_categories'
+      and column_name in ('user_id', 'image_path')
+  ) < 2 then
+    raise exception 'Faltan los campos de marcadores personales. Aplica la migración 0047.';
+  end if;
+
+  if (
+    select count(*)
+    from pg_policies
+    where schemaname = 'public'
+      and tablename = 'poi_categories'
+      and policyname in (
+        'poi_categories_insert_own',
+        'poi_categories_update_own',
+        'poi_categories_delete_own'
+      )
+  ) < 3 then
+    raise exception 'Faltan las políticas de marcadores personales. Aplica la migración 0047.';
+  end if;
+
   if not exists (
     select 1
     from information_schema.columns
@@ -794,7 +818,8 @@ begin
   if exists (
     select 1
     from public.poi_categories
-    where osm_tags = '{}'::jsonb
+    where user_id is null
+      and osm_tags = '{}'::jsonb
   ) then
     raise exception 'Hay categorías de POI sin etiquetas de OpenStreetMap.';
   end if;

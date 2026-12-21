@@ -8,8 +8,11 @@ import {
 } from './geo'
 import { metersPerPixel, scaleBarFor } from './mapScale'
 import {
+  ARRIVAL_BASE_RADIUS_M,
+  ARRIVAL_MAX_RADIUS_M,
   OFF_ROUTE_CHECK_INTERVAL_MS,
   OFF_ROUTE_RETRY_COOLDOWN_MS,
+  arrivalThreshold,
   buildNavigationRoute,
   buildNavigationSurfaces,
   canAutoRecalculate,
@@ -21,6 +24,7 @@ import {
   remainingTripPoints,
   shouldAnnounce,
   trimTripShapes,
+  tripDestination,
 } from './navigation'
 
 const WALK_SHAPE =
@@ -140,8 +144,40 @@ describe('navegación', () => {
     }, null)
 
     expect(arrived.arrived).toBe(true)
+    expect(arrived.distanceToDestination).toBeLessThan(1)
     expect(arrived.progress).toBeGreaterThan(0.95)
     expect(offRoute.distanceFromRoute).toBeGreaterThan(500)
+    expect(tripDestination(trip)).toMatchObject({
+      lat: end.lat,
+      lng: end.lng,
+    })
+    expect(
+      tripDestination({
+        ...trip,
+        legs: [],
+      }),
+    ).toMatchObject({ lat: end.lat, lng: end.lng })
+  })
+
+  it('amplía el radio de llegada según la precisión del GPS', () => {
+    expect(arrivalThreshold()).toBe(ARRIVAL_BASE_RADIUS_M)
+    expect(arrivalThreshold(5)).toBe(ARRIVAL_BASE_RADIUS_M)
+    expect(arrivalThreshold(30)).toBe(45)
+    expect(arrivalThreshold(100)).toBe(ARRIVAL_MAX_RADIUS_M)
+
+    const route = buildNavigationRoute(trip)!
+    const nearEnd = { lat: end.lat + 0.00027, lng: end.lng }
+    const accurate = getNavigationProgress(route, nearEnd, null, Date.now(), 5)
+    const imprecise = getNavigationProgress(
+      route,
+      nearEnd,
+      null,
+      Date.now(),
+      30,
+    )
+
+    expect(accurate.arrived).toBe(false)
+    expect(imprecise.arrived).toBe(true)
   })
 
   it('cambia a GPS lento tras tres rumbos rectos y vuelve en curva', () => {

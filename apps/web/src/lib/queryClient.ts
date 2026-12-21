@@ -3,12 +3,14 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { del, get, set } from 'idb-keyval'
 
 export const QUERY_CACHE_KEY = 'nortia-query-cache-v1'
-export const QUERY_CACHE_BUSTER = '2026-12-offline-data-1'
+export const QUERY_CACHE_BUSTER = '2026-12-offline-data-2'
 
 const PERSISTED_QUERY_ROOTS = new Set([
   'saved-places',
   'saved-place',
   'place-photo-urls',
+  'place-markers',
+  'place-marker-image-urls',
   'poi-categories',
   'vehicle-profile',
   'voice-settings',

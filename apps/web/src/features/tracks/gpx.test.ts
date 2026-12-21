@@ -99,6 +99,38 @@ describe('GPX', () => {
     })
   })
 
+  it('exporta e importa puntos marcados como wpt', () => {
+    const { profile, distance } = sampleProfile()
+    const text = exportGpx({
+      name: 'Con puntos',
+      mode: 'walk',
+      startedAt: START,
+      endedAt: '2026-12-12T10:02:00.000Z',
+      distanceM: distance,
+      durationS: 120,
+      elevationProfile: profile,
+      waypoints: [
+        {
+          lat: 24.105,
+          lng: -110.305,
+          label: 'Mirador',
+          recordedAt: '2026-12-12T10:01:30.000Z',
+        },
+      ],
+    })
+    expect(text).toContain('<wpt')
+    expect(text).toContain('<name>Mirador</name>')
+    const imported = parseGpx(text)
+    expect(imported.recorded.waypoints).toEqual([
+      {
+        lat: 24.105,
+        lng: -110.305,
+        label: 'Mirador',
+        recordedAt: '2026-12-12T10:01:30.000Z',
+      },
+    ])
+  })
+
   it('interpola horas si el track no las trae', () => {
     const { profile, distance } = sampleProfile()
     const withoutTimes = profile.map(({ t: _t, ...point }) => point)

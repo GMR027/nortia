@@ -11,6 +11,7 @@ import { setOfflineDebugStyle } from '../offline/protocol'
 import { useOnlineStatus } from '../offline/useOnlineStatus'
 import { SAVED_PLACE_LAYER_ID } from '../places/mapIcons'
 import { POI_CLICKABLE_LAYERS } from '../pois/layerIds'
+import { TRACK_CLICKABLE_LAYERS } from '../tracks/mapLayerIds'
 import { useMap } from './MapContext'
 import { applyImmersive3DStyle } from './immersiveStyle'
 import { useImmersive3D } from './useImmersive3D'
@@ -191,9 +192,11 @@ export function MapView() {
       if (intercepted) return
 
       try {
-        const layers = [...POI_CLICKABLE_LAYERS, SAVED_PLACE_LAYER_ID].filter(
-          (layer) => map.getLayer(layer),
-        )
+        const layers = [
+          ...POI_CLICKABLE_LAYERS,
+          SAVED_PLACE_LAYER_ID,
+          ...TRACK_CLICKABLE_LAYERS,
+        ].filter((layer) => map.getLayer(layer))
         if (
           layers.length > 0 &&
           map.queryRenderedFeatures(event.point, { layers }).length > 0

@@ -6,6 +6,7 @@ declare module 'gpx-parser-builder' {
     }
     ele?: string | number
     time?: Date | string
+    name?: string
   }
 
   export type GpxTrackSegment = {

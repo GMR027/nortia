@@ -17,10 +17,10 @@ describe('androidApkPublicUrl', () => {
   })
 
   it('conserva una versión conocida como respaldo', () => {
-    expect(FALLBACK_ANDROID_APK.version).toBe('0.5.0')
-    expect(FALLBACK_ANDROID_APK.versionCode).toBe(5)
+    expect(FALLBACK_ANDROID_APK.version).toBe('0.6.0')
+    expect(FALLBACK_ANDROID_APK.versionCode).toBe(6)
     expect(FALLBACK_ANDROID_APK.path).toMatch(
-      /^android\/nortia-android-0\.5\.0-5\.apk$/,
+      /^android\/nortia-android-0\.6\.0-6\.apk$/,
     )
   })
 })

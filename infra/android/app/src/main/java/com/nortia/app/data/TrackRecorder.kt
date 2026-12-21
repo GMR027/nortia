@@ -14,6 +14,7 @@ class TrackRecorder {
     private var activeSinceMs: Long? = null
     private var accumulatedMs: Long = 0L
     private val points = ArrayList<GeoPoint>()
+    private val waypoints = ArrayList<TrackWaypoint>()
     private val samples = ArrayList<ElevationSample>()
     private var lastPoint: GeoPoint? = null
     private var lastHeading: Double? = null
@@ -29,12 +30,14 @@ class TrackRecorder {
     val ascent: Double get() = ascentMeters(buildElevationProfile(samples))
     val currentPoints: List<GeoPoint> get() = points.toList()
     val currentProfile: List<TrackElevationPoint> get() = buildElevationProfile(samples)
+    val currentWaypoints: List<TrackWaypoint> get() = waypoints.toList()
 
     fun start(now: Long = System.currentTimeMillis()) {
         startedAtMs = now
         activeSinceMs = now
         accumulatedMs = 0L
         points.clear()
+        waypoints.clear()
         samples.clear()
         lastPoint = null
         lastHeading = null
@@ -73,6 +76,7 @@ class TrackRecorder {
         activeSinceMs = null
         accumulatedMs = 0L
         points.clear()
+        waypoints.clear()
         samples.clear()
         lastPoint = null
         lastHeading = null
@@ -99,6 +103,7 @@ class TrackRecorder {
             durationS = durationS,
             points = points.toList(),
             elevationProfile = profile,
+            waypoints = waypoints.toList(),
         )
     }
 
@@ -153,12 +158,15 @@ class TrackRecorder {
         points: List<GeoPoint>,
         elevationProfile: List<TrackElevationPoint>,
         status: TrackRecorderStatus = TrackRecorderStatus.PAUSED,
+        waypoints: List<TrackWaypoint> = emptyList(),
     ) {
         this.startedAtMs = startedAtMs
         this.accumulatedMs = accumulatedMs
         this.activeSinceMs = null
         this.points.clear()
         this.points.addAll(points)
+        this.waypoints.clear()
+        this.waypoints.addAll(waypoints.take(MAX_TRACK_WAYPOINTS))
         this.samples.clear()
         for (p in elevationProfile) {
             samples.add(ElevationSample(p.lng, p.lat, p.ele, p.d, p.t))
@@ -167,5 +175,26 @@ class TrackRecorder {
         this.lastPoint = null
         this.skipFirstAfterResume = points.isNotEmpty()
         this.status = status
+    }
+
+    fun markWaypoint(label: String? = null): TrackWaypoint? {
+        if (status == TrackRecorderStatus.IDLE) return null
+        val point = points.lastOrNull() ?: return null
+        val clean = label?.trim()?.take(120)?.takeIf { it.isNotEmpty() }
+        val waypoint = TrackWaypoint(
+            lat = point.lat,
+            lng = point.lng,
+            label = clean,
+            recordedAt = Instant.now().toString(),
+        )
+        waypoints.add(waypoint)
+        if (waypoints.size > MAX_TRACK_WAYPOINTS) waypoints.removeAt(0)
+        return waypoint
+    }
+
+    fun removeWaypoint(index: Int): Boolean {
+        if (index !in waypoints.indices) return false
+        waypoints.removeAt(index)
+        return true
     }
 }

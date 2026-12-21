@@ -1,7 +1,10 @@
 package com.nortia.app.data
 
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.math.max
 import kotlin.math.round
+import kotlin.math.roundToInt
 
 data class ElevationSample(
     val lng: Double,
@@ -69,6 +72,95 @@ fun ascentMeters(profile: List<TrackElevationPoint>): Double {
         }
     }
     return round(ascent * 10.0) / 10.0
+}
+
+const val MAX_TRACK_WAYPOINTS = 500
+private const val WAYPOINT_ENDPOINT_TOLERANCE_M = 25.0
+
+fun parseWaypoints(value: JSONArray?): List<TrackWaypoint> {
+    if (value == null) return emptyList()
+    val result = ArrayList<TrackWaypoint>(minOf(value.length(), MAX_TRACK_WAYPOINTS))
+    for (i in 0 until minOf(value.length(), MAX_TRACK_WAYPOINTS)) {
+        val item = value.optJSONObject(i) ?: continue
+        val lat = item.optDouble("lat", Double.NaN)
+        val lng = item.optDouble("lng", Double.NaN)
+        if (!lat.isFinite() || !lng.isFinite() || lat !in -90.0..90.0 || lng !in -180.0..180.0) continue
+        val label = item.optStringOrNull("label")?.trim()?.take(120)?.takeIf { it.isNotEmpty() }
+        val recordedAt = item.optStringOrNull("recordedAt")
+        result.add(TrackWaypoint(lat = lat, lng = lng, label = label, recordedAt = recordedAt))
+    }
+    return result
+}
+
+fun waypointsJson(waypoints: List<TrackWaypoint>): JSONArray {
+    val array = JSONArray()
+    for (waypoint in waypoints.take(MAX_TRACK_WAYPOINTS)) {
+        val item = JSONObject()
+            .put("lat", waypoint.lat)
+            .put("lng", waypoint.lng)
+        waypoint.label?.trim()?.take(120)?.takeIf { it.isNotEmpty() }?.let { item.put("label", it) }
+        waypoint.recordedAt?.let { item.put("recordedAt", it) }
+        array.put(item)
+    }
+    return array
+}
+
+/** Puntos del trazado, con el perfil de elevación como alternativa sin conexión. */
+fun trackPoints(track: Track?): List<GeoPoint> {
+    if (track == null) return emptyList()
+    if (track.points.size >= 2) return track.points
+    if (track.elevationProfile.size >= 2) return track.elevationProfile.map { GeoPoint(it.lat, it.lng) }
+    return emptyList()
+}
+
+fun trackWaypoints(track: Track?): List<TrackWaypoint> = track?.waypoints ?: emptyList()
+
+data class TrackRouteWaypoint(
+    val lat: Double,
+    val lng: Double,
+    val label: String? = null,
+)
+
+data class TrackRouteStops(
+    val origin: TrackRouteWaypoint,
+    val destination: TrackRouteWaypoint,
+    val stops: List<TrackRouteWaypoint>,
+)
+
+/**
+ * Prepara las paradas reutilizables de un recorrido: inicio, puntos marcados
+ * (hasta `maxStops`, repartidos de forma uniforme) y fin.
+ */
+fun trackRouteStops(track: Track?, maxStops: Int = 3): TrackRouteStops? {
+    val points = trackPoints(track)
+    if (points.size < 2) return null
+    val first = points.first()
+    val last = points.last()
+    val origin = TrackRouteWaypoint(first.lat, first.lng)
+    val destination = TrackRouteWaypoint(last.lat, last.lng)
+    val candidates = trackWaypoints(track).filter { waypoint ->
+        distanceMeters(GeoPoint(first.lat, first.lng), GeoPoint(waypoint.lat, waypoint.lng)) > WAYPOINT_ENDPOINT_TOLERANCE_M &&
+            distanceMeters(GeoPoint(last.lat, last.lng), GeoPoint(waypoint.lat, waypoint.lng)) > WAYPOINT_ENDPOINT_TOLERANCE_M
+    }
+    var selected = candidates
+    if (maxStops > 0 && candidates.size > maxStops) {
+        val indexes = sortedSetOf<Int>()
+        if (maxStops == 1) {
+            indexes.add((candidates.size - 1) / 2)
+        } else {
+            for (i in 0 until maxStops) {
+                indexes.add(((i.toDouble() * (candidates.size - 1)) / (maxStops - 1)).roundToInt())
+            }
+        }
+        selected = indexes.map { candidates[it] }
+    } else if (maxStops <= 0) {
+        selected = emptyList()
+    }
+    return TrackRouteStops(
+        origin = origin,
+        destination = destination,
+        stops = selected.map { TrackRouteWaypoint(it.lat, it.lng, it.label?.trim()?.takeIf(String::isNotEmpty)) },
+    )
 }
 
 fun trackDistanceM(points: List<GeoPoint>): Double {

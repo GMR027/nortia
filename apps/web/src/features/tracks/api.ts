@@ -15,7 +15,7 @@ export async function fetchTracks(): Promise<ServerTrack[]> {
   const { data, error } = await supabase
     .from('tracks')
     .select(
-      'id,name,mode,started_at,ended_at,distance_m,ascent_m,duration_s,elevation_profile,created_at',
+      'id,name,mode,started_at,ended_at,distance_m,ascent_m,duration_s,elevation_profile,waypoints,created_at',
     )
     .order('started_at', { ascending: false })
 
@@ -39,6 +39,7 @@ export async function insertTrack(
       ascent_m: track.ascentM,
       duration_s: track.durationS,
       elevation_profile: track.elevationProfile,
+      waypoints: track.waypoints ?? [],
       path: trackPath(track.points),
     },
     { onConflict: 'id' },

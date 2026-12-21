@@ -176,13 +176,21 @@ Estilo **Nortia Design** (claro, por defecto):
 
 **Lugares guardados y fotos:**
 
-- Lista `/places`: tarjetas con miniatura de 96 px, nombre en title, chip de categoría, dirección, etiquetas y contador de fotos.
+- Lista `/places`: tarjetas con miniatura de 96 px, nombre en title, chip de categoría con avatar del icono o imagen del marcador, dirección, etiquetas y contador de fotos.
 - Pendiente de subir: tarjeta con borde punteado amber, badge **Pendiente de subir** y acciones **Reintentar** / **Quitar**.
-- Formulario: campos de 48 px, mini-mapa de 224 px con marcador amber, etiquetas como chips, interruptor de favorito y cuadrícula de fotos de 3 columnas en móvil.
+- Formulario: campos de 48 px, mini-mapa de 224 px con marcador amber, etiquetas como chips, interruptor de favorito y cuadrícula de fotos de 3 columnas en móvil. El selector de categoría agrupa **Categorías generales** y **Mis marcadores**, muestra el avatar de la selección y ofrece **Crear marcador** sin salir del formulario.
 - Fotos: máximo 10 por lugar, JPEG de 1600 px y menos de 500 KB. La galería usa cuadrícula de 3 columnas y lightbox a pantalla completa.
-- Ficha de lugar: nombre, categoría, dirección, etiquetas, favorito, editar, eliminar y galería.
-- Marcadores del mapa: favorito en amber con estrella navy; lugar normal en navy con bookmark paper; pendiente con borde amber punteado. Miden 36 px base, se dibujan a 72 px y escalan de 0.5× a 2.0× según el ajuste **Tamaño de marcadores** de **Ajustes → Mapa**.
+- Ficha de lugar: nombre, categoría con avatar, dirección, etiquetas, favorito, editar, eliminar y galería.
+- Marcadores del mapa: favorito en amber con estrella navy; lugar normal en navy con bookmark paper; pendiente con borde amber punteado. Si el lugar tiene categoría o marcador personal, el centro muestra su icono o la imagen recortada en círculo; si no, el icono genérico. Miden 36 px base, se dibujan a 72 px y escalan de 0.5× a 2.0× según el ajuste **Tamaño de marcadores** de **Ajustes → Mapa**.
 - Los botones destructivos usan texto explícito y confirmación; nunca solo un icono.
+
+**Marcadores personales de lugares:**
+
+- Ruta `/places/markers`, accesible desde **Mis marcadores** en `/places`, en la navegación de Ajustes y desde **Crear marcador** en el formulario del lugar. Título **Mis marcadores**, subtítulo explicativo y CTA **Nuevo marcador**; máximo 50 por cuenta.
+- Lista con avatar circular de 56 px (imagen personalizada o icono integrado), nombre, contador de lugares que lo usan y acciones **Editar** / **Eliminar**. Estado vacío con invitación a crear el primero.
+- Diálogo de creación/edición: nombre de hasta 40 caracteres, rejilla de iconos integrados, vista previa circular y carga de imagen PNG/WebP de 64–1024 px y máximo 2 MB. La imagen se recorta a PNG 256×256 con fondo transparente, sustituye al icono y se puede quitar; se cachea sin conexión. Errores claros de tipo, tamaño, dimensiones, transparencia y lectura.
+- Al eliminar, la confirmación indica cuántos lugares usan el marcador y advierte de que quedarán sin marcador y volverán al icono genérico.
+- En Android la lista y el editor siguen el mismo flujo en Material 3; el mapa usa una capa de símbolos con miniaturas circulares, clic para abrir el detalle y conserva las variantes favorito/pendiente y el perfil de color.
 
 **Estados de moderación de fotos:**
 
@@ -228,7 +236,9 @@ Estilo **Nortia Design** (claro, por defecto):
 - Barra inferior fija: brújula circular con aguja que gira según el rumbo (al pulsarla orienta al norte o vuelve al rumbo), barra de escala dinámica en distancias redondas (m/km), bandera con distancia restante, reloj con ETA y duración, botón de voz y **Terminar**. Incluye el crédito de OpenStreetMap.
 - Aviso descartable: **“Navegación activa, consumo alto de batería”**, con icono de batería ámbar.
 - Desvío: cada 10 s se comprueba la distancia; la tarjeta **“Estás fuera de la ruta”** muestra **“Estamos calculando una ruta nueva…”** mientras recalcula sola. Si falla, **Recalcular** queda disponible y se espera 30 s antes de otro intento automático.
-- Llegada: tarjeta **“Has llegado”** con bandera.
+- Llegada: se detecta con la distancia al destino y la precisión del GPS (radio de 25 a 75 m). Al llegar, el mapa sustituye el pin por una bandera a cuadros **Meta**, la barra inferior muestra la bandera a cuadros y **“Ruta terminada”**, y la tarjeta superior **“Ruta terminada”** permanece visible hasta pulsar **Terminar**; se detienen voz, vista de maniobra y recálculo por desvío.
+- Punto de parking temporal: desde la tarjeta de llegada, **Marcar como punto de parking** guarda la ubicación actual (o el destino como respaldo) en `localStorage` (`nortia.parking.point`) con confirmación y **Deshacer**. No caduca ni requiere cuenta y funciona sin conexión. Si la ruta termina en el punto guardado, la tarjeta muestra **“Has llegado a tu auto”** con opción de quitar el punto.
+- En el mapa, el punto de parking se marca con un pin ámbar con **P** y una tarjeta de proximidad con la distancia, **Centrar en mi auto**, rutas rápidas **A pie** y **En auto** (preseleccionan el modo en el planificador) y **Quitar** con confirmación.
 - La voz anuncia cada maniobra a 1 km, 300 m y ahora; usa Piper local o la voz del navegador y se puede silenciar.
 - Marcador del usuario: icono personalizable con halo de precisión. Por defecto, flecha roja con borde blanco.
 - Todo con objetivos de 44 px, alto contraste y respeto a `prefers-reduced-motion`.

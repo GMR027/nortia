@@ -52,6 +52,7 @@ function progress(
       : 0,
     remainingDistance: 1_000,
     remainingTime: 120,
+    distanceToDestination: 1_000,
     eta: new Date(),
     arrived: false,
   }

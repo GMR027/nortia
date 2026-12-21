@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   Bookmark,
   ChevronUp,
+  Footprints,
   LoaderCircle,
   MapPinned,
   Menu,
@@ -9,7 +10,7 @@ import {
   Route,
   X,
 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { LocaleSwitcher } from '@nortia/shared/i18n'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
@@ -18,11 +19,17 @@ import { SyncIndicator } from '../sync/SyncIndicator'
 import { NotificationBell } from '../notifications/NotificationBell'
 import { AnnouncementBanner } from '../announcements/AnnouncementBanner'
 import { SavedPlacesLayer } from '../places/SavedPlacesLayer'
+import { ParkingCard } from '../parking/ParkingCard'
+import { useParking } from '../parking/ParkingContext'
+import { ParkingLayer } from '../parking/ParkingLayer'
 import { POICard } from '../pois/POICard'
 import { POIFiltersPanel } from '../pois/POIFiltersPanel'
 import { POILayer } from '../pois/POILayer'
 import { usePOI } from '../pois/POIContext'
 import { poiAddress, poiName } from '../pois/format'
+import { useOfflinePlaces } from '../places/OfflinePlacesContext'
+import { useTracks } from '../tracks/api'
+import { TracksMapLayer } from '../tracks/TracksMapLayer'
 import { RouteLayer } from '../routing/RouteLayer'
 import { RoutePlanner } from '../routing/RoutePlanner'
 import { useRoutePlanner } from '../routing/RoutePlannerContext'
@@ -134,6 +141,10 @@ export function MapPage() {
   const [prompt, setPrompt] = useState<SavePromptMode | null>(null)
   const isMobile = useIsMobileViewport()
   const [panelOpen, setPanelOpen] = useState(false)
+  const [tracksVisible, setTracksVisible] = useState(true)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { tracks: localTracks, loaded: offlineLoaded } = useOfflinePlaces()
+  const tracksQuery = useTracks()
   const {
     count,
     loading,
@@ -147,10 +158,97 @@ export function MapPage() {
   const {
     open: plannerOpen,
     openPlanner,
+    openRouteTo,
+    openTrackRoute,
     hasRoute,
     startNavigation,
     clear: clearRoute,
   } = useRoutePlanner()
+  const { parking } = useParking()
+  const showParkingCard =
+    Boolean(parking) &&
+    !selectedPOI &&
+    !selectedPoint &&
+    !hasRoute &&
+    !plannerOpen &&
+    !filtersOpen &&
+    !prompt
+
+  useEffect(() => {
+    const routeTrackId = searchParams.get('routeTrack')
+    const routeTo = searchParams.get('routeTo')
+    if (!routeTrackId && !routeTo) return
+
+    const clearRouteParams = () => {
+      setSearchParams(
+        (current) => {
+          if (
+            !current.has('routeTrack') &&
+            !current.has('routeTo') &&
+            !current.has('routeLabel')
+          ) {
+            return current
+          }
+          const next = new URLSearchParams(current)
+          next.delete('routeTrack')
+          next.delete('routeTo')
+          next.delete('routeLabel')
+          return next
+        },
+        { replace: true },
+      )
+    }
+
+    if (routeTrackId) {
+      const local = localTracks.find((track) => track.id === routeTrackId)
+      const server = (tracksQuery.data ?? []).find(
+        (track) => track.id === routeTrackId,
+      )
+      const track = local ?? server
+      if (!track) {
+        if (offlineLoaded && !tracksQuery.isLoading) clearRouteParams()
+        return
+      }
+      openTrackRoute(track)
+      clearRouteParams()
+      return
+    }
+
+    if (routeTo) {
+      const [latRaw, lngRaw] = routeTo.split(',')
+      const lat = Number(latRaw)
+      const lng = Number(lngRaw)
+      if (
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        Math.abs(lat) <= 90 &&
+        Math.abs(lng) <= 180
+      ) {
+        openRouteTo({
+          id: `route-to-${lat.toFixed(5)}-${lng.toFixed(5)}`,
+          label:
+            searchParams.get('routeLabel')?.trim() || t('map:selectionTitle'),
+          detail: t('map:selectionCoordinates', {
+            lat: lat.toFixed(5),
+            lng: lng.toFixed(5),
+          }),
+          lat,
+          lng,
+        })
+      }
+      clearRouteParams()
+    }
+  }, [
+    localTracks,
+    offlineLoaded,
+    openRouteTo,
+    openTrackRoute,
+    searchParams,
+    setSearchParams,
+    t,
+    tracksQuery.data,
+    tracksQuery.isLoading,
+  ])
 
   const showPanel = !isMobile || panelOpen
 
@@ -214,8 +312,10 @@ export function MapPage() {
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-map-surface text-map-text">
       <MapView />
+      <TracksMapLayer visible={tracksVisible} />
       <POILayer />
       <SavedPlacesLayer />
+      <ParkingLayer />
       <RouteLayer />
       <UserMarker
         map={map}
@@ -321,6 +421,20 @@ export function MapPage() {
                   />
                   <span>{t('routing:openPlanner')}</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTracksVisible((current) => !current)}
+                  aria-pressed={tracksVisible}
+                  className={panelActionClass}
+                >
+                  <Footprints
+                    aria-hidden="true"
+                    size={18}
+                    className="text-map-muted"
+                  />
+                  <span>{t('tracksToggle')}</span>
+                </button>
               </div>
 
               <SyncIndicator className="mt-2" />
@@ -358,6 +472,7 @@ export function MapPage() {
       />
       <SelectionCard />
       <POICard onSave={handleSave} />
+      {showParkingCard ? <ParkingCard userPosition={userPosition} /> : null}
 
       {hasRoute && !plannerOpen && !filtersOpen ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex justify-center px-4">

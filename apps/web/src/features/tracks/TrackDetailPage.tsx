@@ -1,12 +1,15 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   ArrowLeft,
   Clock3,
   Download,
   MapPin,
+  MapPinned,
   Mountain,
+  Navigation,
+  Route,
   TrendingUp,
 } from 'lucide-react'
 import { useLocale } from '@nortia/shared/i18n'
@@ -21,7 +24,12 @@ import {
   exportGpx,
   gpxFileName,
 } from './gpx'
-import { parseElevationProfile } from './trackGeometry'
+import {
+  parseElevationProfile,
+  parseWaypoints,
+  trackPointsFromTrack,
+  trackRouteStops,
+} from './trackGeometry'
 import { TrackPolyline } from './TrackPolyline'
 import type { TrackElevationPoint, TrackMode } from './types'
 
@@ -46,6 +54,7 @@ export function TrackDetailPage() {
   const { t } = useTranslation(['tracks', 'common', 'auth'])
   const { locale } = useLocale()
   const { id } = useParams()
+  const navigate = useNavigate()
   const { tracks: localTracks, loaded } = useOfflinePlaces()
   const tracksQuery = useTracks()
 
@@ -58,6 +67,20 @@ export function TrackDetailPage() {
     if (local) return local.elevationProfile ?? []
     return parseElevationProfile(server?.elevation_profile)
   }, [local, server])
+
+  const waypoints = useMemo(() => {
+    if (local) return parseWaypoints(local.waypoints)
+    return parseWaypoints(server?.waypoints)
+  }, [local, server])
+
+  const canRoute = useMemo(
+    () => Boolean(track && trackRouteStops(track)),
+    [track],
+  )
+  const canShowOnMap = useMemo(
+    () => Boolean(track && trackPointsFromTrack(track).length >= 2),
+    [track],
+  )
 
   if (!track && (tracksQuery.isLoading || !loaded)) {
     return <FullPageLoading />
@@ -117,6 +140,7 @@ export function TrackDetailPage() {
         distanceM: distance,
         durationS: duration,
         elevationProfile: profile,
+        waypoints,
       })
       downloadGpx(content, gpxFileName(name))
     } catch (error) {
@@ -151,6 +175,28 @@ export function TrackDetailPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {canRoute ? (
+              <button
+                type="button"
+                data-testid="use-track-route"
+                onClick={() =>
+                  navigate(`/map?routeTrack=${encodeURIComponent(track.id)}`)
+                }
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border bg-map-primary px-3 text-sm font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                <Route aria-hidden="true" size={17} />
+                {t('tracks:useAsRoute')}
+              </button>
+            ) : null}
+            {canShowOnMap ? (
+              <Link
+                to={`/map?track=${encodeURIComponent(track.id)}`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border bg-map-primary px-3 text-sm font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                <MapPinned aria-hidden="true" size={17} />
+                {t('tracks:viewOnMap')}
+              </Link>
+            ) : null}
             <button
               type="button"
               data-testid="export-gpx"
@@ -235,6 +281,67 @@ export function TrackDetailPage() {
           ) : (
             <p className="mt-4 rounded-xl border border-map-border bg-map-primary px-4 py-6 text-center text-base text-map-muted">
               {t('tracks:noPath')}
+            </p>
+          )}
+        </section>
+
+        <section
+          data-testid="track-waypoints"
+          className="mt-6 rounded-2xl border border-map-border bg-map-elevated p-5 shadow-panel sm:p-6"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-title font-semibold">
+                {t('tracks:waypointsTitle')}
+              </h2>
+              <p className="mt-1 text-sm text-map-muted">
+                {t('tracks:points')}: {waypoints.length}
+              </p>
+            </div>
+            <MapPin
+              aria-hidden="true"
+              size={22}
+              className="text-mercedes-accent"
+            />
+          </div>
+          {waypoints.length > 0 ? (
+            <ul className="mt-4 grid gap-2">
+              {waypoints.map((waypoint, index) => {
+                const label =
+                  waypoint.label ||
+                  t('tracks:waypointNumber', { number: index + 1 })
+                const params = new URLSearchParams({
+                  routeTo: `${waypoint.lat.toFixed(6)},${waypoint.lng.toFixed(6)}`,
+                })
+                if (waypoint.label) params.set('routeLabel', waypoint.label)
+                return (
+                  <li
+                    key={`${waypoint.lat}-${waypoint.lng}-${index}`}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-map-border bg-map-primary px-3 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-base font-semibold">
+                        {label}
+                      </p>
+                      <p className="mt-0.5 text-sm text-map-muted">
+                        {waypoint.lat.toFixed(5)}, {waypoint.lng.toFixed(5)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/map?${params.toString()}`)}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border bg-map-elevated px-3 text-sm font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    >
+                      <Navigation aria-hidden="true" size={16} />
+                      {t('tracks:goToPoint')}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="mt-4 rounded-xl border border-map-border bg-map-primary px-4 py-6 text-center text-base text-map-muted">
+              {t('tracks:waypointsEmpty')}
             </p>
           )}
         </section>

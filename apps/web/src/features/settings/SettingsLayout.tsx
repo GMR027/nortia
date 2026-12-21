@@ -22,6 +22,7 @@ import {
   Scale,
   Settings,
   Shield,
+  Tag,
   User,
   Volume2,
   WifiOff,
@@ -54,6 +55,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     key: 'sidebarContent',
     links: [
       { to: '/places', key: 'navPlaces', icon: Bookmark },
+      { to: '/places/markers', key: 'navPlaceMarkers', icon: Tag },
       { to: '/tracks', key: 'navTracks', icon: Route },
     ],
   },

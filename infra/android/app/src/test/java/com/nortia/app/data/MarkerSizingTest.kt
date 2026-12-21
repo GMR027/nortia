@@ -33,5 +33,9 @@ class MarkerSizingTest {
         assertEquals(7f, MarkerSizing.savedPlaceRadius(1f), 0.0001f)
         assertEquals(14f, MarkerSizing.savedPlaceRadius(2f), 0.0001f)
         assertEquals(3.5f, MarkerSizing.savedPlaceRadius(0.5f), 0.0001f)
+
+        assertEquals(0.72f, MarkerSizing.savedPlaceIconSize(1f), 0.0001f)
+        assertEquals(1.44f, MarkerSizing.savedPlaceIconSize(2f), 0.0001f)
+        assertEquals(0.36f, MarkerSizing.savedPlaceIconSize(0.5f), 0.0001f)
     }
 }

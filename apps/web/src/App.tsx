@@ -25,9 +25,11 @@ import { NavigationPage } from './features/navigation/NavigationPage'
 import { MapPreferencesProvider } from './features/map/MapPreferencesContext'
 import { OfflineMapProvider } from './features/offline/OfflineMapContext'
 import { NotificationsProvider } from './features/notifications/NotificationsContext'
+import { ParkingProvider } from './features/parking/ParkingContext'
 import { OfflinePlacesProvider } from './features/places/OfflinePlacesContext'
 import { PlaceDetailPage } from './features/places/PlaceDetailPage'
 import { PlaceFormPage } from './features/places/PlaceFormPage'
+import { PlaceMarkersPage } from './features/places/PlaceMarkersPage'
 import { PlacesListPage } from './features/places/PlacesListPage'
 import { POIProvider } from './features/pois/POIContext'
 import { RoutePlannerProvider } from './features/routing/RoutePlannerContext'
@@ -86,6 +88,7 @@ export default function App() {
               <OfflineMapProvider>
               <OfflinePlacesProvider>
                 <MapPreferencesProvider>
+                <ParkingProvider>
                 <MfaGate>
                   <Routes>
                     <Route path="/" element={<Navigate to="/map" replace />} />
@@ -182,6 +185,16 @@ export default function App() {
                         <RequireAuth>
                           <OnboardingGuard>
                             <TrackDetailPage />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/places/markers"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <PlaceMarkersPage />
                           </OnboardingGuard>
                         </RequireAuth>
                       }
@@ -302,6 +315,7 @@ export default function App() {
                   <LegalReacceptanceModal />
                   <UpdateRequiredModal />
                 </MfaGate>
+                </ParkingProvider>
                 </MapPreferencesProvider>
               </OfflinePlacesProvider>
               </OfflineMapProvider>

@@ -666,3 +666,205 @@ test('navegación: baja el GPS a 3 s en rectas y vuelve a 1 Hz', async ({
     timeout: 10_000,
   })
 })
+
+test('navegación: llegada con bandera, parking persistente y regreso a pie o en auto', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  await mockPlanner(page)
+  await seedNavigation(page, start.lat, start.lng, { fakeGeo: true })
+  await expect(page.getByTestId('navigation-destination')).toHaveCount(1)
+  await expect(page.getByTestId('navigation-finish-flag')).toHaveCount(0)
+
+  await setFakeLocation(page, end.lat, end.lng)
+
+  const arrivalCard = page.getByTestId('arrival-card')
+  await expect(arrivalCard).toBeVisible({ timeout: 10_000 })
+  await expect(arrivalCard.getByText('Ruta terminada')).toBeVisible()
+  await expect(page.getByTestId('navigation-finish-flag')).toHaveCount(1)
+  await expect(page.getByTestId('navigation-destination')).toHaveCount(0)
+  await expect(page.getByTestId('navigation-map')).toHaveAttribute(
+    'data-arrived',
+    'true',
+  )
+  await expect(page.getByTestId('navigation-distance')).toHaveText(
+    'Ruta terminada',
+  )
+
+  const readParking = () =>
+    page.evaluate(() => {
+      const raw = localStorage.getItem('nortia.parking.point')
+      return raw
+        ? (JSON.parse(raw) as {
+            latitude: number
+            longitude: number
+            createdAt: number
+          })
+        : null
+    })
+
+  await arrivalCard
+    .getByRole('button', { name: 'Marcar como punto de parking' })
+    .click()
+  await expect(arrivalCard.getByTestId('parking-feedback')).toContainText(
+    'Punto de parking guardado',
+  )
+  const saved = await readParking()
+  expect(saved?.latitude).toBeCloseTo(end.lat, 4)
+  expect(saved?.longitude).toBeCloseTo(end.lng, 4)
+  expect(saved?.createdAt).toBeGreaterThan(0)
+
+  await arrivalCard
+    .getByTestId('parking-feedback')
+    .getByRole('button', { name: 'Deshacer' })
+    .click()
+  await expect(arrivalCard.getByTestId('parking-feedback')).toHaveCount(0)
+  expect(await readParking()).toBeNull()
+
+  await arrivalCard
+    .getByRole('button', { name: 'Marcar como punto de parking' })
+    .click()
+  await expect(arrivalCard.getByTestId('parking-feedback')).toContainText(
+    'Punto de parking guardado',
+  )
+
+  await page.getByRole('button', { name: 'Terminar' }).click()
+  await expect(page).toHaveURL(/\/map$/)
+  await expect(page.getByTestId('parking-card')).toBeVisible()
+  await expect(page.getByTestId('parking-marker')).toHaveCount(1)
+  await expect(page.getByTestId('parking-distance')).toContainText(
+    'Tu auto está a',
+  )
+
+  await page.reload()
+  await expect(page.getByTestId('parking-card')).toBeVisible()
+  await expect(page.getByTestId('parking-marker')).toHaveCount(1)
+  expect((await readParking())?.latitude).toBeCloseTo(end.lat, 4)
+
+  await page.getByRole('button', { name: 'Centrar en mi auto' }).click()
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        ({ lat, lng }) => {
+          const map = (
+            window as unknown as {
+              __nortiaMap?: {
+                getCenter: () => { lat: number; lng: number }
+              }
+            }
+          ).__nortiaMap
+          if (!map) return 999
+          const center = map.getCenter()
+          return Math.max(
+            Math.abs(center.lat - lat),
+            Math.abs(center.lng - lng),
+          )
+        },
+        { lat: end.lat, lng: end.lng },
+      ),
+    )
+    .toBeLessThan(0.001)
+
+  await page.getByRole('button', { name: 'A pie' }).click()
+  const walkPlanner = page.getByRole('dialog', { name: 'Planifica tu ruta' })
+  await expect(walkPlanner).toBeVisible()
+  await expect(
+    walkPlanner.getByRole('button', { name: 'Caminar' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await expect(
+    walkPlanner.getByRole('combobox', { name: 'Buscar Destino' }),
+  ).toHaveValue('Punto de parking')
+  await expect(
+    walkPlanner.getByRole('combobox', { name: 'Buscar Origen' }),
+  ).toHaveValue('Mi ubicación')
+  await walkPlanner.getByRole('button', { name: 'Cerrar planificador' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Cancelar ruta' }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Cancelar ruta' }).click()
+  await expect(page.getByTestId('parking-card')).toBeVisible()
+
+  await page
+    .getByTestId('parking-card')
+    .getByRole('button', { name: 'En auto' })
+    .click()
+  const carPlanner = page.getByRole('dialog', { name: 'Planifica tu ruta' })
+  await expect(carPlanner).toBeVisible()
+  await expect(
+    carPlanner.getByRole('button', { name: 'Auto' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await carPlanner.getByRole('button', { name: 'Cerrar planificador' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Cancelar ruta' }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Cancelar ruta' }).click()
+
+  const card = page.getByTestId('parking-card')
+  await expect(card).toBeVisible()
+  await card.getByRole('button', { name: 'Quitar', exact: true }).click()
+  const confirm = page.getByRole('dialog', {
+    name: '¿Quitar el punto de parking?',
+  })
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole('button', { name: 'Quitar punto' }).click()
+  await expect(page.getByTestId('parking-card')).toHaveCount(0)
+  await expect(page.getByTestId('parking-marker')).toHaveCount(0)
+  expect(await readParking()).toBeNull()
+
+  await page.reload()
+  await expect(page.getByTestId('parking-card')).toHaveCount(0)
+  await expect(page.getByTestId('parking-marker')).toHaveCount(0)
+})
+
+test('navegación: llegar al punto de parking permite quitarlo y deshacer', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await page.addInitScript(
+    ({ latitude, longitude }) => {
+      localStorage.setItem(
+        'nortia.parking.point',
+        JSON.stringify({
+          latitude,
+          longitude,
+          accuracy: 5,
+          createdAt: Date.now(),
+        }),
+      )
+    },
+    { latitude: end.lat, longitude: end.lng },
+  )
+  await seedNavigation(page, start.lat, start.lng, { fakeGeo: true })
+
+  await setFakeLocation(page, end.lat, end.lng)
+  const arrivalCard = page.getByTestId('arrival-card')
+  await expect(arrivalCard).toBeVisible({ timeout: 10_000 })
+  await expect(arrivalCard.getByText('Ruta terminada')).toBeVisible()
+  await expect(arrivalCard.getByText('Has llegado a tu auto')).toBeVisible()
+  await expect(
+    arrivalCard.getByRole('button', { name: 'Quitar punto de parking' }),
+  ).toBeVisible()
+  await expect(
+    arrivalCard.getByRole('button', { name: 'Marcar como punto de parking' }),
+  ).toHaveCount(0)
+
+  await arrivalCard
+    .getByRole('button', { name: 'Quitar punto de parking' })
+    .click()
+  const feedback = arrivalCard.getByTestId('parking-feedback')
+  await expect(feedback).toContainText('Punto de parking eliminado')
+  expect(
+    await page.evaluate(() => localStorage.getItem('nortia.parking.point')),
+  ).toBeNull()
+  await expect(arrivalCard.getByText('Has llegado a tu auto')).toHaveCount(0)
+
+  await feedback.getByRole('button', { name: 'Deshacer' }).click()
+  await expect(arrivalCard.getByTestId('parking-feedback')).toHaveCount(0)
+  await expect(arrivalCard.getByText('Has llegado a tu auto')).toBeVisible()
+  await expect(
+    arrivalCard.getByRole('button', { name: 'Quitar punto de parking' }),
+  ).toBeVisible()
+  expect(
+    await page.evaluate(() => localStorage.getItem('nortia.parking.point')),
+  ).not.toBeNull()
+})

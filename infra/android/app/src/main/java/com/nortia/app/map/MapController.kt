@@ -22,6 +22,8 @@ import com.nortia.app.data.PoiIcons
 import com.nortia.app.data.PoiMarkerColors
 import com.nortia.app.data.RoutePlan
 import com.nortia.app.data.SavedPlace
+import com.nortia.app.data.Track
+import com.nortia.app.data.trackPoints
 import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -36,6 +38,7 @@ import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.sources.GeoJsonSource
+import java.io.File
 
 /**
  * Capa de control sobre MapLibre Native. Mantiene las fuentes GeoJSON de la app
@@ -46,7 +49,9 @@ class MapController(
     val map: MapLibreMap,
     var onMapClick: (GeoPoint) -> Unit = {},
     var onPoiClick: (Poi) -> Unit = {},
+    var onSavedPlaceClick: (String) -> Unit = {},
     var onCameraIdle: (BBox) -> Unit = {},
+    var onTrackClick: (String) -> Unit = {},
 ) {
     private var styleLoaded = false
     private var loadedStyleKey: String? = null
@@ -61,8 +66,14 @@ class MapController(
     private var pois: List<Poi> = emptyList()
     private var poiIconsBySlug: Map<String, String> = emptyMap()
     private var savedPlaces: List<SavedPlace> = emptyList()
+    private var savedPlaceCategories: List<PoiCategory> = emptyList()
+    private var savedPlaceImages: Map<String, File> = emptyMap()
+    private var pendingPlaceIds: Set<String> = emptySet()
     private var route: RoutePlan? = null
     private var routePolyline: RoutePolyline? = null
+    private var tracks: List<Track> = emptyList()
+    private var tracksVisible: Boolean = true
+    private var selectedTrackId: String? = null
     private var markerSettings = MarkerSettings()
     private var markerLocalFile: String? = null
     private var mapMarkerSize: Float = 1f
@@ -79,6 +90,14 @@ class MapController(
         "nortia-saved-source",
         "nortia-route-source",
         "nortia-route-flow-source",
+        "nortia-tracks-source",
+        "nortia-track-waypoints-source",
+    )
+    private val trackLayerIds = listOf(
+        "nortia-tracks-casing",
+        "nortia-tracks-line",
+        "nortia-track-waypoints",
+        "nortia-track-waypoints-label",
     )
 
     private val routeFlowHandler = Handler(Looper.getMainLooper())
@@ -100,6 +119,16 @@ class MapController(
         map.uiSettings.setRotateGesturesEnabled(true)
         map.addOnMapClickListener { latLng ->
             val point = map.projection.toScreenLocation(latLng)
+            val savedFeatures = try {
+                map.queryRenderedFeatures(point, "nortia-saved-layer")
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val savedId = savedFeatures.firstOrNull()?.properties()?.get("placeId")?.asString
+            if (!savedId.isNullOrBlank()) {
+                onSavedPlaceClick(savedId)
+                return@addOnMapClickListener true
+            }
             val features = try {
                 map.queryRenderedFeatures(point, "nortia-pois-layer")
             } catch (_: Exception) {
@@ -121,7 +150,26 @@ class MapController(
                     ),
                 )
             } else {
-                onMapClick(GeoPoint(latLng.latitude, latLng.longitude))
+                val trackId = if (tracksVisible) {
+                    val lineFeature = try {
+                        map.queryRenderedFeatures(point, "nortia-tracks-line").firstOrNull()
+                    } catch (_: Exception) {
+                        null
+                    }
+                    val waypointFeature = if (lineFeature == null) {
+                        try {
+                            map.queryRenderedFeatures(point, "nortia-track-waypoints").firstOrNull()
+                        } catch (_: Exception) {
+                            null
+                        }
+                    } else null
+                    (lineFeature ?: waypointFeature)?.properties()?.get("id")?.asString
+                } else null
+                if (!trackId.isNullOrBlank()) {
+                    onTrackClick(trackId)
+                } else {
+                    onMapClick(GeoPoint(latLng.latitude, latLng.longitude))
+                }
             }
             true
         }
@@ -176,11 +224,46 @@ class MapController(
             }
         }
 
-        val savedLayer = CircleLayer("nortia-saved-layer", "nortia-saved-source").withProperties(
-            PropertyFactory.circleRadius(MarkerSizing.savedPlaceRadius(mapMarkerSize)),
-            PropertyFactory.circleColor(Color.parseColor("#2F9E6F")),
-            PropertyFactory.circleStrokeWidth(2f),
-            PropertyFactory.circleStrokeColor(Color.parseColor("#F4F1E8")),
+        val trackCasing = LineLayer("nortia-tracks-casing", "nortia-tracks-source").withProperties(
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            PropertyFactory.lineWidth(8f),
+            PropertyFactory.lineColor(Color.parseColor("#FFFFFF")),
+            PropertyFactory.lineOpacity(0.75f),
+        )
+        val trackLine = LineLayer("nortia-tracks-line", "nortia-tracks-source").withProperties(
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            PropertyFactory.lineWidth(5f),
+            PropertyFactory.lineColor(Color.parseColor("#F2C200")),
+            PropertyFactory.lineOpacity(0.95f),
+        )
+        val trackWaypoint = CircleLayer("nortia-track-waypoints", "nortia-track-waypoints-source").withProperties(
+            PropertyFactory.circleRadius(6f),
+            PropertyFactory.circleColor(Color.parseColor("#FF5A1F")),
+            PropertyFactory.circleStrokeWidth(2.5f),
+            PropertyFactory.circleStrokeColor(Color.parseColor("#FFFFFF")),
+        )
+        val trackWaypointLabel = SymbolLayer("nortia-track-waypoints-label", "nortia-track-waypoints-source").withProperties(
+            PropertyFactory.textField(Expression.get("label")),
+            PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+            PropertyFactory.textSize(11f),
+            PropertyFactory.textColor(Color.parseColor("#FFFFFF")),
+            PropertyFactory.textHaloColor(Color.parseColor("#0B1A2B")),
+            PropertyFactory.textHaloWidth(2f),
+            PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
+            PropertyFactory.textOffset(arrayOf(0f, 1.2f)),
+            PropertyFactory.textAllowOverlap(true),
+            PropertyFactory.textIgnorePlacement(true),
+            PropertyFactory.visibility(if (tracksVisible) Property.VISIBLE else Property.NONE),
+        )
+        val savedLayer = SymbolLayer("nortia-saved-layer", "nortia-saved-source").withProperties(
+            PropertyFactory.iconImage(Expression.get("iconId")),
+            PropertyFactory.iconSize(MarkerSizing.savedPlaceIconSize(mapMarkerSize)),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_CENTER),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
         )
         ensurePoiImages(style)
         val poisLayer = SymbolLayer("nortia-pois-layer", "nortia-pois-source").withProperties(
@@ -248,7 +331,7 @@ class MapController(
             ),
             PropertyFactory.iconRotate(markerIconRotate()),
         )
-        for (layer in listOf(savedLayer, poisLayer, routeHalo, routeCasing, routeLine, routeFlow, selectedLayer, searchLayer, userLayer, userSymbol)) {
+        for (layer in listOf(trackCasing, trackLine, trackWaypoint, trackWaypointLabel, savedLayer, poisLayer, routeHalo, routeCasing, routeLine, routeFlow, selectedLayer, searchLayer, userLayer, userSymbol)) {
             if (style.getLayer(layer.id) == null) style.addLayer(layer)
         }
         applyMarker(style)
@@ -281,9 +364,8 @@ class MapController(
         } catch (_: Exception) {
         }
         try {
-            (style.getLayer("nortia-saved-layer") as? CircleLayer)?.withProperties(
-                PropertyFactory.circleRadius(MarkerSizing.savedPlaceRadius(mapMarkerSize)),
-                PropertyFactory.circleStrokeWidth(2f),
+            (style.getLayer("nortia-saved-layer") as? SymbolLayer)?.withProperties(
+                PropertyFactory.iconSize(MarkerSizing.savedPlaceIconSize(mapMarkerSize)),
             )
         } catch (_: Exception) {
         }
@@ -348,7 +430,64 @@ class MapController(
         )
         updatePoiSource(style)
         updateSavedSource(style)
+        updateTrackSources(style)
         updateRouteSource(style)
+    }
+
+    private fun updateTrackSources(style: Style) {
+        val lineFeatures = JSONArray()
+        val waypointFeatures = JSONArray()
+        if (tracksVisible) {
+            for (track in tracks) {
+                val points = trackPoints(track)
+                if (points.size >= 2) {
+                    val coords = JSONArray()
+                    for (point in points) coords.put(JSONArray().put(point.lng).put(point.lat))
+                    lineFeatures.put(
+                        JSONObject()
+                            .put("type", "Feature")
+                            .put("geometry", JSONObject().put("type", "LineString").put("coordinates", coords))
+                            .put(
+                                "properties",
+                                JSONObject()
+                                    .put("id", track.id)
+                                    .put("mode", track.mode)
+                                    .put("selected", track.id == selectedTrackId),
+                            ),
+                    )
+                }
+                for ((index, waypoint) in track.waypoints.withIndex()) {
+                    waypointFeatures.put(
+                        JSONObject()
+                            .put("type", "Feature")
+                            .put(
+                                "geometry",
+                                JSONObject().put("type", "Point").put(
+                                    "coordinates",
+                                    JSONArray().put(waypoint.lng).put(waypoint.lat),
+                                ),
+                            )
+                            .put(
+                                "properties",
+                                JSONObject()
+                                    .put("id", track.id)
+                                    .put("index", index)
+                                    .put("label", waypoint.label?.trim().orEmpty())
+                                    .put("selected", track.id == selectedTrackId),
+                            ),
+                    )
+                }
+            }
+        }
+        updateSource(style, "nortia-tracks-source", featureCollection(lineFeatures))
+        updateSource(style, "nortia-track-waypoints-source", featureCollection(waypointFeatures))
+        val visibility = if (tracksVisible) Property.VISIBLE else Property.NONE
+        for (id in trackLayerIds) {
+            try {
+                style.getLayer(id)?.setProperties(PropertyFactory.visibility(visibility))
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun updateSource(style: Style, id: String, json: String) {
@@ -376,14 +515,77 @@ class MapController(
         updateSource(style, "nortia-pois-source", featureCollection(features))
     }
 
+    private data class SavedIconSpec(
+        val id: String,
+        val icon: String?,
+        val favorite: Boolean,
+        val pending: Boolean,
+        val imageFile: File?,
+    )
+
+    private fun categoryForPlace(place: SavedPlace): PoiCategory? =
+        place.categoryId?.let { id -> savedPlaceCategories.firstOrNull { it.id == id } }
+            ?: place.categorySlug?.let { slug -> savedPlaceCategories.firstOrNull { it.slug == slug } }
+
+    private fun savedIconSpec(place: SavedPlace): SavedIconSpec {
+        val category = categoryForPlace(place)
+        val pending = place.id in pendingPlaceIds
+        val favorite = !pending && place.isFavorite
+        val variant = when {
+            pending -> "pending"
+            favorite -> "favorite"
+            else -> "normal"
+        }
+        val categoryKey = category?.id ?: place.categoryId ?: category?.slug ?: place.categorySlug ?: "generic"
+        val icon = category?.icon ?: place.categoryIcon
+        val imagePath = category?.imagePath ?: place.categoryImagePath
+        val imageFile = imagePath?.let { savedPlaceImages[it] }
+        val imageStamp = imageFile?.let { "${it.length()}-${it.lastModified()}" } ?: if (imagePath != null) "remote" else "none"
+        val id = "nortia-saved-$variant-$categoryKey-${PoiIcons.normalize(icon)}-$imageStamp"
+        return SavedIconSpec(
+            id = id,
+            icon = icon,
+            favorite = favorite,
+            pending = pending,
+            imageFile = imageFile,
+        )
+    }
+
+    private fun ensureSavedPlaceImages(style: Style) {
+        for (place in savedPlaces) {
+            val spec = savedIconSpec(place)
+            if (style.getImage(spec.id) != null) continue
+            val bitmap = PoiIcons.loadSavedPlaceBitmap(
+                context = context,
+                icon = spec.icon,
+                favorite = spec.favorite,
+                pending = spec.pending,
+                colors = poiMarkerColors,
+                imageFile = spec.imageFile,
+            ) ?: continue
+            try {
+                style.addImage(spec.id, bitmap)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun updateSavedSource(style: Style) {
+        ensureSavedPlaceImages(style)
         val features = JSONArray()
         for (place in savedPlaces) {
+            val spec = savedIconSpec(place)
             features.put(
                 JSONObject()
                     .put("type", "Feature")
                     .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray().put(place.longitude).put(place.latitude)))
-                    .put("properties", JSONObject().put("name", place.name).put("placeId", place.id)),
+                    .put(
+                        "properties",
+                        JSONObject()
+                            .put("name", place.name)
+                            .put("placeId", place.id)
+                            .put("iconId", spec.id),
+                    ),
             )
         }
         updateSource(style, "nortia-saved-source", featureCollection(features))
@@ -528,6 +730,53 @@ class MapController(
     fun setSavedPlaces(list: List<SavedPlace>) {
         savedPlaces = list
         applyStyle()
+    }
+
+    fun setPlaceMarkerData(
+        categories: List<PoiCategory>,
+        images: Map<String, File>,
+        pendingIds: Set<String>,
+    ) {
+        if (savedPlaceCategories == categories && savedPlaceImages == images && pendingPlaceIds == pendingIds) return
+        savedPlaceCategories = categories
+        savedPlaceImages = images
+        pendingPlaceIds = pendingIds
+        applyStyle()
+    }
+
+    fun setTracks(list: List<Track>, visible: Boolean, selectedId: String?) {
+        tracks = list
+        tracksVisible = visible
+        selectedTrackId = selectedId
+        applyStyle()
+    }
+
+    fun setTracksVisible(visible: Boolean) {
+        if (tracksVisible == visible) return
+        tracksVisible = visible
+        applyStyle()
+    }
+
+    fun setSelectedTrack(trackId: String?) {
+        if (selectedTrackId == trackId) return
+        selectedTrackId = trackId
+        applyStyle()
+    }
+
+    fun fitTrack(track: Track) {
+        val points = trackPoints(track)
+        if (points.size < 2) return
+        val builder = LatLngBounds.Builder()
+        val step = if (points.size > 1500) points.size / 1500 else 1
+        for ((index, point) in points.withIndex()) {
+            if (index % step == 0 || index == points.lastIndex) {
+                builder.include(LatLng(point.lat, point.lng))
+            }
+        }
+        try {
+            map.animateCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), 150), duration(800))
+        } catch (_: Exception) {
+        }
     }
 
     fun setRoute(plan: RoutePlan?) {

@@ -6,7 +6,7 @@ import type { POICategory } from './types'
 
 const osmTagsSchema = z.record(z.string(), z.array(z.string()))
 
-const categorySchema = z.object({
+export const categorySchema = z.object({
   id: z.string(),
   slug: z.string(),
   name_es: z.string(),
@@ -14,6 +14,8 @@ const categorySchema = z.object({
   icon: z.string(),
   sort_order: z.number(),
   osm_tags: osmTagsSchema,
+  user_id: z.string().nullable().optional(),
+  image_path: z.string().nullable().optional(),
 })
 
 export const DEFAULT_ACTIVE_LAYERS = ['gas_station', 'hospital']
@@ -124,7 +126,10 @@ export const FALLBACK_POI_CATEGORIES: POICategory[] = [
 export async function fetchPOICategories(): Promise<POICategory[]> {
   const { data, error } = await supabase
     .from('poi_categories')
-    .select('id, slug, name_es, name_en, icon, sort_order, osm_tags')
+    .select(
+      'id, slug, name_es, name_en, icon, sort_order, osm_tags, user_id, image_path',
+    )
+    .is('user_id', null)
     .eq('is_active', true)
     .order('sort_order', { ascending: true })
 

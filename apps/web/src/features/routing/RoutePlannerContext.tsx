@@ -34,6 +34,10 @@ import { saveNavigationSession } from '../navigation/session'
 import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { useVehicleProfile } from '../vehicle/useVehicleProfile'
 import { localValhallaRouter } from '../routePacks/localValhalla'
+import {
+  trackRouteStops,
+  type TrackGeometrySource,
+} from '../tracks/trackGeometry'
 import { readTravelMode, writeTravelMode } from '../vehicle/unit'
 import {
   ebikeRangeWarning,
@@ -53,7 +57,13 @@ import type {
 type RoutePlannerContextValue = {
   open: boolean
   openPlanner: () => void
-  openRouteTo: (point: PlannerStop) => void
+  openRouteTo: (
+    point: PlannerStop,
+    options?: { mode?: ActiveTravelMode },
+  ) => void
+  openTrackRoute: (
+    track: TrackGeometrySource & { mode?: string | null },
+  ) => boolean
   closePlanner: () => void
   slots: StopSlot[]
   points: PlannerStop[]
@@ -630,10 +640,12 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   )
 
   const openRouteTo = useCallback(
-    (point: PlannerStop) => {
+    (point: PlannerStop, options?: { mode?: ActiveTravelMode }) => {
       requestIdRef.current += 1
       controllerRef.current?.abort()
       hasRouteRef.current = false
+
+      if (options?.mode) setMode(options.mode)
 
       const originId = makeId()
       setSlots([
@@ -655,7 +667,73 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
       setOpen(true)
       locateStop(originId)
     },
-    [locateStop],
+    [locateStop, setMode],
+  )
+
+  const openTrackRoute = useCallback(
+    (track: TrackGeometrySource & { mode?: string | null }) => {
+      const routeStops = trackRouteStops(
+        track,
+        Math.max(0, MAX_ROUTE_POINTS - 2),
+      )
+      if (!routeStops) return false
+
+      requestIdRef.current += 1
+      controllerRef.current?.abort()
+      hasRouteRef.current = false
+      cancelLocating()
+
+      if (
+        track.mode === 'walk' ||
+        track.mode === 'bike' ||
+        track.mode === 'car' ||
+        track.mode === 'truck' ||
+        track.mode === 'ebike'
+      ) {
+        setMode(track.mode)
+      }
+
+      const stopPoints = [
+        routeStops.origin,
+        ...routeStops.stops,
+        routeStops.destination,
+      ]
+      const nextSlots: StopSlot[] = stopPoints.map((stop, index) => {
+        const role: StopSlot['role'] =
+          index === 0
+            ? 'origin'
+            : index === stopPoints.length - 1
+              ? 'destination'
+              : 'stop'
+        const label =
+          stop.label?.trim() ||
+          (role === 'origin'
+            ? t('trackOrigin')
+            : role === 'destination'
+              ? t('trackDestination')
+              : t('trackStop', { number: index }))
+        const point: PlannerStop = {
+          id: `track-${index}-${stop.lat.toFixed(5)}-${stop.lng.toFixed(5)}`,
+          label,
+          detail: `${stop.lat.toFixed(5)}, ${stop.lng.toFixed(5)}`,
+          lat: stop.lat,
+          lng: stop.lng,
+        }
+        return { id: makeId(), role, query: label, point }
+      })
+
+      setSlots(nextSlots)
+      setPickingStopId(null)
+      setCandidates([])
+      setSelectedIndex(0)
+      setStatus('idle')
+      setError(null)
+      setOptimized(false)
+      pendingAutoCalculateRef.current = true
+      setOpen(true)
+      return true
+    },
+    [cancelLocating, setMode, t],
   )
 
   const closePlanner = useCallback(() => {
@@ -676,6 +754,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     open,
     openPlanner,
     openRouteTo,
+    openTrackRoute,
     closePlanner,
     slots,
     points,

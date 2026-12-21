@@ -14,6 +14,8 @@ import { INITIAL_VIEW } from '../../map/config'
 import { useAuth } from '../auth/AuthContext'
 import { categoryName } from '../pois/categories'
 import { BlobPhoto } from './BlobPhoto'
+import { PlaceCategoryBadge } from './PlaceCategoryBadge'
+import { PlaceMarkerDialog } from './PlaceMarkerDialog'
 import { placeErrorKey, isNetworkError } from './errors'
 import { uploadPlacePhotos } from './photos'
 import { useOfflinePlaces } from './OfflinePlacesContext'
@@ -95,7 +97,20 @@ export function SavedPlaceForm({
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(
     null,
   )
+  const [extraCategories, setExtraCategories] = useState<POICategory[]>([])
+  const [markerDialogOpen, setMarkerDialogOpen] = useState(false)
   const photoInputRef = useRef<HTMLInputElement>(null)
+
+  const allCategories = [
+    ...categories,
+    ...extraCategories.filter(
+      (extra) => !categories.some((category) => category.slug === extra.slug),
+    ),
+  ]
+  const globalCategories = allCategories.filter((category) => !category.user_id)
+  const personalCategories = allCategories.filter((category) =>
+    Boolean(category.user_id),
+  )
 
   const existingPhotos = place?.photos.length ?? 0
   const remainingPhotos = Math.max(
@@ -115,10 +130,19 @@ export function SavedPlaceForm({
   })
 
   const selectedCategory =
-    categories.find((category) => category.slug === categorySlug) ??
-    categories.find((category) => category.slug === initialCategorySlug)
+    allCategories.find((category) => category.slug === categorySlug) ??
+    allCategories.find((category) => category.slug === initialCategorySlug)
   const selectedCategoryId = selectedCategory?.id ?? null
   const selectedCategorySlug = selectedCategory?.slug ?? ''
+
+  const handleMarkerSaved = (saved: POICategory) => {
+    setExtraCategories((current) =>
+      current.some((category) => category.slug === saved.slug)
+        ? current
+        : [...current, saved],
+    )
+    setCategorySlug(saved.slug)
+  }
 
   const addTag = () => {
     const clean = tagInput.trim()
@@ -315,8 +339,9 @@ export function SavedPlaceForm({
     : null
 
   return (
-    <form onSubmit={(event) => void handleSubmit(event)} className="grid gap-5">
-      {errorKey ? <FormAlert message={t(errorKey)} /> : null}
+    <>
+      <form onSubmit={(event) => void handleSubmit(event)} className="grid gap-5">
+        {errorKey ? <FormAlert message={t(errorKey)} /> : null}
 
       <div>
         <label htmlFor="place-name" className={labelClass}>
@@ -349,22 +374,49 @@ export function SavedPlaceForm({
       </div>
 
       <div>
-        <label htmlFor="place-category" className={labelClass}>
-          {t('places:form.categoryLabel')}
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor="place-category" className={labelClass}>
+            {t('places:form.categoryLabel')}
+          </label>
+          <button
+            type="button"
+            onClick={() => setMarkerDialogOpen(true)}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-map-border bg-map-primary px-3 text-sm font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            <Plus aria-hidden="true" size={16} />
+            {t('places:form.createMarker')}
+          </button>
+        </div>
         <select
           id="place-category"
           value={selectedCategorySlug}
           onChange={(event) => setCategorySlug(event.target.value)}
           className={inputClass}
         >
-          <option value="">{t('places:form.categoryLabel')}</option>
-          {categories.map((category) => (
-            <option key={category.slug} value={category.slug}>
-              {categoryName(category, locale)}
-            </option>
-          ))}
+          <option value="">{t('places:form.categoryPlaceholder')}</option>
+          <optgroup label={t('places:form.generalCategories')}>
+            {globalCategories.map((category) => (
+              <option key={category.slug} value={category.slug}>
+                {categoryName(category, locale)}
+              </option>
+            ))}
+          </optgroup>
+          {personalCategories.length > 0 ? (
+            <optgroup label={t('places:form.myMarkers')}>
+              {personalCategories.map((category) => (
+                <option key={category.slug} value={category.slug}>
+                  {categoryName(category, locale)}
+                </option>
+              ))}
+            </optgroup>
+          ) : null}
         </select>
+        {selectedCategory ? (
+          <PlaceCategoryBadge category={selectedCategory} className="mt-2" />
+        ) : null}
+        <p className="mt-2 text-sm leading-snug text-map-muted">
+          {t('places:form.markerHint')}
+        </p>
       </div>
 
       <div>
@@ -550,6 +602,14 @@ export function SavedPlaceForm({
           {t('places:form.cancel')}
         </button>
       </div>
-    </form>
+      </form>
+      <PlaceMarkerDialog
+        open={markerDialogOpen}
+        marker={null}
+        personalCount={personalCategories.length}
+        onClose={() => setMarkerDialogOpen(false)}
+        onSaved={handleMarkerSaved}
+      />
+    </>
   )
 }

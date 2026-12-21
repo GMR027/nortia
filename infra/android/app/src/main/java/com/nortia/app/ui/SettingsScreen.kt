@@ -185,6 +185,12 @@ fun SettingsScreen(vm: NortiaViewModel) {
                                     shape = RoundedCornerShape(12.dp),
                                 ) { Text(tr("Seguridad")) }
                             }
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = { vm.go(AppScreen.PlaceMarkers(fromSettings = true)) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                            ) { Text(tr("Mis marcadores")) }
                         }
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -22,8 +22,13 @@ import { OfflineBanner } from '../offline/OfflineBanner'
 import { NavigationBottomBar } from './NavigationBottomBar'
 import { NavigationLayout } from './NavigationLayout'
 import { NavigationMap } from './NavigationMap'
-import { NavigationPanel } from './NavigationPanel'
+import {
+  NavigationPanel,
+  type ArrivalParkingStatus,
+} from './NavigationPanel'
 import { OffRouteCard } from './OffRouteCard'
+import { useParking } from '../parking/ParkingContext'
+import { isNearParking, type ParkingPoint } from '../parking/parking'
 import { RouteProgressBar } from './RouteProgressBar'
 import { parseVehicleProfile } from '../vehicle/schema'
 import { truckCostingOptions } from '../vehicle/types'
@@ -41,6 +46,7 @@ import {
   getNavigationProgress,
   isOffRoute,
   remainingTripPoints,
+  tripDestination,
   type NavigationMapView,
 } from './navigation'
 import {
@@ -87,6 +93,9 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   const [offRoute, setOffRoute] = useState(false)
   const [recalculating, setRecalculating] = useState(false)
   const [recalcError, setRecalcError] = useState(false)
+  const [arrived, setArrived] = useState(false)
+  const [parkingStatus, setParkingStatus] =
+    useState<ArrivalParkingStatus>('idle')
   const [routeVersion, setRouteVersion] = useState(0)
   const [surfaceEdges, setSurfaceEdges] = useState<ValhallaTraceEdge[][]>([])
   const [expanded, setExpanded] = useState(false)
@@ -104,10 +113,13 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   )
   const positionRef = useRef<NavigationPosition | null>(null)
   const recalculateRef = useRef<() => Promise<void>>(async () => {})
+  const arrivedRef = useRef(false)
   const arrivedAnnouncedRef = useRef(false)
+  const previousParkingRef = useRef<ParkingPoint | null>(null)
   const peekTimerRef = useRef<number | null>(null)
 
   const location = useNavigationLocation()
+  const { parking, markParking, restoreParking, clearParking } = useParking()
   const { enabled: immersive3D } = useImmersive3D()
   const navigationRoute = useMemo(() => buildNavigationRoute(trip), [trip])
   const progress = useMemo(
@@ -117,11 +129,64 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
             navigationRoute,
             location.position,
             location.heading,
+            Date.now(),
+            location.position.accuracy,
           )
         : null,
     [location.heading, location.position, navigationRoute],
   )
-  const arrived = progress?.arrived ?? false
+  const arrivedNow = progress?.arrived ?? false
+  const destination = useMemo(() => tripDestination(trip), [trip])
+  const parkingDestination = Boolean(
+    parking && destination && isNearParking(parking, destination),
+  )
+  const canMarkParking = Boolean(location.position ?? destination)
+
+  useEffect(() => {
+    if (arrivedNow) setArrived(true)
+  }, [arrivedNow])
+
+  useEffect(() => {
+    arrivedRef.current = arrived
+  }, [arrived])
+
+  useEffect(() => {
+    if (!arrived) return
+    setOffRoute(false)
+    setRecalcError(false)
+  }, [arrived])
+
+  const handleMarkParking = useCallback(() => {
+    const source = location.position ?? destination
+    if (!source) {
+      setParkingStatus('error')
+      return
+    }
+
+    previousParkingRef.current = parking
+    const saved = markParking({
+      latitude: source.lat,
+      longitude: source.lng,
+      ...(location.position &&
+      Number.isFinite(location.position.accuracy)
+        ? { accuracy: location.position.accuracy }
+        : {}),
+    })
+    setParkingStatus(saved ? 'marked' : 'error')
+  }, [destination, location.position, markParking, parking])
+
+  const handleUndoParking = useCallback(() => {
+    restoreParking(previousParkingRef.current)
+    previousParkingRef.current = null
+    setParkingStatus('idle')
+  }, [restoreParking])
+
+  const handleRemoveParking = useCallback(() => {
+    if (!parking) return
+    previousParkingRef.current = parking
+    clearParking()
+    setParkingStatus('removed')
+  }, [clearParking, parking])
 
   const {
     mode: junctionMode,
@@ -192,10 +257,14 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   useEffect(() => {
     if (!progress || !location.position) return
 
-    if (!isOffRoute(progress.distanceFromRoute, location.position.accuracy)) {
+    if (
+      arrived ||
+      progress.arrived ||
+      !isOffRoute(progress.distanceFromRoute, location.position.accuracy)
+    ) {
       setOffRoute(false)
     }
-  }, [location.position, progress])
+  }, [arrived, location.position, progress])
 
   // Cada 10 s comprobamos la distancia a la polilínea y recalculamos solo.
   useEffect(() => {
@@ -206,6 +275,8 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
       if (
         !currentProgress ||
         !currentPosition ||
+        currentProgress.arrived ||
+        arrivedRef.current ||
         !isOffRoute(
           currentProgress.distanceFromRoute,
           currentPosition.accuracy,
@@ -399,6 +470,10 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
       })
       lastAutoAttemptRef.current = null
       arrivedAnnouncedRef.current = false
+      arrivedRef.current = false
+      setArrived(false)
+      setParkingStatus('idle')
+      previousParkingRef.current = null
       setOffRoute(false)
       setRecalcError(false)
       setFollowing(true)
@@ -432,6 +507,8 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
           is3D={is3D}
           following={following}
           northUp={northUp}
+          arrived={arrived}
+          finishLabel={t('finishFlagLabel')}
           routeProgress={progress?.progress ?? 0}
           routeEdges={surfaceEdges}
           onUserMove={() => setFollowing(false)}
@@ -458,6 +535,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
       footer={
         <NavigationBottomBar
           progress={progress}
+          arrived={arrived}
           language={locale}
           gpsMode={location.gpsMode}
           muted={muted}
@@ -488,6 +566,12 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
             arrived={arrived}
             locationError={location.error}
             onRetryLocation={location.retry}
+            parkingStatus={parkingStatus}
+            parkingDestination={parkingDestination}
+            canMarkParking={canMarkParking}
+            onMarkParking={handleMarkParking}
+            onUndoParking={handleUndoParking}
+            onRemoveParking={handleRemoveParking}
           />
           {batteryNotice ? (
             <div className="mt-1.5">
@@ -553,7 +637,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
 
       {!fullscreen ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-3">
-          {offRoute ? (
+          {offRoute && !arrived ? (
             <div className="pointer-events-auto flex w-full justify-center">
               <OffRouteCard
                 recalculating={recalculating}

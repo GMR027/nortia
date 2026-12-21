@@ -5,10 +5,12 @@ import GPX, {
 } from 'gpx-parser-builder'
 import { distanceMeters } from '../navigation/geo'
 import { ascentMeters } from './trackGeometry'
+import { parseWaypoints } from './trackGeometry'
 import type {
   RecordedTrack,
   TrackElevationPoint,
   TrackMode,
+  TrackWaypoint,
 } from './types'
 
 export const MAX_GPX_POINTS = 100_000
@@ -44,6 +46,7 @@ export type GpxTrackData = {
   distanceM: number
   durationS: number
   elevationProfile: TrackElevationPoint[]
+  waypoints?: TrackWaypoint[]
 }
 
 function arrayOf<T>(value: T | T[] | undefined): T[] {
@@ -123,10 +126,32 @@ function fileBaseName(fileName: string): string {
   return fileName.replace(/\.gpx$/i, '').trim()
 }
 
+function parseGpxWaypoints(points: GpxWaypoint[] | undefined): TrackWaypoint[] {
+  const waypoints: TrackWaypoint[] = []
+
+  for (const point of arrayOf<GpxWaypoint>(points)) {
+    const coordinate = parseCoordinate(point)
+    if (!coordinate) continue
+    const label =
+      typeof point.name === 'string' && point.name.trim()
+        ? point.name.trim().slice(0, 120)
+        : null
+    const recordedAt = parseTime(point.time)
+    const waypoint: TrackWaypoint = { ...coordinate }
+    if (label) waypoint.label = label
+    if (recordedAt) waypoint.recordedAt = recordedAt
+    waypoints.push(waypoint)
+    if (waypoints.length >= 500) break
+  }
+
+  return waypoints
+}
+
 function importTrack(
   track: GpxTrack,
   metadataName: string | undefined,
   fileName: string,
+  waypoints: TrackWaypoint[],
 ): ImportedGpx {
   const profile: TrackElevationPoint[] = []
   const points: Array<[number, number]> = []
@@ -192,6 +217,7 @@ function importTrack(
       durationS,
       points,
       elevationProfile: profile,
+      waypoints,
     },
   }
 }
@@ -218,9 +244,11 @@ export function parseGpx(text: string, fileName = 'recorrido.gpx'): ImportedGpx 
   const countError = validateGpxPointCount(pointCount)
   if (countError) throw new GpxError(countError)
 
+  const waypoints = parseGpxWaypoints(gpx.wpt)
+
   for (const track of tracks) {
     try {
-      return importTrack(track, gpx.metadata?.name, fileName)
+      return importTrack(track, gpx.metadata?.name, fileName, waypoints)
     } catch (error) {
       if (!(error instanceof GpxError) || error.code !== 'gpxNoPoints') {
         throw error
@@ -286,11 +314,22 @@ export function exportGpx(track: GpxTrackData): string {
     return waypoint
   })
 
+  const wpt = parseWaypoints(track.waypoints).map((point) => {
+    const waypoint: GpxWaypoint = {
+      $: { lat: point.lat, lon: point.lng },
+    }
+    if (point.label) waypoint.name = point.label
+    const time = isoOrNull(point.recordedAt)
+    if (time) waypoint.time = time
+    return waypoint
+  })
+
   const gpx = new GPX({
     metadata: {
       name: track.name,
       time: new Date(startISO),
     },
+    ...(wpt.length ? { wpt } : {}),
     trk: [
       {
         name: track.name,

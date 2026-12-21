@@ -10,6 +10,7 @@ import java.io.File
 object TrackStore {
     private const val TRACKS_FILE = "local_tracks.json"
     private const val ACTIVE_FILE = "active_track.json"
+    private const val FINISHED_FILE = "finished_track.json"
 
     private fun file(context: Context): File = File(context.filesDir, TRACKS_FILE)
 
@@ -30,6 +31,7 @@ object TrackStore {
                         }
                     }
                     val profile = parseElevationProfile(item.optJSONArray("elevationProfile"))
+                    val waypoints = parseWaypoints(item.optJSONArray("waypoints"))
                     result.add(
                         Track(
                             id = item.optString("id"),
@@ -46,6 +48,7 @@ object TrackStore {
                             createdAt = item.optString("createdAt"),
                             pending = item.optBoolean("pending", false),
                             syncError = item.optStringOrNull("syncError"),
+                            waypoints = waypoints,
                         ),
                     )
                 }
@@ -82,6 +85,7 @@ object TrackStore {
             .put("durationS", track.durationS)
             .put("points", points)
             .put("elevationProfile", elevationProfileJson(track.elevationProfile))
+            .put("waypoints", waypointsJson(track.waypoints))
             .put("createdAt", track.createdAt)
             .put("pending", track.pending)
             .put("syncError", track.syncError ?: JSONObject.NULL)
@@ -105,6 +109,7 @@ object TrackStore {
                 .put("mode", mode)
                 .put("points", points)
                 .put("profile", elevationProfileJson(recorder.currentProfile))
+                .put("waypoints", waypointsJson(recorder.currentWaypoints))
             File(context.filesDir, ACTIVE_FILE).writeText(json.toString())
         } catch (_: Exception) {
         }
@@ -150,6 +155,78 @@ object TrackStore {
             points = points,
             elevationProfile = parseElevationProfile(payload.optJSONArray("profile")),
             createdAt = payload.optString("createdAt"),
+            waypoints = parseWaypoints(payload.optJSONArray("waypoints")),
         )
+    }
+
+    private fun parsePoints(value: JSONArray?): List<GeoPoint> {
+        if (value == null) return emptyList()
+        val points = ArrayList<GeoPoint>(value.length())
+        for (i in 0 until value.length()) {
+            val pair = value.optJSONArray(i) ?: continue
+            val lng = pair.optDouble(0, Double.NaN)
+            val lat = pair.optDouble(1, Double.NaN)
+            if (lng.isFinite() && lat.isFinite()) points.add(GeoPoint(lat, lng))
+        }
+        return points
+    }
+
+    private fun pointsJson(points: List<GeoPoint>): JSONArray {
+        val array = JSONArray()
+        for (point in points) array.put(JSONArray().put(point.lng).put(point.lat))
+        return array
+    }
+
+    fun saveFinished(context: Context, finished: FinishedRecording) {
+        try {
+            val recorded = finished.recorded
+            val json = JSONObject()
+                .put("name", finished.name)
+                .put("mode", finished.mode)
+                .put("startedAt", recorded.startedAt)
+                .put("endedAt", recorded.endedAt ?: JSONObject.NULL)
+                .put("distanceM", recorded.distanceM)
+                .put("ascentM", recorded.ascentM)
+                .put("durationS", recorded.durationS)
+                .put("points", pointsJson(recorded.points))
+                .put("profile", elevationProfileJson(recorded.elevationProfile))
+                .put("waypoints", waypointsJson(recorded.waypoints))
+            File(context.filesDir, FINISHED_FILE).writeText(json.toString())
+        } catch (_: Exception) {
+        }
+    }
+
+    fun loadFinished(context: Context): FinishedRecording? {
+        return try {
+            val file = File(context.filesDir, FINISHED_FILE)
+            if (!file.exists()) null else {
+                val json = JSONObject(file.readText())
+                val recorded = RecordedTrack(
+                    startedAt = json.optString("startedAt"),
+                    endedAt = json.optStringOrNull("endedAt"),
+                    distanceM = json.optDouble("distanceM", 0.0),
+                    ascentM = json.optDouble("ascentM", 0.0),
+                    durationS = json.optInt("durationS", 0),
+                    points = parsePoints(json.optJSONArray("points")),
+                    elevationProfile = parseElevationProfile(json.optJSONArray("profile")),
+                    waypoints = parseWaypoints(json.optJSONArray("waypoints")),
+                )
+                if (recorded.points.size < 2) null
+                else FinishedRecording(
+                    name = json.optString("name"),
+                    mode = json.optString("mode", "walk"),
+                    recorded = recorded,
+                )
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun clearFinished(context: Context) {
+        try {
+            File(context.filesDir, FINISHED_FILE).delete()
+        } catch (_: Exception) {
+        }
     }
 }
