@@ -467,7 +467,7 @@ private fun DrawerManeuverSettings(
         value = distance,
         onValueChange = { distance = it },
         onValueChangeFinished = { onDistanceChange(distance.roundToInt()) },
-        valueRange = 50f..800f,
+        valueRange = JunctionSettings.MIN_DISTANCE_M.toFloat()..JunctionSettings.MAX_DISTANCE_M.toFloat(),
         steps = 14,
         modifier = Modifier.fillMaxWidth(),
     )

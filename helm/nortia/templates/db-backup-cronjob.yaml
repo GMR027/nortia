@@ -1,0 +1,80 @@
+{{- if .Values.backup.enabled }}
+# Copia diaria de la base. Para restaurar una:
+#   pg_restore -h db -U supabase_admin -d postgres --clean --if-exists <archivo>
+# El volumen vive en el mismo servidor: protege de un borrado o una migración
+# fallida, no de perder el disco. Copia los archivos fuera de vez en cuando.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nortia-db-backups
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: {{ .Values.backup.size }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nortia-db-backup
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app: nortia-db-backup
+        spec:
+          restartPolicy: Never
+          nodeSelector: {{ toYaml .Values.nodeSelector | nindent 12 }}
+          containers:
+            - name: backup
+              image: supabase/postgres:17.6.1.136
+              command: ["bash", "-c"]
+              args:
+                - |
+                  set -euo pipefail
+                  umask 077
+                  file="/backups/nortia-$(date -u +%Y%m%dT%H%M%SZ).dump"
+                  trap 'rm -f "$file.partial"' EXIT
+                  pg_dump -h db -p 5432 -U supabase_admin -d "$POSTGRES_DB" \
+                    --format=custom --file="$file.partial"
+                  # Comprueba que se puede leer antes de darla por buena.
+                  pg_restore --list "$file.partial" > /dev/null
+                  mv "$file.partial" "$file"
+                  # Las viejas solo se borran después de una copia correcta.
+                  ls -1t /backups/nortia-*.dump | tail -n +$((KEEP + 1)) | xargs -r rm -f --
+                  ls -lh /backups
+              env:
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: nortia-secrets
+                      key: POSTGRES_PASSWORD
+                - name: POSTGRES_DB
+                  value: {{ .Values.config.postgresDb | quote }}
+                - name: KEEP
+                  value: {{ .Values.backup.keep | quote }}
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: nortia-db-backups
+{{- end }}

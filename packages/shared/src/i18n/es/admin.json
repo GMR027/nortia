@@ -21,7 +21,12 @@
     "submitting": "Entrando…",
     "error": "No pudimos entrar. Revisa tus datos e inténtalo de nuevo.",
     "forbidden": "Esta cuenta no tiene acceso al panel.",
-    "back": "Volver al mapa"
+    "back": "Volver al mapa",
+    "mfaTitle": "Verificación en dos pasos",
+    "mfaSubtitle": "Escribe el código de tu app de autenticación o un código de respaldo.",
+    "mfaCode": "Código",
+    "mfaError": "El código no es válido o ya venció. Inténtalo de nuevo.",
+    "mfaCancel": "Usar otra cuenta"
   },
   "overview": {
     "title": "Resumen",
@@ -345,14 +350,13 @@
     "empty": "No hay tickets que coincidan.",
     "actionError": "No pudimos completar la acción.",
     "statusSaved": "Estado actualizado.",
-    "replied": "Respuesta guardada; el ticket está en curso.",
+    "replied": "Respuesta enviada; el ticket está en curso.",
     "saveAssignment": "Guardar asignación",
     "saveStatus": "Guardar estado",
     "reply": "Respuesta al usuario",
     "replyPlaceholder": "Escribe la respuesta que verá la persona…",
-    "sendReply": "Guardar respuesta",
+    "sendReply": "Enviar respuesta",
     "saving": "Guardando…",
-    "lastReply": "Última respuesta: {{date}}",
     "priorities": {
       "low": "Baja",
       "normal": "Normal",
@@ -367,7 +371,9 @@
     },
     "assignedNotice": "Ticket asignado.",
     "assigned": "Asignado",
-    "attachment": "Adjunto"
+    "attachment": "Adjunto",
+    "conversation": "Conversación",
+    "team": "Soporte"
   },
   "audit": {
     "title": "Auditoría",

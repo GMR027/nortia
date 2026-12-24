@@ -6,6 +6,7 @@ import {
   findUserByEmail,
   promoteAdmin,
   readEnv,
+  totpCode,
 } from './helpers'
 
 const PASSWORD = 'Nortia-local-2026'
@@ -287,6 +288,68 @@ test('admin: una cuenta normal no entra y un admin no cambia roles', async ({
     if (targetId) await deleteUser(targetId)
     if (adminId) await deleteUser(adminId)
     if (normalId) await deleteUser(normalId)
+  }
+})
+
+/** Activa la app de autenticación en la cuenta y devuelve su secreto. */
+async function enrollTotp(email: string): Promise<string> {
+  const env = readEnv()
+  const call = async (path: string, body: unknown, token?: string) => {
+    const response = await fetch(`${env.SUPABASE_URL}/auth/v1/${path}`, {
+      method: 'POST',
+      headers: {
+        apikey: env.ANON_KEY,
+        Authorization: `Bearer ${token ?? env.ANON_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+    expect(response.ok).toBe(true)
+    return response.json()
+  }
+  const { access_token: token } = await call('token?grant_type=password', {
+    email,
+    password: PASSWORD,
+  })
+  const factor = await call('factors', { factor_type: 'totp' }, token)
+  const challenge = await call(`factors/${factor.id}/challenge`, {}, token)
+  await call(
+    `factors/${factor.id}/verify`,
+    { challenge_id: challenge.id, code: await totpCode(factor.totp.secret) },
+    token,
+  )
+  return factor.totp.secret
+}
+
+test('admin: pide el código si la cuenta usa app de autenticación', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const email = `admin-mfa-${Date.now()}@nortia.local`
+  let adminId: string | null = null
+
+  try {
+    adminId = await createConfirmedUser(email, PASSWORD)
+    await promoteAdmin(adminId, 'admin')
+    const secret = await enrollTotp(email)
+
+    await loginAdmin(page, email)
+    await expect(
+      page.getByRole('heading', { name: 'Verificación en dos pasos' }),
+    ).toBeVisible({ timeout: 30_000 })
+
+    await page.goto(`${ADMIN_URL}/overview`)
+    await expect(page).toHaveURL(/\/login$/)
+
+    await page.getByLabel('Código').fill('000000')
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+    await expect(page.getByText('El código no es válido')).toBeVisible()
+
+    await page.getByLabel('Código').fill(await totpCode(secret))
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+    await expect(page).toHaveURL(/\/overview$/, { timeout: 30_000 })
+  } finally {
+    if (adminId) await deleteUser(adminId)
   }
 })
 

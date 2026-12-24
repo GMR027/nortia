@@ -4,6 +4,8 @@ import com.nortia.app.data.ApiClient
 import com.nortia.app.data.PlaceArea
 import com.nortia.app.data.PlaceMarkerImage
 import com.nortia.app.data.PoiCategory
+import com.nortia.app.data.SupportLink
+import com.nortia.app.data.parseSupportLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -69,5 +71,15 @@ class ModelsTest {
             "Debes aceptar los términos y la privacidad para crear la cuenta.",
             ApiClient.friendlyAuthError("legal_required", "x"),
         )
+    }
+
+    @Test
+    fun supportLinksOpenTheRightInbox() {
+        val id = "33ba2a01-6f0f-4089-9f33-f924adc8c1d6"
+        assertEquals(SupportLink(id, team = true), parseSupportLink("/support/inbox?ticket=$id"))
+        assertEquals(SupportLink(id, team = false), parseSupportLink("/support/tickets?ticket=$id"))
+        assertEquals(null, parseSupportLink("https://example.com/support/inbox?ticket=$id"))
+        assertEquals(null, parseSupportLink("/support/inbox?ticket=$id&x=1"))
+        assertEquals(null, parseSupportLink(null))
     }
 }

@@ -58,6 +58,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nortia.app.AppScreen
 import com.nortia.app.NortiaViewModel
+import com.nortia.app.calculateRoute
+import com.nortia.app.choosePlannerResult
+import com.nortia.app.clearRouteDestination
+import com.nortia.app.editPlannerField
+import com.nortia.app.go
+import com.nortia.app.loadTracks
+import com.nortia.app.onPlannerQueryChange
+import com.nortia.app.openTrackAsRoute
+import com.nortia.app.removeRouteStop
+import com.nortia.app.setRouteAvoid
+import com.nortia.app.setRouteMode
+import com.nortia.app.setRouteOrigin
+import com.nortia.app.showMessage
+import com.nortia.app.PlannerField
 import com.nortia.app.data.GeocodeResult
 import com.nortia.app.data.LocationHelper
 import com.nortia.app.data.formatDistance
@@ -79,6 +93,8 @@ fun RoutePlannerScreen(vm: NortiaViewModel) {
     val userLocation by vm.userLocation.collectAsState()
     val routeStops by vm.routeStops.collectAsState()
     val tracks by vm.tracks.collectAsState()
+    val field by vm.plannerField.collectAsState()
+    val avoid by vm.routeAvoid.collectAsState()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var awaitingLocation by remember { mutableStateOf(false) }
@@ -200,9 +216,9 @@ fun RoutePlannerScreen(vm: NortiaViewModel) {
                     Column(Modifier.padding(12.dp)) {
                         Text(tr("Origen"), style = MaterialTheme.typography.labelLarge)
                         Text(tr(origin.label), fontWeight = FontWeight.SemiBold)
-                        if (origin.id != "current") {
+                        if (origin.id != "current" && origin.id != "unknown") {
                             Text(
-                                "${"%.5f".format(origin.lat)}, ${"%.5f".format(origin.lng)}",
+                                String.format(java.util.Locale.US, "%.5f, %.5f", origin.lat, origin.lng),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -225,6 +241,9 @@ fun RoutePlannerScreen(vm: NortiaViewModel) {
                             shape = RoundedCornerShape(12.dp),
                         ) {
                             Text(tr("Usar mi ubicación"))
+                        }
+                        TextButton(onClick = { vm.editPlannerField(PlannerField.ORIGIN) }) {
+                            Text(tr("Buscar otro origen"))
                         }
                     }
                 }
@@ -267,6 +286,12 @@ fun RoutePlannerScreen(vm: NortiaViewModel) {
                     }
                 }
 
+                if (routeStops.size < vm.maxRouteStops) {
+                    TextButton(onClick = { vm.editPlannerField(PlannerField.STOP) }) {
+                        Text(tr("Añadir parada"))
+                    }
+                }
+
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = query,
@@ -274,11 +299,21 @@ fun RoutePlannerScreen(vm: NortiaViewModel) {
                         if (suppressInput) return@OutlinedTextField
                         vm.onPlannerQueryChange(it)
                         val selected = destination
-                        if (selected != null && it.trim() != selected.label) {
+                        if (field == PlannerField.DESTINATION && selected != null && it.trim() != selected.label) {
                             vm.clearRouteDestination()
                         }
                     },
-                    label = { Text(tr("Buscar Destino")) },
+                    label = {
+                        Text(
+                            tr(
+                                when (field) {
+                                    PlannerField.ORIGIN -> "Buscar Origen"
+                                    PlannerField.STOP -> "Buscar Parada"
+                                    PlannerField.DESTINATION -> "Buscar Destino"
+                                },
+                            ),
+                        )
+                    },
                     placeholder = { Text(tr("Ej. Malecón, La Paz")) },
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
@@ -288,11 +323,16 @@ fun RoutePlannerScreen(vm: NortiaViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                 )
+                if (field != PlannerField.DESTINATION) {
+                    TextButton(onClick = { vm.editPlannerField(PlannerField.DESTINATION) }) {
+                        Text(tr("Cancelar"))
+                    }
+                }
                 searchError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp))
                 }
                 val showSuggestions = results.isNotEmpty() &&
-                    (destination == null || query.trim() != destination?.label?.trim())
+                    (field != PlannerField.DESTINATION || destination == null || query.trim() != destination?.label?.trim())
                 if (showSuggestions) {
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
@@ -309,7 +349,7 @@ fun RoutePlannerScreen(vm: NortiaViewModel) {
                                             suppressInput = true
                                             focusManager.clearFocus()
                                             keyboardController?.hide()
-                                            vm.setRouteDestination(result)
+                                            vm.choosePlannerResult(result)
                                         }
                                         .padding(horizontal = 12.dp, vertical = 9.dp),
                                 ) {
@@ -373,6 +413,30 @@ fun RoutePlannerScreen(vm: NortiaViewModel) {
                             selected = mode == id,
                             onClick = { vm.setRouteMode(id) },
                             label = { Text(label) },
+                        )
+                    }
+                }
+                if (mode == "car" || mode == "truck") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = avoid.tolls,
+                            onClick = { vm.setRouteAvoid(avoid.copy(tolls = !avoid.tolls)) },
+                            label = { Text(tr("Evitar peajes")) },
+                        )
+                        FilterChip(
+                            selected = avoid.highways,
+                            onClick = { vm.setRouteAvoid(avoid.copy(highways = !avoid.highways)) },
+                            label = { Text(tr("Evitar autopistas")) },
+                        )
+                        FilterChip(
+                            selected = avoid.ferries,
+                            onClick = { vm.setRouteAvoid(avoid.copy(ferries = !avoid.ferries)) },
+                            label = { Text(tr("Evitar ferris")) },
                         )
                     }
                 }

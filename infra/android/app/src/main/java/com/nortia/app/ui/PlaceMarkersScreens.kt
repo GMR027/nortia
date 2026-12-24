@@ -68,6 +68,11 @@ import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.nortia.app.AppScreen
 import com.nortia.app.NortiaViewModel
+import com.nortia.app.deletePlaceMarker
+import com.nortia.app.go
+import com.nortia.app.loadPersonalPlaceMarkers
+import com.nortia.app.showMessage
+import com.nortia.app.updatePlaceMarker
 import com.nortia.app.data.PlaceMarkerImage
 import com.nortia.app.data.PlaceMarkerImageException
 import com.nortia.app.data.PoiCategory

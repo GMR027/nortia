@@ -88,6 +88,36 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.nortia.app.AppScreen
 import com.nortia.app.NortiaViewModel
+import com.nortia.app.attachMapController
+import com.nortia.app.clearRoute
+import com.nortia.app.closeMapTrackSelection
+import com.nortia.app.detachMapController
+import com.nortia.app.go
+import com.nortia.app.initialMapCamera
+import com.nortia.app.mapZoomIn
+import com.nortia.app.mapZoomOut
+import com.nortia.app.markAllNotificationsRead
+import com.nortia.app.markNotificationRead
+import com.nortia.app.openPlaceFormFromMap
+import com.nortia.app.openPlaceFormFromPoi
+import com.nortia.app.openRoutePlanner
+import com.nortia.app.openRouteTo
+import com.nortia.app.openTrackAsRoute
+import com.nortia.app.openSupportLink
+import com.nortia.app.openUpdateDialog
+import com.nortia.app.selectRouteOption
+import com.nortia.app.setJunctionDistance
+import com.nortia.app.setJunctionDuration
+import com.nortia.app.setJunctionMode
+import com.nortia.app.setJunctionTrigger
+import com.nortia.app.setLocationConsent
+import com.nortia.app.setMapColorProfile
+import com.nortia.app.setMapStyle
+import com.nortia.app.setVoiceMuted
+import com.nortia.app.showMessage
+import com.nortia.app.startNavigation
+import com.nortia.app.toggle3D
+import com.nortia.app.toggleMapTracks
 import com.nortia.app.data.AppNotification
 import com.nortia.app.data.GeoPoint
 import com.nortia.app.data.GeocodeResult
@@ -119,6 +149,9 @@ fun MapScreen(vm: NortiaViewModel) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val area by vm.areaLabel.collectAsState()
+    val categories by vm.categories.collectAsState()
+    var showSignOut by remember { mutableStateOf(false) }
+    if (showSignOut) SignOutDialog(vm) { showSignOut = false }
     val searchQuery by vm.searchQuery.collectAsState()
     val searchResults by vm.searchResults.collectAsState()
     val searchLoading by vm.searchLoading.collectAsState()
@@ -127,6 +160,8 @@ fun MapScreen(vm: NortiaViewModel) {
     val selectedPoi by vm.selectedPoi.collectAsState()
     val selectedResult by vm.selectedResult.collectAsState()
     val route by vm.route.collectAsState()
+    val routeOptions by vm.routeOptions.collectAsState()
+    val vehicle by vm.vehicleProfile.collectAsState()
     val is3D by vm.is3D.collectAsState()
     val session by vm.session.collectAsState()
     val profile by vm.profile.collectAsState()
@@ -165,7 +200,11 @@ fun MapScreen(vm: NortiaViewModel) {
     }
 
     fun askLocation() {
-        if (!vm.locationConsent.value) return
+        // Pulsar el botón es pedir la ubicación: se activa y se avisa cómo apagarla.
+        if (!vm.locationConsent.value) {
+            vm.setLocationConsent(true)
+            vm.showMessage("Ubicación activada. Puedes apagarla en Ajustes.")
+        }
         if (LocationHelper.hasPermission(context)) {
             vm.requestLocation()
         } else {
@@ -244,7 +283,7 @@ fun MapScreen(vm: NortiaViewModel) {
                 },
                 onSignOut = {
                     scope.launch { drawerState.close() }
-                    vm.signOut()
+                    showSignOut = true
                 },
                 onClose = { scope.launch { drawerState.close() } },
             )
@@ -253,6 +292,7 @@ fun MapScreen(vm: NortiaViewModel) {
         Box(Modifier.fillMaxSize()) {
             NortiaMapView(
             modifier = Modifier.fillMaxSize(),
+            initialCamera = remember { vm.initialMapCamera() },
             onReady = { vm.attachMapController(it) },
             onRelease = { vm.detachMapController(it) },
         )
@@ -572,6 +612,55 @@ fun MapScreen(vm: NortiaViewModel) {
 
             val currentRoute = route
             if (currentRoute != null) {
+                if (routeOptions.size > 1) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        routeOptions.forEachIndexed { index, option ->
+                            val selected = option === currentRoute
+                            Surface(
+                                onClick = { vm.selectRouteOption(option) },
+                                selected = selected,
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                shadowElevation = 4.dp,
+                            ) {
+                                Text(
+                                    "${trf("Ruta {0}", index + 1)} · ${formatDuration(option.durationSeconds)} · ${formatDistance(option.distanceMeters)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                val rangeExceeded = if (currentRoute.mode == "ebike") {
+                    vehicle.exceedsEbikeRange(currentRoute.distanceMeters)
+                } else {
+                    false
+                }
+                if (rangeExceeded != false) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { vm.go(AppScreen.SettingsVehicle) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                    ) {
+                        Text(
+                            if (rangeExceeded == true) {
+                                trf("Esta ruta supera la autonomía de tu ebici ({0} km).", vehicle.ebikeRangeKm?.toInt() ?: 0)
+                            } else {
+                                tr("Configura la autonomía de tu ebici para saber si te alcanza la batería.")
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
+                }
                 BottomInfoCard(
                     title = trf("Ruta a {0}", currentRoute.destination),
                     subtitle = "${formatDistance(currentRoute.distanceMeters)} · ${formatDuration(currentRoute.durationSeconds)}",
@@ -688,7 +777,7 @@ fun MapScreen(vm: NortiaViewModel) {
                 val poi = selectedPoi!!
                 BottomInfoCard(
                     title = poi.name,
-                    subtitle = listOfNotNull(categoryName(vm.categories.value, poi.category, LocalAppLanguage.current), poi.address).joinToString(" · "),
+                    subtitle = listOfNotNull(categoryName(categories, poi.category, LocalAppLanguage.current), poi.address).joinToString(" · "),
                     landscape = landscape,
                 ) {
                     Button(
@@ -762,7 +851,7 @@ fun MapScreen(vm: NortiaViewModel) {
                 val point = selectedPoint!!
                 BottomInfoCard(
                     title = tr("Punto seleccionado"),
-                    subtitle = "${String.format("%.5f", point.lat)}, ${String.format("%.5f", point.lng)}",
+                    subtitle = String.format(java.util.Locale.US, "%.5f, %.5f", point.lat, point.lng),
                     landscape = landscape,
                 ) {
                     Button(
@@ -1080,7 +1169,7 @@ private fun NotificationsSheet(vm: NortiaViewModel) {
                         vm.markNotificationRead(item)
                         if (item.action == "update_android") {
                             vm.openUpdateDialog()
-                        } else {
+                        } else if (!vm.openSupportLink(item.linkUrl)) {
                             item.linkUrl?.takeIf { it.startsWith("http") }?.let { context.openExternal(it) }
                         }
                     },

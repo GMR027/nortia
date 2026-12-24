@@ -33,7 +33,7 @@ function prepareVapid() {
   if (vapidReady) return
 
   webpush.setVapidDetails(
-    Deno.env.get('VAPID_SUBJECT') ?? 'mailto:no-reply@nortia.local',
+    Deno.env.get('VAPID_SUBJECT') || requireEnv('SITE_URL'),
     requireEnv('VAPID_PUBLIC_KEY'),
     requireEnv('VAPID_PRIVATE_KEY'),
   )

@@ -278,15 +278,24 @@ export function OfflineMapProvider({ children }: { children: ReactNode }) {
   const quotaBytes = quotaBytesForProfile(profile)
   const remainingBytes = Math.max(0, quotaBytes - usedBytes)
 
+  // En fila: en paralelo, un aviso de progreso podía llegar después del final y
+  // dejar la descarga como pendiente en la cuenta.
+  const serverWritesRef = useRef<Promise<void>>(Promise.resolve())
+  const enqueueServerWrite = useCallback((write: () => Promise<void>) => {
+    serverWritesRef.current = serverWritesRef.current
+      .then(write)
+      .catch(() => undefined)
+  }, [])
+
   const saveServer = useCallback(
     (
       regionId: string,
       patch: Parameters<typeof saveOfflineDownload>[2],
     ) => {
       if (!userId) return
-      void saveOfflineDownload(userId, regionId, patch).catch(() => undefined)
+      enqueueServerWrite(() => saveOfflineDownload(userId, regionId, patch))
     },
-    [userId],
+    [enqueueServerWrite, userId],
   )
 
   const download = useCallback(
@@ -452,9 +461,7 @@ export function OfflineMapProvider({ children }: { children: ReactNode }) {
         if (code === 'aborted') {
           removeOfflineEntry(userId, region.id)
           if (userId) {
-            void deleteOfflineDownload(userId, region.id).catch(
-              () => undefined,
-            )
+            enqueueServerWrite(() => deleteOfflineDownload(userId, region.id))
           }
           return false
         }
@@ -493,7 +500,15 @@ export function OfflineMapProvider({ children }: { children: ReactNode }) {
         setActiveDownloadId(null)
       }
     },
-    [localByRegion, profile, quotaBytes, saveServer, usedBytes, userId],
+    [
+      enqueueServerWrite,
+      localByRegion,
+      profile,
+      quotaBytes,
+      saveServer,
+      usedBytes,
+      userId,
+    ],
   )
 
   const cancelDownload = useCallback(() => {

@@ -21,7 +21,12 @@
     "submitting": "Signing in…",
     "error": "We couldn't sign you in. Check your details and try again.",
     "forbidden": "This account does not have access to the panel.",
-    "back": "Back to the map"
+    "back": "Back to the map",
+    "mfaTitle": "Two-step verification",
+    "mfaSubtitle": "Enter the code from your authenticator app or a backup code.",
+    "mfaCode": "Code",
+    "mfaError": "That code is invalid or has expired. Try again.",
+    "mfaCancel": "Use another account"
   },
   "overview": {
     "title": "Overview",
@@ -347,14 +352,13 @@
     "actionError": "We couldn't complete the action.",
     "assignedNotice": "Ticket assigned.",
     "statusSaved": "Status updated.",
-    "replied": "Reply saved; the ticket is in progress.",
+    "replied": "Reply sent; the ticket is in progress.",
     "saveAssignment": "Save assignment",
     "saveStatus": "Save status",
     "reply": "Reply to the user",
     "replyPlaceholder": "Write the reply the person will see…",
-    "sendReply": "Save reply",
+    "sendReply": "Send reply",
     "saving": "Saving…",
-    "lastReply": "Last reply: {{date}}",
     "priorities": {
       "low": "Low",
       "normal": "Normal",
@@ -367,7 +371,9 @@
       "resolved": "Resolved",
       "closed": "Closed"
     },
-    "attachment": "Attachment"
+    "attachment": "Attachment",
+    "conversation": "Conversation",
+    "team": "Support"
   },
   "audit": {
     "title": "Audit",

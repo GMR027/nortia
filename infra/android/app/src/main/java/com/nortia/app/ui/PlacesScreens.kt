@@ -66,6 +66,15 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.nortia.app.AppScreen
 import com.nortia.app.NortiaViewModel
+import com.nortia.app.deletePlace
+import com.nortia.app.go
+import com.nortia.app.loadPhotoUrls
+import com.nortia.app.loadSavedPlaces
+import com.nortia.app.resolveAddress
+import com.nortia.app.savePlace
+import com.nortia.app.showMessage
+import com.nortia.app.toggleFavorite
+import com.nortia.app.uploadPhoto
 import com.nortia.app.data.AppConfig
 import com.nortia.app.data.PhotoCompressor
 import com.nortia.app.data.SavedPlace

@@ -495,10 +495,10 @@ test('moderación, tickets, baneo y auditoría desde el panel', async ({
       .getByLabel('Respuesta al usuario')
       .fill('Estamos revisando el caso.')
     await ticketDialog
-      .getByRole('button', { name: 'Guardar respuesta' })
+      .getByRole('button', { name: 'Enviar respuesta' })
       .click()
     await expect(
-      page.getByText('Respuesta guardada; el ticket está en curso.'),
+      page.getByText('Respuesta enviada; el ticket está en curso.'),
     ).toBeVisible()
 
     await page.keyboard.press('Escape')

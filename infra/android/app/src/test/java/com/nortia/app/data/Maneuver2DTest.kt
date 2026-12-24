@@ -164,4 +164,38 @@ class Maneuver2DTest {
         assertTrue(Maneuver2DEngine.isComplexManeuver(27))
         assertFalse(Maneuver2DEngine.isComplexManeuver(10))
     }
+
+    /** Giro seguido de un tramo largo: en Valhalla endDistance queda a kilómetros. */
+    private fun longStretchGeometry(type: Int, end: Double): Pair<Maneuver2DGeometry, Maneuver2DCamera> {
+        val coords = listOf(
+            GeoPoint(40.1600, -105.0800),
+            GeoPoint(40.1645, -105.0800),
+            GeoPoint(40.1645, -105.0050),
+        )
+        val begin = distanceMeters(coords[0], coords[1])
+        val total = begin + distanceMeters(coords[1], coords[2])
+        val nav = NavigationRoute(coords, listOf(0.0, begin, total), total, 400.0, emptyList(), "Destino", "car")
+        val candidate = Maneuver2DEngine.candidateFor(
+            progress(maneuver(type = type, begin = begin, end = begin + end), along = begin - 100.0),
+            JunctionSettings(distanceM = 200),
+        )!!
+        val geometry = Maneuver2DEngine.buildGeometry(candidate, nav)!!
+        return geometry to Maneuver2DEngine.fitCamera(geometry, 1000.0, 708.0)
+    }
+
+    @Test
+    fun framesTheTurnWhenNextManeuverIsKilometersAway() {
+        val (geometry, camera) = longStretchGeometry(type = 10, end = 6_300.0)
+        val turn = GeoPoint(40.1645, -105.0800)
+        val length = geometry.route.last().distance - geometry.route.first().distance
+        assertTrue("recorte de $length m", length < 400.0)
+        assertTrue(distanceMeters(turn, GeoPoint(camera.centerLat, camera.centerLng)) < 150.0)
+        assertTrue("zoom ${camera.zoom}", camera.zoom > 16.5)
+    }
+
+    @Test
+    fun keepsRoundaboutExitInsideTheCrop() {
+        val (geometry, _) = longStretchGeometry(type = 26, end = 90.0)
+        assertEquals(geometry.actionDistance + 90.0 + 125.0, geometry.route.last().distance, 1.0)
+    }
 }

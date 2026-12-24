@@ -3,6 +3,9 @@ import {
   ascentMeters,
   buildElevationProfile,
   gradePercent,
+  isPlausibleStep,
+  isUsableFix,
+  minimumStepM,
   normalizeTrackPoints,
   parseElevationProfile,
   parseWaypoints,
@@ -145,5 +148,24 @@ describe('geometría de recorridos', () => {
     expect(points[0].x).toBeLessThanOrEqual(760)
     expect(points[0].y).toBeGreaterThanOrEqual(40)
     expect(points[0].y).toBeLessThanOrEqual(320)
+  })
+})
+
+describe('filtro de lecturas del GPS', () => {
+  it('descarta lecturas imprecisas o viejas', () => {
+    expect(isUsableFix(8, 500)).toBe(true)
+    expect(isUsableFix(120, 500)).toBe(false)
+    expect(isUsableFix(8, 60_000)).toBe(false)
+  })
+
+  it('pide un paso mayor cuando el error es mayor', () => {
+    expect(minimumStepM(3)).toBe(2)
+    expect(minimumStepM(20)).toBe(8)
+    expect(minimumStepM(50)).toBe(12)
+  })
+
+  it('rechaza saltos imposibles', () => {
+    expect(isPlausibleStep(30, 1_000)).toBe(true)
+    expect(isPlausibleStep(2_000, 1_000)).toBe(false)
   })
 })

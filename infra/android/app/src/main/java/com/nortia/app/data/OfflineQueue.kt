@@ -19,6 +19,8 @@ data class PendingOp(
     val createdAt: String,
     val attempts: Int = 0,
     val lastError: String? = null,
+    /** Dueño de la operación: nunca se sube con la cuenta de otra persona. */
+    val userId: String? = null,
 )
 
 data class QueueFlushResult(
@@ -27,6 +29,8 @@ data class QueueFlushResult(
     val lastError: String?,
     val retryNetwork: Boolean,
 )
+
+enum class QueueFailure { RETRY, SESSION, REJECTED }
 
 object OfflineQueue {
     private const val QUEUE_FILE = "offline_queue.json"
@@ -56,11 +60,15 @@ object OfflineQueue {
                         createdAt = item.optString("createdAt"),
                         attempts = item.optInt("attempts", 0),
                         lastError = item.optStringOrNull("lastError"),
+                        userId = item.optStringOrNull("userId"),
                     ),
                 )
             }
             result
         }
+    } catch (_: org.json.JSONException) {
+        queueFile(context).setAsideCorrupt()
+        emptyList()
     } catch (_: Exception) {
         emptyList()
     }
@@ -76,13 +84,18 @@ object OfflineQueue {
                     .put("photoFile", op.photoFile ?: JSONObject.NULL)
                     .put("createdAt", op.createdAt)
                     .put("attempts", op.attempts)
-                    .put("lastError", op.lastError ?: JSONObject.NULL),
+                    .put("lastError", op.lastError ?: JSONObject.NULL)
+                    .put("userId", op.userId ?: JSONObject.NULL),
             )
         }
-        queueFile(context).writeText(arr.toString())
+        queueFile(context).writeTextAtomic(arr.toString())
     }
 
     fun pendingCount(context: Context): Int = load(context).size
+
+    /** Recorridos que siguen esperando en la cola. */
+    fun pendingTrackIds(context: Context): Set<String> =
+        load(context).filter { it.type == "track_upsert" }.map { it.payload.optString("id") }.toSet()
 
     fun lastError(context: Context): String? =
         context.getSharedPreferences(ADMIN_PREFS, Context.MODE_PRIVATE).getString(LAST_ERROR_KEY, null)
@@ -113,6 +126,7 @@ object OfflineQueue {
                 payload = payload,
                 photoFile = photoFile,
                 createdAt = java.time.Instant.now().toString(),
+                userId = SessionManager.current.value?.userId,
             )
             val ops = load(context) + op
             save(context, ops)
@@ -135,45 +149,42 @@ object OfflineQueue {
             val ops = load(context)
             if (ops.isEmpty()) return@withLock QueueFlushResult(0, 0, null, false)
             val remaining = ArrayList<PendingOp>()
+            // Si algo de un lugar o recorrido falla, lo que venga detrás del mismo
+            // elemento espera: así un cambio viejo no pisa a uno más reciente.
+            val blocked = HashSet<String>()
             var failedPermanent = 0
             var lastError: String? = null
             var retryNetwork = false
-            var index = 0
-            while (index < ops.size) {
-                val op = ops[index]
-                if (retryNetwork) {
+            var stopped = false
+            for (op in ops) {
+                val entity = entityKey(op)
+                val foreign = op.userId != null && op.userId != userId
+                if (stopped || foreign || (entity != null && entity in blocked)) {
                     remaining.add(op)
-                    index++
                     continue
                 }
                 try {
                     executeOp(context, token, userId, op)
                     op.photoFile?.let { runCatching { File(it).delete() } }
-                } catch (e: ApiException) {
-                    val message = e.message ?: Strings.tr("No pudimos sincronizar.")
-                    val network = e.code == "network" ||
-                        message.contains("Sin conexión", true) ||
-                        message.contains("No pudimos conectar", true) ||
-                        message.contains("no está disponible", true) ||
-                        message.contains("offline", true) ||
-                        message.contains("connection", true) ||
-                        message.contains("unavailable", true) ||
-                        message.contains("timeout", true)
-                    if (network) {
-                        retryNetwork = true
-                        lastError = message
-                        remaining.add(op.copy(attempts = op.attempts + 1, lastError = message))
-                    } else {
-                        failedPermanent++
-                        lastError = message
-                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     val message = e.message ?: Strings.tr("No pudimos sincronizar.")
-                    retryNetwork = true
                     lastError = message
+                    // Nunca se descarta: solo la persona puede vaciar la cola.
                     remaining.add(op.copy(attempts = op.attempts + 1, lastError = message))
+                    when (failureKind(e)) {
+                        QueueFailure.RETRY -> {
+                            retryNetwork = true
+                            stopped = true
+                        }
+                        QueueFailure.SESSION -> stopped = true
+                        QueueFailure.REJECTED -> {
+                            failedPermanent++
+                            entity?.let { blocked.add(it) }
+                        }
+                    }
                 }
-                index++
             }
             save(context, remaining)
             setLastError(context, lastError)
@@ -184,6 +195,24 @@ object OfflineQueue {
                 retryNetwork = retryNetwork,
             )
         }
+    }
+
+    internal fun failureKind(error: Exception): QueueFailure {
+        val status = (error as? ApiException)?.status
+        return when {
+            error is java.io.IOException -> QueueFailure.RETRY
+            status == null && (error as? ApiException)?.code == "network" -> QueueFailure.RETRY
+            status == null -> QueueFailure.REJECTED
+            status == 401 -> QueueFailure.SESSION
+            status == 408 || status == 425 || status == 429 || status >= 500 -> QueueFailure.RETRY
+            else -> QueueFailure.REJECTED
+        }
+    }
+
+    internal fun entityKey(op: PendingOp): String? = when (op.type) {
+        "photo_upload" -> op.payload.optStringOrNull("placeId")
+        "settings_update" -> "settings"
+        else -> op.payload.optStringOrNull("id")
     }
 
     private suspend fun executeOp(context: Context, token: String, userId: String, op: PendingOp) {
@@ -229,6 +258,12 @@ object OfflineQueue {
                         pts.add(GeoPoint(pair.optDouble(1), pair.optDouble(0)))
                     }
                 }
+                if (pts.size < 2) {
+                    // Versiones anteriores encolaban el recorrido sin su trazado.
+                    TrackStore.loadLocal(context).firstOrNull { it.id == p.optString("id") }
+                        ?.let { pts.clear(); pts.addAll(it.points) }
+                }
+                if (pts.size < 2) throw ApiException(Strings.tr("El recorrido no tiene trazado para subir."))
                 val track = Track(
                     id = p.getString("id"),
                     userId = userId,
@@ -272,6 +307,7 @@ object OfflineQueue {
             .put("distanceM", track.distanceM)
             .put("ascentM", track.ascentM)
             .put("durationS", track.durationS)
+            .put("points", points)
             .put("profile", elevationProfileJson(track.elevationProfile))
             .put("waypoints", waypointsJson(track.waypoints))
             .put("createdAt", track.createdAt)

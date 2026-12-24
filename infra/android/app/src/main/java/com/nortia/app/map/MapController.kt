@@ -16,16 +16,19 @@ import com.nortia.app.data.MapStyleTransformer
 import com.nortia.app.data.MarkerAssets
 import com.nortia.app.data.MarkerSettings
 import com.nortia.app.data.MarkerSizing
+import com.nortia.app.data.NavigationFrame
 import com.nortia.app.data.Poi
 import com.nortia.app.data.PoiCategory
 import com.nortia.app.data.PoiIcons
 import com.nortia.app.data.PoiMarkerColors
 import com.nortia.app.data.RoutePlan
 import com.nortia.app.data.SavedPlace
+import com.nortia.app.data.distanceMeters
 import com.nortia.app.data.Track
 import com.nortia.app.data.trackPoints
 import org.json.JSONArray
 import org.json.JSONObject
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
@@ -824,14 +827,20 @@ class MapController(
 
     fun set3D(enabled: Boolean) = setTilt(enabled)
 
-    fun followLocation(point: GeoPoint, bearing: Double, tilt: Boolean) {
-        val position = org.maplibre.android.camera.CameraPosition.Builder()
-            .target(LatLng(point.lat, point.lng))
-            .zoom(if (immersive3D) 17.0 else 16.5)
-            .bearing(bearing)
-            .tilt(if (tilt) (if (immersive3D) 60.0 else 50.0) else 0.0)
+    /**
+     * Coloca la cámara de navegación en un cuadro. El movimiento ya viene
+     * suavizado por NavigationMotion, así que aquí no se anima. El margen
+     * (px) deja el vehículo en la parte baja del área visible.
+     */
+    fun setNavigationCamera(frame: NavigationFrame, top: Double, right: Double, bottom: Double) {
+        val position = CameraPosition.Builder()
+            .target(LatLng(frame.cameraTarget.lat, frame.cameraTarget.lng))
+            .zoom(frame.zoom)
+            .bearing(frame.cameraBearing)
+            .tilt(0.0)
+            .padding(0.0, top, right, bottom)
             .build()
-        map.animateCamera(CameraUpdateFactory.newCameraPosition(position), duration(750))
+        map.moveCamera(CameraUpdateFactory.newCameraPosition(position))
     }
 
     fun moveTo(point: GeoPoint, zoom: Double = 14.0) {
@@ -842,7 +851,14 @@ class MapController(
     }
 
     fun centerOnUser(point: GeoPoint) {
-        map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(point.lat, point.lng), 14.5), duration(650))
+        val update = CameraUpdateFactory.newLatLngZoom(LatLng(point.lat, point.lng), USER_ZOOM)
+        val from = map.cameraPosition.target
+        // Desde otra ciudad se cambia directo, sin volar por medio mapa.
+        if (from == null || distanceMeters(GeoPoint(from.latitude, from.longitude), point) > MAX_FLIGHT_METERS) {
+            map.moveCamera(update)
+        } else {
+            map.animateCamera(update, duration(650))
+        }
     }
 
     fun fitRoute(plan: RoutePlan) {
@@ -875,6 +891,11 @@ class MapController(
         } catch (_: Exception) {
             null
         }
+    }
+
+    companion object {
+        const val USER_ZOOM = 14.5
+        private const val MAX_FLIGHT_METERS = 50_000.0
     }
 
     private fun emptyCollection(): String = featureCollection(JSONArray())

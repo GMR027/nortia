@@ -117,3 +117,12 @@ spec:
                 name: valhalla
                 port:
                   number: 8002
+          {{- if .Values.nominatim.enabled }}
+          - path: /nominatim(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: nominatim
+                port:
+                  number: 8080
+          {{- end }}

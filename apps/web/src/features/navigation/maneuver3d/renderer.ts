@@ -2512,8 +2512,8 @@ function fitPerspectiveCamera(
   const hMax = Math.max(...relative.map((item) => item.h))
   const vMin = Math.min(...relative.map((item) => item.v))
   const vMax = Math.max(...relative.map((item) => item.v))
-  let centerH = (hMin + hMax) / 2
-  let centerV = (vMin + vMax) / 2
+  const centerH = (hMin + hMax) / 2
+  const centerV = (vMin + vMax) / 2
   let target = focusWorld
     .clone()
     .addScaledVector(right, centerH)

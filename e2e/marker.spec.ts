@@ -149,6 +149,25 @@ test('marcador: rota con el rumbo y respeta la transición de 200 ms', async ({
         value: fake,
       })
 
+      // El marcador gira y vuelve a 0 cuando la cámara se orienta: guardamos
+      // el giro máximo para no depender de mirar justo en ese instante.
+      const seen = window as typeof window & { maxMarkerRotation?: number }
+      seen.maxMarkerRotation = 0
+      new MutationObserver(() => {
+        const value = document
+          .querySelector('[data-testid="user-marker"]')
+          ?.getAttribute('data-rotation')
+        seen.maxMarkerRotation = Math.max(
+          seen.maxMarkerRotation ?? 0,
+          Math.abs(Number(value ?? 0)),
+        )
+      }).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['data-rotation'],
+      })
+
       if ('speechSynthesis' in window) {
         window.speechSynthesis.speak = () => {}
         window.speechSynthesis.cancel = () => {}
@@ -171,8 +190,12 @@ test('marcador: rota con el rumbo y respeta la transición de 200 ms', async ({
   await expect(marker).toHaveAttribute('data-preset', 'arrow_red')
 
   await expect
-    .poll(async () =>
-      Math.abs(Number(await marker.getAttribute('data-rotation'))),
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as typeof window & { maxMarkerRotation?: number })
+            .maxMarkerRotation ?? 0,
+      ),
     )
     .toBeGreaterThan(170)
 

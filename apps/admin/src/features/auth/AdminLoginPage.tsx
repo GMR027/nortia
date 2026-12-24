@@ -11,7 +11,17 @@ import { useAdminAuth } from './AdminAuthContext'
 export function AdminLoginPage() {
   const { t } = useTranslation(['admin', 'common'])
   const navigate = useNavigate()
-  const { profile, loading, error, clearError, signIn } = useAdminAuth()
+  const {
+    profile,
+    loading,
+    error,
+    mfaPending,
+    clearError,
+    signIn,
+    verifyMfa,
+    signOut,
+  } = useAdminAuth()
+  const [code, setCode] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -32,12 +42,16 @@ export function AdminLoginPage() {
     setBusy(true)
 
     try {
-      const result = await signIn(email.trim(), password)
+      const result = mfaPending
+        ? await verifyMfa(code.trim())
+        : await signIn(email.trim(), password)
       if (result) {
         setFormError(result)
         return
       }
-      navigate('/overview', { replace: true })
+      setCode('')
+      // Si falta el código, la página se queda aquí y lo pide.
+      if (mfaPending) navigate('/overview', { replace: true })
     } finally {
       setBusy(false)
     }
@@ -66,10 +80,10 @@ export function AdminLoginPage() {
               <LockKeyhole aria-hidden="true" size={24} />
             </span>
             <h1 className="mt-4 text-title font-semibold leading-tight">
-              {t('admin:login.title')}
+              {t(mfaPending ? 'admin:login.mfaTitle' : 'admin:login.title')}
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-map-muted">
-              {t('admin:login.subtitle')}
+              {t(mfaPending ? 'admin:login.mfaSubtitle' : 'admin:login.subtitle')}
             </p>
 
             <form className="mt-5 grid gap-4" onSubmit={handleSubmit}>
@@ -82,31 +96,49 @@ export function AdminLoginPage() {
                 </p>
               ) : null}
 
-              <label className="grid gap-1.5">
-                <span className="text-sm font-semibold">
-                  {t('admin:login.email')}
-                </span>
-                <Input
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  required
-                />
-              </label>
+              {mfaPending ? (
+                <label className="grid gap-1.5">
+                  <span className="text-sm font-semibold">
+                    {t('admin:login.mfaCode')}
+                  </span>
+                  <Input
+                    key="mfa-code"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    required
+                  />
+                </label>
+              ) : (
+                <>
+                  <label className="grid gap-1.5">
+                    <span className="text-sm font-semibold">
+                      {t('admin:login.email')}
+                    </span>
+                    <Input
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      required
+                    />
+                  </label>
 
-              <label className="grid gap-1.5">
-                <span className="text-sm font-semibold">
-                  {t('admin:login.password')}
-                </span>
-                <Input
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  required
-                />
-              </label>
+                  <label className="grid gap-1.5">
+                    <span className="text-sm font-semibold">
+                      {t('admin:login.password')}
+                    </span>
+                    <Input
+                      type="password"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      required
+                    />
+                  </label>
+                </>
+              )}
 
               <Button type="submit" disabled={busy} className="mt-2 w-full">
                 {busy ? (
@@ -120,6 +152,15 @@ export function AdminLoginPage() {
                   ? t('admin:login.submitting')
                   : t('admin:login.submit')}
               </Button>
+              {mfaPending ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => void signOut()}
+                >
+                  {t('admin:login.mfaCancel')}
+                </Button>
+              ) : null}
             </form>
 
             {loading ? (

@@ -231,7 +231,7 @@ async function seedNavigation(
 
   await page.goto('/navigate')
   await expect(
-    page.getByText('Gira a la derecha en Malecón.'),
+    page.getByRole('status').getByText('Gira a la derecha en Malecón.'),
   ).toBeVisible()
 }
 
@@ -341,7 +341,7 @@ test('navegación: cámara, voz, 2D/3D y volver a seguir', async ({ page }) => {
     page.getByRole('progressbar', { name: 'Progreso de la ruta' }),
   ).toBeVisible()
   await expect(
-    page.getByText('Gira a la derecha en Malecón.'),
+    page.getByRole('status').getByText('Gira a la derecha en Malecón.'),
   ).toBeVisible()
   await expect(
     page.getByText('Navegación activa, consumo alto de batería.'),

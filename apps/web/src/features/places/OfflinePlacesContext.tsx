@@ -191,7 +191,8 @@ export function OfflinePlacesProvider({ children }: { children: ReactNode }) {
       const [photos, localTracks, draft] = await Promise.all([
         listQueuedPhotos(user.id),
         listLocalTracks(user.id),
-        getTrackDraft(user.id),
+        // Un borrador ilegible no debe esconder el resto de pendientes.
+        getTrackDraft(user.id).catch(() => null),
       ])
       const photosById = new Map(photos.map((photo) => [photo.id, photo]))
       setQueuedPhotos(photos)
@@ -378,7 +379,8 @@ export function OfflinePlacesProvider({ children }: { children: ReactNode }) {
       }
 
       await putLocalTrack(track)
-      await deleteTrackDraft(user.id)
+      // El recorrido ya está a salvo: si no se borra el borrador, no es un error.
+      await deleteTrackDraft(user.id).catch(() => undefined)
       setTrackDraft(null)
       await refreshData()
       if (navigator.onLine) {

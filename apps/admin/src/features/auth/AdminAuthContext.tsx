@@ -18,7 +18,10 @@ type AdminAuthContextValue = {
   loading: boolean
   error: string | null
   clearError: () => void
+  /** La cuenta usa app de autenticación y falta escribir el código. */
+  mfaPending: boolean
   signIn: (email: string, password: string) => Promise<string | null>
+  verifyMfa: (code: string) => Promise<string | null>
   signOut: () => Promise<void>
   refreshProfile: () => Promise<AdminProfile | null>
 }
@@ -38,10 +41,17 @@ async function fetchAdminProfile(userId: string): Promise<AdminProfile | null> {
   return (data as AdminProfile | null) ?? null
 }
 
+/** ¿La sesión tiene un segundo factor sin verificar? La base no la deja pasar. */
+async function needsMfa(): Promise<boolean> {
+  const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+  return data?.nextLevel === 'aal2' && data.currentLevel !== 'aal2'
+}
+
 export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<AdminProfile | null>(null)
+  const [mfaPending, setMfaPending] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -52,8 +62,16 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 
       if (!nextSession?.user) {
         setProfile(null)
+        setMfaPending(false)
         return null
       }
+
+      if (await needsMfa()) {
+        setProfile(null)
+        setMfaPending(true)
+        return null
+      }
+      setMfaPending(false)
 
       const nextProfile = await fetchAdminProfile(nextSession.user.id)
       if (!nextProfile?.is_admin) {
@@ -103,8 +121,37 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       }
 
       const nextProfile = await applySession(data.session)
-      if (!nextProfile) return 'login.forbidden'
+      if (!nextProfile) {
+        return (await needsMfa()) ? null : 'login.forbidden'
+      }
       return null
+    },
+    [applySession],
+  )
+
+  const verifyMfa = useCallback(
+    async (code: string): Promise<string | null> => {
+      setError(null)
+
+      if (/^\d{6}$/.test(code)) {
+        const { data: factors } = await supabase.auth.mfa.listFactors()
+        const factor = factors?.totp.find((item) => item.status === 'verified')
+        if (!factor) return 'login.mfaError'
+        const { error: verifyError } =
+          await supabase.auth.mfa.challengeAndVerify({
+            factorId: factor.id,
+            code,
+          })
+        if (verifyError) return 'login.mfaError'
+      } else {
+        const { error: recoveryError } =
+          await supabase.auth.mfa.recoveryCodes.verify({ code })
+        if (recoveryError) return 'login.mfaError'
+      }
+
+      const { data } = await supabase.auth.getSession()
+      const nextProfile = await applySession(data.session)
+      return nextProfile ? null : 'login.forbidden'
     },
     [applySession],
   )
@@ -114,6 +161,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     setSession(null)
     setUser(null)
     setProfile(null)
+    setMfaPending(false)
     setError(null)
   }, [])
 
@@ -132,11 +180,13 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       loading,
       error,
       clearError: () => setError(null),
+      mfaPending,
       signIn,
+      verifyMfa,
       signOut,
       refreshProfile,
     }),
-    [error, loading, profile, refreshProfile, session, signIn, signOut, user],
+    [error, loading, profile, refreshProfile, session, mfaPending, signIn, verifyMfa, signOut, user],
   )
 
   return (

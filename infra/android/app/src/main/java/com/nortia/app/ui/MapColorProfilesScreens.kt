@@ -65,6 +65,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nortia.app.AppScreen
 import com.nortia.app.NortiaViewModel
+import com.nortia.app.deleteMapColorProfile
+import com.nortia.app.duplicateMapColorProfile
+import com.nortia.app.go
+import com.nortia.app.saveMapColorProfile
+import com.nortia.app.setMapColorProfile
 import com.nortia.app.data.MapColorProfile
 import com.nortia.app.data.MapColorProfiles
 import com.nortia.app.data.MapColorToken

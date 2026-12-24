@@ -15,8 +15,11 @@ import {
 } from '../places/photoQueue'
 import {
   deleteLocalTrack,
+  deleteTrackDraft,
+  getTrackDraft,
   listLocalTracks,
   putLocalTrack,
+  putTrackDraft,
 } from '../tracks/queue'
 import type { LocalTrack } from '../tracks/types'
 
@@ -119,6 +122,32 @@ describe('cola de tracks offline', () => {
 
     await deleteLocalTrack(USER, 't1')
     expect((await listLocalTracks(USER)).map((item) => item.id)).toEqual(['t2'])
+  })
+})
+
+describe('borrador de recorrido', () => {
+  it('convive con la cola de recorridos', async () => {
+    await putLocalTrack(track({ id: 'queued' }))
+    expect(await getTrackDraft(USER)).toBeNull()
+
+    const { points, elevationProfile, waypoints } = track()
+    await putTrackDraft({
+      userId: USER,
+      name: 'A medias',
+      mode: 'walk',
+      points,
+      elevationProfile,
+      waypoints,
+      updatedAt: new Date().toISOString(),
+    } as Parameters<typeof putTrackDraft>[0])
+
+    expect((await getTrackDraft(USER))?.name).toBe('A medias')
+    expect(
+      (await listLocalTracks(USER)).some((item) => item.id === 'queued'),
+    ).toBe(true)
+
+    await deleteTrackDraft(USER)
+    expect(await getTrackDraft(USER)).toBeNull()
   })
 })
 

@@ -142,6 +142,18 @@ export async function createConfirmedUser(
     }),
   })
 
+  // La ubicación empieza apagada; estas cuentas ya pasaron la bienvenida.
+  await fetch(`${baseUrl}/rest/v1/user_settings?on_conflict=user_id`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=minimal',
+    },
+    body: JSON.stringify({ user_id: data.id, location_consent: true }),
+  })
+
   // Los usuarios de prueba aceptan los documentos legales vigentes para no
   // chocar con el modal de reaceptación.
   const legalResponse = await fetch(

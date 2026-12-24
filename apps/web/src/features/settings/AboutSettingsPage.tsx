@@ -4,7 +4,6 @@ import {
   ExternalLink,
   Globe,
   LifeBuoy,
-  Mail,
   Megaphone,
   Sparkles,
 } from 'lucide-react'
@@ -12,8 +11,6 @@ import { APP_VERSION } from '../../lib/version'
 import { LEGAL_TYPES, legalTypeToSlug } from '../legal/types'
 import { InstallPromptCard } from '../pwa/InstallPromptCard'
 import { SettingsHeader, SettingsSection } from './SettingsUI'
-
-const SUPPORT_EMAIL = 'soporte@nortia.local'
 
 export function AboutSettingsPage() {
   const { t } = useTranslation(['settings', 'legal'])
@@ -129,7 +126,7 @@ export function AboutSettingsPage() {
           >
             <Link
               to="/support"
-              className="mb-3 flex min-h-14 items-center gap-3 rounded-xl border border-mercedes-accent/50 bg-mercedes-accent/10 px-4 py-3 transition-colors hover:bg-mercedes-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="flex min-h-14 items-center gap-3 rounded-xl border border-mercedes-accent/50 bg-mercedes-accent/10 px-4 py-3 transition-colors hover:bg-mercedes-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               <LifeBuoy
                 aria-hidden="true"
@@ -145,20 +142,6 @@ export function AboutSettingsPage() {
                 </span>
               </span>
             </Link>
-            <a
-              href={`mailto:${SUPPORT_EMAIL}`}
-              className="inline-flex min-h-12 items-center gap-3 rounded-lg border border-map-border bg-map-primary px-4 text-base font-semibold text-map-text transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            >
-              <Mail
-                aria-hidden="true"
-                size={18}
-                className="text-mercedes-accent"
-              />
-              {SUPPORT_EMAIL}
-            </a>
-            <p className="mt-3 text-sm leading-snug text-map-muted">
-              {t('settings:aboutSupportNote')}
-            </p>
           </SettingsSection>
         </div>
       </div>

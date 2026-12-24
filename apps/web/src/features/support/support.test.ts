@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   SUPPORT_CATEGORIES,
   formatTicketNumber,
+  isTeamRole,
+  supportMessageLimit,
   supportStatusTone,
 } from './types'
 
@@ -18,5 +20,13 @@ describe('soporte', () => {
     expect(supportStatusTone('in_progress')).toBe('accent')
     expect(supportStatusTone('resolved')).toBe('success')
     expect(supportStatusTone('closed')).toBe('neutral')
+  })
+
+  it('solo admin y super_admin atienden la bandeja', () => {
+    expect(isTeamRole('admin')).toBe(true)
+    expect(isTeamRole('super_admin')).toBe(true)
+    expect(isTeamRole('user')).toBe(false)
+    expect(isTeamRole(undefined)).toBe(false)
+    expect(supportMessageLimit(true)).toBeGreaterThan(supportMessageLimit(false))
   })
 })

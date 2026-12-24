@@ -2,7 +2,7 @@
 // Prueba local de RLS y Storage. Crea usuarios temporales, comprueba accesos
 // cruzados, sube archivos de prueba y limpia todo al terminar.
 import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -128,6 +128,207 @@ async function createUser(label, locale = 'es') {
   }
 
   return { id, email, token: session.data.access_token }
+}
+
+function totp(secret) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  const bits = [...secret.replace(/=+$/, '')]
+    .map((char) => alphabet.indexOf(char).toString(2).padStart(5, '0'))
+    .join('')
+  const key = Buffer.from(
+    (bits.match(/.{8}/g) ?? []).map((byte) => Number.parseInt(byte, 2)),
+  )
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)))
+  const digest = createHmac('sha1', key).update(counter).digest()
+  const offset = digest[19] & 15
+  return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0')
+}
+
+/** Con un segundo factor verificado, la contraseña sola no debe leer nada. */
+async function checkSecondFactor() {
+  const user = await createUser('mfa')
+  const placeId = await insertRow(
+    'saved_places',
+    { user_id: user.id, name: 'Privado', latitude: 24.1, longitude: -110.3 },
+    user,
+  )
+
+  const enrolled = await api('/auth/v1/factors', {
+    method: 'POST',
+    token: user.token,
+    body: { factor_type: 'totp', friendly_name: 'Prueba' },
+  })
+  const factorId = enrolled.data?.id
+  assert(Boolean(factorId), 'La cuenta de prueba inscribe un segundo factor')
+
+  const beforeVerify = await api('/rest/v1/saved_places?select=id', {
+    token: user.token,
+  })
+  assert(
+    beforeVerify.data?.length === 1,
+    'Un factor sin verificar no bloquea la cuenta',
+  )
+
+  const challenge = await api(`/auth/v1/factors/${factorId}/challenge`, {
+    method: 'POST',
+    token: user.token,
+    body: {},
+  })
+  const verified = await api(`/auth/v1/factors/${factorId}/verify`, {
+    method: 'POST',
+    token: user.token,
+    body: {
+      challenge_id: challenge.data?.id,
+      code: totp(enrolled.data.totp.secret),
+    },
+  })
+  assert(verified.ok, 'El segundo factor queda verificado')
+  const strong = verified.data.access_token
+
+  const login = await api('/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    body: { email: user.email, password: PASSWORD },
+  })
+  const weak = login.data.access_token
+
+  for (const table of ['saved_places', 'profiles', 'user_settings']) {
+    const rows = await api(`/rest/v1/${table}?select=*`, { token: weak })
+    assert(
+      rows.ok && rows.data?.length === 0,
+      `Sin el segundo paso no se lee ${table}`,
+    )
+  }
+
+  await api(`/rest/v1/saved_places?id=eq.${placeId}`, {
+    method: 'DELETE',
+    token: weak,
+  })
+  const stillThere = await api('/rest/v1/saved_places?select=id', {
+    token: strong,
+  })
+  assert(
+    stillThere.data?.length === 1,
+    'Con el segundo paso se lee, y sin él no se pudo borrar',
+  )
+
+  const insertWeak = await api('/rest/v1/saved_places', {
+    method: 'POST',
+    token: weak,
+    body: { user_id: user.id, name: 'Intruso', latitude: 1, longitude: 1 },
+  })
+  assert(!insertWeak.ok, 'Sin el segundo paso no se escribe')
+
+  const uploadWeak = await fetch(
+    `${BASE}/storage/v1/object/avatars/${user.id}/intruso.png`,
+    {
+      method: 'POST',
+      headers: {
+        apikey: ANON,
+        Authorization: `Bearer ${weak}`,
+        'Content-Type': 'image/png',
+      },
+      body: TINY_PNG,
+    },
+  )
+  assert(!uploadWeak.ok, 'Sin el segundo paso no se suben archivos')
+
+  const push = await api('/rest/v1/rpc/register_push_subscription', {
+    method: 'POST',
+    token: weak,
+    body: { p_endpoint: 'https://example.test/x', p_p256dh: 'a', p_auth: 'b' },
+  })
+  assert(!push.ok, 'Sin el segundo paso no se registran avisos push')
+
+  const exported = await api('/functions/v1/export-data', {
+    method: 'POST',
+    token: weak,
+    body: {},
+  })
+  assert(
+    exported.status === 401 && exported.data?.error === 'mfa_required',
+    'Las funciones también exigen el segundo paso',
+  )
+
+  await promoteAdmin(user)
+  const adminWeak = await api('/rest/v1/rpc/is_admin', {
+    method: 'POST',
+    token: weak,
+    body: {},
+  })
+  const adminStrong = await api('/rest/v1/rpc/is_admin', {
+    method: 'POST',
+    token: strong,
+    body: {},
+  })
+  assert(
+    adminWeak.data === false && adminStrong.data === true,
+    'El rol de administración solo vale con el segundo paso',
+  )
+}
+
+async function checkRegisterPassword() {
+  const response = await api('/functions/v1/register', {
+    method: 'POST',
+    body: {
+      email: `rls-debil-${Date.now()}@nortia.local`,
+      password: 'corta1',
+      accepted_legal: true,
+    },
+  })
+  assert(
+    response.data?.error?.code === 'weak_password',
+    'El registro rechaza contraseñas débiles',
+  )
+}
+
+async function checkExportPurge() {
+  const user = await createUser('caducado')
+  const path = `${user.id}/vencido.zip`
+  await fetch(`${BASE}/storage/v1/object/user-exports/${path}`, {
+    method: 'POST',
+    headers: {
+      apikey: SERVICE,
+      Authorization: `Bearer ${SERVICE}`,
+      'Content-Type': 'application/zip',
+    },
+    body: Buffer.from('PK'),
+  })
+  const id = await insertAsService('data_exports', {
+    user_id: user.id,
+    status: 'ready',
+    format: 'zip',
+    bucket_name: 'user-exports',
+    object_path: path,
+    expires_at: new Date(Date.now() - 60_000).toISOString(),
+  })
+
+  const denied = await api('/functions/v1/purge-exports', {
+    method: 'POST',
+    token: user.token,
+    body: {},
+  })
+  assert(denied.status === 403, 'Un usuario no puede lanzar la limpieza')
+
+  const purge = await api('/functions/v1/purge-exports', {
+    method: 'POST',
+    token: SERVICE,
+    key: SERVICE,
+    body: {},
+  })
+  assert(purge.ok && purge.data?.purged >= 1, 'La limpieza borra lo vencido')
+
+  const row = await api(`/rest/v1/data_exports?id=eq.${id}&select=status`, {
+    token: SERVICE,
+    key: SERVICE,
+  })
+  const file = await fetch(`${BASE}/storage/v1/object/user-exports/${path}`, {
+    headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` },
+  })
+  assert(
+    row.data?.[0]?.status === 'expired' && !file.ok,
+    'El ZIP vencido ya no existe',
+  )
 }
 
 async function insertRow(table, row, user) {
@@ -2691,6 +2892,85 @@ async function run() {
     'Resolver un ticket crea un aviso para la persona',
   )
 
+  // ── Conversación de soporte ──
+  const supportRpc = (name, token, body) =>
+    api(`/rest/v1/rpc/${name}`, { method: 'POST', token, key: ANON, body })
+  const readThread = (token) =>
+    api(
+      `/rest/v1/support_messages?select=id,from_team,body&ticket_id=eq.${adminTicketId}&order=created_at.asc`,
+      { token, key: ANON },
+    )
+
+  const ownThread = await readThread(a.token)
+  assert(
+    ownThread.ok &&
+      ownThread.data?.length === 2 &&
+      ownThread.data[0].from_team === false &&
+      ownThread.data[1].from_team === true,
+    'La persona lee su mensaje y la respuesta en el mismo hilo',
+  )
+  const teamThread = await readThread(admin.token)
+  assert(
+    teamThread.ok && teamThread.data?.length === 2,
+    'Un admin lee el hilo de cualquier persona',
+  )
+  const foreignThread = await readThread(b.token)
+  assert(
+    foreignThread.ok && foreignThread.data?.length === 0,
+    'Otra persona no lee mensajes ajenos',
+  )
+  const senderRead = await api(
+    `/rest/v1/support_messages?select=sender_id&ticket_id=eq.${adminTicketId}`,
+    { token: a.token, key: ANON },
+  )
+  assert(!senderRead.ok, 'La persona no ve qué admin le contestó')
+  const directMessage = await api('/rest/v1/support_messages', {
+    method: 'POST',
+    token: a.token,
+    key: ANON,
+    body: { ticket_id: adminTicketId, from_team: true, body: 'Falso' },
+  })
+  assert(!directMessage.ok, 'Nadie puede escribir mensajes sin pasar por la función')
+
+  const foreignSend = await supportRpc('support_send_message', b.token, {
+    p_ticket_id: adminTicketId,
+    p_body: 'No debería entrar',
+  })
+  assert(!foreignSend.ok, 'Otra persona no puede escribir en una conversación ajena')
+  const foreignInbox = await supportRpc('support_inbox', b.token, { p_team: true })
+  assert(!foreignInbox.ok, 'Una cuenta normal no abre la bandeja del equipo')
+
+  await supportRpc('support_mark_read', admin.token, { p_ticket_id: adminTicketId })
+  const followUp = await supportRpc('support_send_message', a.token, {
+    p_ticket_id: adminTicketId,
+    p_body: 'Sigue fallando.',
+  })
+  assert(followUp.ok, 'La persona puede seguir la conversación')
+  const teamInbox = await supportRpc('support_inbox', admin.token, { p_team: true })
+  const teamRow = teamInbox.data?.find?.((row) => row.id === adminTicketId)
+  assert(
+    teamRow?.unread === true &&
+      teamRow.last_body === 'Sigue fallando.' &&
+      teamRow.status === 'open',
+    'El mensaje llega sin leer a la bandeja y reabre la consulta resuelta',
+  )
+  const adminNotice = await api(
+    `/rest/v1/notifications?select=link_url,read_at&user_id=eq.${admin.id}&data->>ticket_id=eq.${adminTicketId}&read_at=is.null`,
+    { token: admin.token, key: ANON },
+  )
+  assert(
+    adminNotice.ok &&
+      adminNotice.data?.length === 1 &&
+      adminNotice.data[0].link_url === `/support/inbox?ticket=${adminTicketId}`,
+    'El admin recibe un aviso que abre la conversación',
+  )
+  await supportRpc('support_mark_read', admin.token, { p_ticket_id: adminTicketId })
+  const readInbox = await supportRpc('support_inbox', admin.token, { p_team: true })
+  assert(
+    readInbox.data?.find?.((row) => row.id === adminTicketId)?.unread === false,
+    'Abrir la conversación la marca como leída para el equipo',
+  )
+
   const ticketAudit = await api(
     `/rest/v1/admin_audit_log?select=id&action=eq.ticket_replied&entity_id=eq.${adminTicketId}`,
     { token: admin.token, key: ANON },
@@ -2881,6 +3161,10 @@ async function run() {
     key: SERVICE,
     headers: { Prefer: 'return=minimal' },
   })
+
+  await checkSecondFactor()
+  await checkRegisterPassword()
+  await checkExportPurge()
 
   console.log('')
   console.log(`🎉 ${passed} comprobaciones pasaron.`)

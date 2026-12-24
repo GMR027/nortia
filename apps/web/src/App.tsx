@@ -150,6 +150,16 @@ export default function App() {
                       }
                     />
                     <Route
+                      path="/support/inbox"
+                      element={
+                        <RequireAuth>
+                          <OnboardingGuard>
+                            <SupportTicketsPage team />
+                          </OnboardingGuard>
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
                       path="/tracks"
                       element={
                         <RequireAuth>

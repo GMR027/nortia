@@ -22,6 +22,7 @@ import org.maplibre.android.maps.MapView
 @Composable
 fun NortiaMapView(
     modifier: Modifier = Modifier,
+    initialCamera: CameraPosition? = null,
     onReady: (MapController) -> Unit,
     onRelease: (MapController) -> Unit = {},
 ) {
@@ -65,7 +66,7 @@ fun NortiaMapView(
     LaunchedEffect(mapView) {
         mapView.getMapAsync { map ->
             map.setCameraPosition(
-                CameraPosition.Builder()
+                initialCamera ?: CameraPosition.Builder()
                     .target(LatLng(AppConfig.INITIAL_LAT, AppConfig.INITIAL_LNG))
                     .zoom(AppConfig.INITIAL_ZOOM)
                     .build(),

@@ -6,11 +6,15 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 object TrackStore {
     private const val TRACKS_FILE = "local_tracks.json"
     private const val ACTIVE_FILE = "active_track.json"
     private const val FINISHED_FILE = "finished_track.json"
+    private val activeWriter = Executors.newSingleThreadExecutor()
+    private val activeGeneration = AtomicInteger()
 
     private fun file(context: Context): File = File(context.filesDir, TRACKS_FILE)
 
@@ -55,6 +59,7 @@ object TrackStore {
                 result
             }
         } catch (_: Exception) {
+            file(context).setAsideCorrupt()
             emptyList()
         }
     }
@@ -65,7 +70,7 @@ object TrackStore {
             for (track in tracks) {
                 arr.put(trackJson(track))
             }
-            file(context).writeText(arr.toString())
+            file(context).writeTextAtomic(arr.toString())
         } catch (_: Exception) {
         }
     }
@@ -98,20 +103,34 @@ object TrackStore {
         name: String = "",
         mode: String = "walk",
     ) {
-        try {
-            val points = JSONArray()
-            for (point in recorder.currentPoints) points.put(JSONArray().put(point.lng).put(point.lat))
-            val json = JSONObject()
-                .put("startedAtMs", startedAtMs)
-                .put("accumulatedMs", recorder.elapsedSeconds() * 1000L)
-                .put("status", recorder.status.name)
-                .put("name", name)
-                .put("mode", mode)
-                .put("points", points)
-                .put("profile", elevationProfileJson(recorder.currentProfile))
-                .put("waypoints", waypointsJson(recorder.currentWaypoints))
-            File(context.filesDir, ACTIVE_FILE).writeText(json.toString())
-        } catch (_: Exception) {
+        // Se copian los datos aquí y se escriben en otro hilo: un recorrido largo
+        // tarda en convertirse a JSON y antes frenaba la pantalla en cada lectura.
+        val points = recorder.currentPoints
+        val profile = recorder.currentProfile
+        val waypoints = recorder.currentWaypoints
+        val accumulatedMs = recorder.elapsedSeconds() * 1000L
+        val status = recorder.status.name
+        val generation = activeGeneration.get()
+        activeWriter.execute {
+            try {
+                val json = JSONObject()
+                    .put("startedAtMs", startedAtMs)
+                    .put("accumulatedMs", accumulatedMs)
+                    .put("status", status)
+                    .put("name", name)
+                    .put("mode", mode)
+                    .put("points", pointsJson(points))
+                    .put("profile", elevationProfileJson(profile))
+                    .put("waypoints", waypointsJson(waypoints))
+                    .toString()
+                synchronized(activeWriter) {
+                    // Si ya terminó o se descartó, no debe reaparecer.
+                    if (generation == activeGeneration.get()) {
+                        File(context.filesDir, ACTIVE_FILE).writeTextAtomic(json)
+                    }
+                }
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -125,9 +144,9 @@ object TrackStore {
     }
 
     fun clearActive(context: Context) {
-        try {
+        synchronized(activeWriter) {
+            activeGeneration.incrementAndGet()
             File(context.filesDir, ACTIVE_FILE).delete()
-        } catch (_: Exception) {
         }
     }
 
@@ -191,7 +210,7 @@ object TrackStore {
                 .put("points", pointsJson(recorded.points))
                 .put("profile", elevationProfileJson(recorded.elevationProfile))
                 .put("waypoints", waypointsJson(recorded.waypoints))
-            File(context.filesDir, FINISHED_FILE).writeText(json.toString())
+            File(context.filesDir, FINISHED_FILE).writeTextAtomic(json.toString())
         } catch (_: Exception) {
         }
     }

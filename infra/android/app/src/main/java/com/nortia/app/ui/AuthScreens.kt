@@ -44,6 +44,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nortia.app.AppScreen
 import com.nortia.app.NortiaViewModel
+import com.nortia.app.finishOnboarding
+import com.nortia.app.go
+import com.nortia.app.resendVerification
+import com.nortia.app.resetPassword
+import com.nortia.app.setLocationConsent
+import com.nortia.app.signIn
+import com.nortia.app.signUp
 import com.nortia.app.data.AppConfig
 
 @Composable

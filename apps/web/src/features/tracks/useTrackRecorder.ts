@@ -9,6 +9,9 @@ import { nextGpsMode, type GpsMode } from '../navigation/navigation'
 import {
   ascentMeters,
   buildElevationProfile,
+  isPlausibleStep,
+  isUsableFix,
+  minimumStepM,
   parseElevationProfile,
   parseWaypoints,
   trackDistanceM,
@@ -36,13 +39,14 @@ const HIGH_OPTIONS: PositionOptions = {
   timeout: 12_000,
 }
 
+// En rectas se aceptan lecturas algo más espaciadas, pero siempre del GPS: con
+// `enableHighAccuracy: false` el trazado saltaba a las antenas de telefonía.
 const LOW_OPTIONS: PositionOptions = {
-  enableHighAccuracy: false,
+  enableHighAccuracy: true,
   maximumAge: 3_000,
   timeout: 15_000,
 }
 
-const MIN_STEP_M = 1
 
 function errorCode(error: GeolocationPositionError): RecorderError {
   if (error.code === error.PERMISSION_DENIED) return 'denied'
@@ -81,6 +85,7 @@ export function useTrackRecorder() {
   const samplesRef = useRef<ElevationSample[]>([])
   const distanceRef = useRef(0)
   const lastRef = useRef<LatLng | null>(null)
+  const lastAtRef = useRef(0)
   const lastHeadingRef = useRef<number | null>(null)
   const straightSamplesRef = useRef(0)
   const gpsModeRef = useRef<GpsMode>('high')
@@ -108,6 +113,7 @@ export function useTrackRecorder() {
     if (statusRef.current !== 'recording') return
 
     const coords = position.coords
+    if (!isUsableFix(coords.accuracy, Date.now() - position.timestamp)) return
     const current: LatLng = {
       lat: coords.latitude,
       lng: coords.longitude,
@@ -123,12 +129,19 @@ export function useTrackRecorder() {
       pointsRef.current.length > 0
     ) {
       lastRef.current = current
+      lastAtRef.current = position.timestamp
       skipFirstPointRef.current = false
       return
     }
 
     // Ignoramos el temblor del GPS cuando la persona está quieta.
-    if (previous && step < MIN_STEP_M) return
+    if (previous && step < minimumStepM(coords.accuracy)) return
+    if (
+      previous &&
+      !isPlausibleStep(step, position.timestamp - lastAtRef.current)
+    ) {
+      return
+    }
 
     const rawHeading =
       coords.heading !== null && Number.isFinite(coords.heading)
@@ -160,6 +173,7 @@ export function useTrackRecorder() {
         : null
 
     lastRef.current = current
+    lastAtRef.current = position.timestamp
     pointsRef.current = [
       ...pointsRef.current,
       [current.lng, current.lat],

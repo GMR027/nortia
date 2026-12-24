@@ -234,11 +234,13 @@ recuperación de contraseña. No se envía nada a Internet.
    permanente, con motivo. **Auditoría** muestra `admin_audit_log` con filtros
    por acción, entidad y fecha.
 
-   **Soporte.** En `/support` puedes crear un ticket con asunto, categoría,
-   mensaje de hasta 2000 caracteres y un adjunto opcional de hasta 10 MB en el
-   bucket privado `_support`. Al enviarlo verás su número y podrás seguir su
-   estado y las respuestas del equipo en `/support/tickets`. Cuando el equipo
-   marca el ticket como resuelto o cerrado, recibes una notificación.
+   **Soporte por mensajes.** Sin correo: todo ocurre en la app. En `/support`
+   escribes tu primer mensaje (asunto, categoría, hasta 2000 caracteres y un
+   adjunto opcional de hasta 10 MB en el bucket privado `_support`) y sigues la
+   conversación en `/support/tickets`. En Android está en **Ajustes → Soporte**.
+   Las cuentas `admin` y `super_admin` reciben un aviso por cada mensaje y
+   contestan desde la **Bandeja de soporte** (`/support/inbox` en la web,
+   **Ajustes → Bandeja de soporte** en Android) o desde **Tickets** en el panel.
 
    **PWA instalable.** Nortia incluye manifest, iconos con el logotipo
    definitivo (monograma N dorado, ruta cian y wordmark NORTIA), service worker
@@ -532,6 +534,10 @@ pnpm db:check
 | `0040_map_marker_size.sql` | `user_settings.map_marker_size` (0.5–2.0, por defecto 1.0) para el tamaño de los marcadores de lugares. |
 | `0047_personal_place_markers.sql` | Marcadores personales en `poi_categories` (`user_id`, `image_path`, slug `personal-*`), RLS de aislamiento y exportación con `place_markers`. |
 | `0048_track_waypoints.sql` | Puntos marcados (`waypoints`) en `tracks` y su inclusión en la exportación de datos. |
+| `0049_security_hardening.sql` | Segundo paso exigido en la base, consentimiento de ubicación apagado por defecto, purga de exportaciones e índices. |
+| `0050_mfa_storage.sql` | Segundo paso exigido también en los archivos privados. |
+| `0051_support_chat.sql` | Conversaciones de soporte, avisos al equipo, lectura y bandeja; se incluyen en la exportación de datos. |
+| `0052_legal_support_contact.sql` | Textos legales 1.1: el contacto pasa a ser el soporte de la app. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -1125,8 +1131,8 @@ dibujan desde imágenes al doble de resolución para que no pixelen. Al
 crearlos, editarlos o borrarlos, la consulta de TanStack Query se invalida y el
 mapa se actualiza sin recargar.
 
-**Overpass sin clave.** La app prueba primero **VK Maps Overpass** y luego la
-instancia principal de FOSSGIS. Si quieres usar otro servidor, define
+**Overpass sin clave.** La app prueba primero la instancia principal de FOSSGIS
+y luego **private.coffee**. Si quieres usar otro servidor, define
 `VITE_OVERPASS_URL` en `.env` con la URL del intérprete. Si todos están
 ocupados, el mapa sigue funcionando y el panel muestra un mensaje amable con
 **Reintentar**.
@@ -1377,7 +1383,7 @@ de AWS Terrain Tiles; si falla, el resto del mapa sigue funcionando.
 
 Overpass es un servicio público y a veces está ocupado. La app reintenta con
 otra instancia y te deja pulsar **Reintentar**. Comprueba que
-`maps.mail.ru/osm/tools/overpass` o `overpass-api.de` respondan desde el
+`overpass-api.de` o `overpass.private.coffee` respondan desde el
 navegador. Si tu red bloquea uno, define `VITE_OVERPASS_URL` con otro intérprete
 público. Sin internet, el mapa y los estilos siguen funcionando, pero no se
 descargan lugares nuevos.

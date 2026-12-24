@@ -31,6 +31,13 @@ const STATUSES: SupportTicketRow['status'][] = [
 const TICKET_COLUMNS =
   'id,ticket_number,user_id,subject,description,category,priority,status,assigned_to,attachment_bucket,attachment_path,attachment_name,attachment_mime_type,attachment_size_bytes,created_at,updated_at,closed_at'
 
+type SupportMessage = {
+  id: string
+  from_team: boolean
+  body: string
+  created_at: string
+}
+
 function statusTone(status: SupportTicketRow['status']) {
   if (status === 'open') return 'warning' as const
   if (status === 'in_progress') return 'accent' as const
@@ -55,7 +62,7 @@ export function TicketsPage() {
   const [reply, setReply] = useState('')
   const [assignedTo, setAssignedTo] = useState('')
   const [status, setStatus] = useState<SupportTicketRow['status']>('open')
-  const [adminNotesAt, setAdminNotesAt] = useState<string | null>(null)
+  const [messages, setMessages] = useState<SupportMessage[]>([])
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -120,10 +127,45 @@ export function TicketsPage() {
     setStatus(selected.status)
   }, [selected])
 
+  const loadMessages = useCallback(async () => {
+    if (!selectedId) return
+    const { data } = await supabase
+      .from('support_messages')
+      .select('id,from_team,body,created_at')
+      .eq('ticket_id', selectedId)
+      .order('created_at', { ascending: false })
+      .limit(500)
+    if (data) setMessages((data as SupportMessage[]).reverse())
+    void supabase.rpc('support_mark_read', { p_ticket_id: selectedId }).then()
+  }, [selectedId])
+
+  // Cada conversación empieza con la respuesta vacía y se actualiza en vivo.
+  useEffect(() => {
+    setReply('')
+    setMessages([])
+    if (!selectedId) return
+    void loadMessages()
+    const channel = supabase
+      .channel(`support-admin:${selectedId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'support_messages',
+          filter: `ticket_id=eq.${selectedId}`,
+        },
+        () => void loadMessages(),
+      )
+      .subscribe()
+    return () => {
+      void supabase.removeChannel(channel)
+    }
+  }, [loadMessages, selectedId])
+
   const loadDetail = useCallback(async () => {
     if (!selectedId) {
-      setReply('')
-      setAdminNotesAt(null)
+      setMessages([])
       setAttachmentUrl(null)
       return
     }
@@ -133,8 +175,6 @@ export function TicketsPage() {
     })
     if (!data) return
     const detail = data as SupportTicketRow
-    setReply(detail.admin_notes ?? '')
-    setAdminNotesAt(detail.admin_notes_at)
 
     if (detail.attachment_bucket && detail.attachment_path) {
       const { data: signed } = await supabase.storage
@@ -215,9 +255,9 @@ export function TicketsPage() {
       setActionError(true)
       return
     }
+    setReply('')
     showNotice('replied')
-    await load()
-    await loadDetail()
+    await Promise.all([load(), loadMessages()])
   }
 
   const adminName = (id: string | null) => {
@@ -341,9 +381,34 @@ export function TicketsPage() {
         <DialogContent className="max-w-2xl" title={selected?.subject ?? ''} description={selected ? profiles[selected.user_id] ?? selected.user_id : ''}>
           {selected ? (
             <div className="grid gap-4">
-              <div className="rounded-xl border border-map-border bg-map-primary p-4 text-sm leading-relaxed text-map-muted">
-                {selected.description}
-              </div>
+              <ol
+                aria-label={t('tickets.conversation')}
+                aria-live="polite"
+                tabIndex={0}
+                className="grid max-h-80 content-start gap-2 overflow-y-auto rounded-xl border border-map-border bg-map-primary p-3 text-sm focus-visible:outline-2 focus-visible:outline-focus"
+              >
+                {messages.map((message) => (
+                  <li
+                    key={message.id}
+                    className={`w-fit max-w-[85%] rounded-xl border px-3 py-2 ${
+                      message.from_team
+                        ? 'justify-self-end border-mercedes-accent/40 bg-mercedes-accent/10'
+                        : 'border-map-border bg-map-elevated'
+                    }`}
+                  >
+                    <p className="text-xs font-semibold text-map-muted">
+                      {message.from_team
+                        ? t('tickets.team')
+                        : (profiles[selected.user_id] ?? t('tickets.user'))}
+                      {' · '}
+                      {formatDateTime(message.created_at, locale)}
+                    </p>
+                    <p className="mt-1 whitespace-pre-line break-words leading-relaxed">
+                      {message.body}
+                    </p>
+                  </li>
+                ))}
+              </ol>
 
               {selected.attachment_name ? (
                 <div className="rounded-xl border border-map-border bg-map-primary p-4 text-sm">
@@ -408,15 +473,11 @@ export function TicketsPage() {
                   value={reply}
                   onChange={(event) => setReply(event.target.value)}
                   placeholder={t('tickets.replyPlaceholder')}
+                  maxLength={4000}
                   className="min-h-32"
                   disabled={selected.status === 'closed'}
                 />
               </label>
-              {adminNotesAt ? (
-                <p className="text-xs text-map-muted">
-                  {t('tickets.lastReply', { date: formatDateTime(adminNotesAt, locale) })}
-                </p>
-              ) : null}
 
               <DialogFooter>
                 <Button type="button" variant="secondary" onClick={() => setSelectedId(null)} disabled={busy}>

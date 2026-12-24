@@ -4,6 +4,7 @@ import android.app.Application
 import com.nortia.app.data.OfflineMapsManager
 import com.nortia.app.data.OfflineQueue
 import com.nortia.app.data.RoutePacksManager
+import com.nortia.app.data.SessionManager
 import com.nortia.app.data.SessionStore
 import com.nortia.app.i18n.AppLocale
 import com.nortia.app.service.NavigationForegroundService
@@ -17,6 +18,7 @@ import java.io.File
 class NortiaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        SessionManager.init(this)
         AppLocale.current = SessionStore(this).language
         try {
             File(filesDir, "maneuver_cache").deleteRecursively()

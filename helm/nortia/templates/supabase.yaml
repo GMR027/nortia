@@ -261,6 +261,10 @@ spec:
               value: {{ .Values.smtp.maxFrequency | quote }}
             - name: GOTRUE_RATE_LIMIT_EMAIL_SENT
               value: {{ .Values.smtp.rateLimitEmails | quote }}
+            - name: GOTRUE_PASSWORD_MIN_LENGTH
+              value: "10"
+            - name: GOTRUE_PASSWORD_REQUIRED_CHARACTERS
+              value: "ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789"
             - name: GOTRUE_MFA_TOTP_ENROLL_ENABLED
               value: {{ .Values.config.mfaTotpEnabled | quote }}
             - name: GOTRUE_MFA_TOTP_VERIFY_ENABLED

@@ -48,6 +48,7 @@ import {
   remainingTripPoints,
   tripDestination,
   type NavigationMapView,
+  type NavigationRoute,
 } from './navigation'
 import {
   clearNavigationSession,
@@ -60,6 +61,7 @@ import {
   type NavigationPosition,
 } from './useNavigationLocation'
 import { useNavigationVoice } from './useNavigationVoice'
+import { useWakeLock } from '../tracks/useWakeLock'
 
 const MUTED_KEY = 'nortia.navigation.muted'
 const PEEK_DURATION_MS = 3_000
@@ -122,19 +124,32 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   const { parking, markParking, restoreParking, clearParking } = useParking()
   const { enabled: immersive3D } = useImmersive3D()
   const navigationRoute = useMemo(() => buildNavigationRoute(trip), [trip])
-  const progress = useMemo(
-    () =>
-      navigationRoute && location.position
-        ? getNavigationProgress(
-            navigationRoute,
-            location.position,
-            location.heading,
-            Date.now(),
-            location.position.accuracy,
-          )
-        : null,
-    [location.heading, location.position, navigationRoute],
+  // Último avance sobre la ruta actual: evita saltar de tramo en cruces y vueltas.
+  const lastMatchRef = useRef<{ route: NavigationRoute; along: number } | null>(
+    null,
   )
+  const progress = useMemo(() => {
+    if (!navigationRoute || !location.position) return null
+    const previous = lastMatchRef.current
+    return getNavigationProgress(
+      navigationRoute,
+      location.position,
+      location.heading,
+      Date.now(),
+      location.position.accuracy,
+      previous?.route === navigationRoute ? previous.along : null,
+    )
+  }, [location.heading, location.position, navigationRoute])
+
+  useEffect(() => {
+    if (navigationRoute && progress) {
+      lastMatchRef.current = {
+        route: navigationRoute,
+        along: progress.distanceAlong,
+      }
+    }
+  }, [navigationRoute, progress])
+
   const arrivedNow = progress?.arrived ?? false
   const destination = useMemo(() => tripDestination(trip), [trip])
   const parkingDestination = Boolean(
@@ -417,7 +432,15 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     void voice.speakArrival()
   }, [arrived, muted, voice.speakArrival])
 
+  // Con la pantalla apagada el navegador deja de dar la ubicación.
+  useWakeLock(true, !arrived)
+
+  const recalculateAbortRef = useRef<AbortController | null>(null)
+  useEffect(() => () => recalculateAbortRef.current?.abort(), [])
+
   const handleEnd = useCallback(() => {
+    // Un recálculo en curso no debe revivir la sesión que se cierra.
+    recalculateAbortRef.current?.abort()
     clearNavigationSession()
     voice.stop()
     navigate('/map', { replace: true })
@@ -447,8 +470,12 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     const truck =
       mode === 'truck' ? truckCostingOptions(vehicleProfile) : undefined
 
+    const controller = new AbortController()
+    recalculateAbortRef.current = controller
+
     try {
       const response = await requestRoute(points, mode, {
+        signal: controller.signal,
         baseUrl: VALHALLA_BASE_URL,
         localRouter: localValhallaRouter,
         language: session.language,
@@ -461,6 +488,8 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
         ...(truck ? { costingOptions: { truck } } : {}),
         timeoutMs: 30_000,
       })
+
+      if (controller.signal.aborted) return
 
       setTrip(response.trip)
       saveNavigationSession({
@@ -480,10 +509,10 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
       setNorthUp(false)
       setRouteVersion((current) => current + 1)
     } catch {
-      setRecalcError(true)
+      if (!controller.signal.aborted) setRecalcError(true)
     } finally {
       recalculatingRef.current = false
-      setRecalculating(false)
+      if (!controller.signal.aborted) setRecalculating(false)
     }
   }, [location.position, mode, progress?.legIndex, session, trip])
 

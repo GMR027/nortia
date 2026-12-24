@@ -36,11 +36,24 @@
     "valhalla:status": "bash infra/scripts/valhalla.sh status",
     "valhalla:rebuild": "bash infra/scripts/valhalla.sh rebuild",
     "valhalla:reset": "bash infra/scripts/valhalla.sh reset",
-    "routing:test": "VALHALLA_URL=${VALHALLA_URL:-http://localhost:8002} pnpm --filter @nortia/shared exec vitest run src/routing/valhalla.integration.test.ts --testTimeout=120000"
+    "routing:test": "VALHALLA_URL=${VALHALLA_URL:-http://localhost:8002} pnpm --filter @nortia/shared exec vitest run src/routing/valhalla.integration.test.ts --testTimeout=120000",
+    "lint": "eslint ."
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "fflate": "^0.8.3",
-    "otplib": "^13.6.0"
+    "globals": "^17.15.1",
+    "otplib": "^13.6.0",
+    "typescript-eslint": "^8.77.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss-selector-parser@<6.1.6": "^6.1.6",
+      "workbox-build>glob": "^13.0.7",
+      "glob>minimatch": "^11.0.8"
+    }
   }
 }

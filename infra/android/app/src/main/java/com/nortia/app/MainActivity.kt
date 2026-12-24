@@ -67,6 +67,7 @@ import com.nortia.app.ui.SettingsScreen
 import com.nortia.app.ui.SettingsStorageScreen
 import com.nortia.app.ui.SettingsVehicleScreen
 import com.nortia.app.ui.SettingsVoiceScreen
+import com.nortia.app.ui.SupportScreen
 import com.nortia.app.ui.TrackDetailScreen
 import com.nortia.app.ui.TrackRecordScreen
 import com.nortia.app.ui.TracksScreen
@@ -98,7 +99,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         NotificationWorker.ensureChannel(this)
         UpdateManager.ensureChannel(this)
-        handleUpdaterIntent(intent)
+        handleNotificationIntent(intent)
         setContent {
             val textLarge by vm.a11yTextLarge.collectAsState()
             val highContrast by vm.a11yHighContrast.collectAsState()
@@ -114,13 +115,17 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleUpdaterIntent(intent)
+        handleNotificationIntent(intent)
     }
 
-    private fun handleUpdaterIntent(intent: Intent?) {
+    private fun handleNotificationIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(UpdateManager.EXTRA_OPEN_UPDATER, false) == true) {
             intent.removeExtra(UpdateManager.EXTRA_OPEN_UPDATER)
             vm.openUpdateDialog()
+        }
+        intent?.getStringExtra(NotificationWorker.EXTRA_SUPPORT_LINK)?.let { link ->
+            intent.removeExtra(NotificationWorker.EXTRA_SUPPORT_LINK)
+            vm.openSupportLink(link)
         }
     }
 }
@@ -181,6 +186,7 @@ fun NortiaApp(vm: NortiaViewModel) {
             AppScreen.SettingsStorage -> SettingsStorageScreen(vm)
             AppScreen.SettingsAbout -> SettingsAboutScreen(vm)
             AppScreen.WhatsNew -> WhatsNewScreen(vm)
+            is AppScreen.Support -> SupportScreen(current, vm)
             AppScreen.Legal -> LegalScreen(vm)
             AppScreen.DangerZone -> AccountDangerScreen(vm)
         }

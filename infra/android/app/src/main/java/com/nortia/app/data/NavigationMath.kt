@@ -3,7 +3,6 @@ package com.nortia.app.data
 import com.nortia.app.i18n.Strings
 
 import kotlin.math.max
-import kotlin.math.min
 
 data class NavigationManeuver(
     val id: String,
@@ -98,26 +97,101 @@ fun buildNavigationRoute(plan: RoutePlan): NavigationRoute? {
     )
 }
 
+data class RouteMatch(val index: Int, val distanceAlong: Double, val distance: Double)
+
+private const val MATCH_BACK_M = 150.0
+private const val MATCH_AHEAD_M = 1_500.0
+private const val MATCH_FREE_M = 30.0
+private const val MATCH_JUMP_COST = 0.1
+private const val MATCH_BACK_COST = 0.3
+private const val MATCH_TIE_M = 15.0
+
+/**
+ * Ubica la posición sobre la ruta. Una ruta circular, de ida y vuelta o con
+ * cruces pasa varias veces por el mismo sitio: con [previousAlong] se prefiere
+ * el tramo que continúa el avance, y sin él, la primera pasada.
+ */
+fun matchRoute(
+    route: NavigationRoute,
+    position: GeoPoint,
+    accuracy: Double,
+    previousAlong: Double? = null,
+): RouteMatch {
+    val last = route.coordinates.size - 2
+    fun matchAt(i: Int): RouteMatch {
+        val projection = projectOnSegment(position, route.coordinates[i], route.coordinates[i + 1])
+        val from = route.cumulative[i]
+        val along = from + (route.cumulative[i + 1] - from) * projection.t
+        return RouteMatch(i, along.coerceIn(0.0, route.totalDistance), projection.distance)
+    }
+
+    if (previousAlong != null) {
+        var best: RouteMatch? = null
+        var bestCost = Double.POSITIVE_INFINITY
+        for (i in 0..last) {
+            if (route.cumulative[i + 1] < previousAlong - MATCH_BACK_M) continue
+            if (route.cumulative[i] > previousAlong + MATCH_AHEAD_M) break
+            val match = matchAt(i)
+            val advance = match.distanceAlong - previousAlong
+            // Adelantarse mucho cuesta; retroceder cuesta más, o al dar la vuelta
+            // en un camino de ida y regreso se quedaría en el tramo de ida.
+            val cost = match.distance +
+                max(0.0, advance - MATCH_FREE_M) * MATCH_JUMP_COST +
+                max(0.0, -advance) * MATCH_BACK_COST
+            if (cost < bestCost) {
+                bestCost = cost
+                best = match
+            }
+        }
+        if (best != null && !isOffRoute(best.distance, accuracy)) return best
+    }
+
+    val matches = (0..last).map(::matchAt)
+    val nearest = matches.minOf { it.distance }
+    val first = matches.indexOfFirst { it.distance <= nearest + MATCH_TIE_M }
+    var best = matches[first]
+    for (i in first + 1..last) {
+        if (matches[i].distance > nearest + MATCH_TIE_M) break
+        if (matches[i].distance < best.distance) best = matches[i]
+    }
+    return best
+}
+
+/** Radio de llegada: 25 m, algo más con mal GPS y con tope (igual que en la web). */
+fun arrivalThreshold(accuracy: Double): Double =
+    (accuracy.takeIf { it.isFinite() && it > 0 } ?: 0.0).times(1.5).coerceIn(25.0, 75.0)
+
+/** Paradas que aún no se han visitado, en orden. */
+fun remainingStops(route: NavigationRoute, stops: List<GeoPoint>, distanceAlong: Double): List<GeoPoint> {
+    var from = 0
+    val remaining = ArrayList<GeoPoint>()
+    for (stop in stops) {
+        var best = from
+        var bestDistance = Double.POSITIVE_INFINITY
+        for (i in from until route.coordinates.size) {
+            val distance = distanceMeters(stop, route.coordinates[i])
+            if (distance < bestDistance - 1.0) {
+                bestDistance = distance
+                best = i
+            }
+        }
+        from = best
+        if (route.cumulative[best] > distanceAlong + 30.0) remaining.add(stop)
+    }
+    return remaining
+}
+
 fun getNavigationProgress(
     route: NavigationRoute,
     position: GeoPoint,
     heading: Double?,
     accuracy: Double,
+    previousAlong: Double? = null,
 ): NavigationProgress {
-    var bestIndex = 0
-    var bestT = 0.0
-    var bestDistance = Double.POSITIVE_INFINITY
-    for (i in 0 until route.coordinates.size - 1) {
-        val projection = projectOnSegment(position, route.coordinates[i], route.coordinates[i + 1])
-        if (projection.distance < bestDistance) {
-            bestDistance = projection.distance
-            bestIndex = i
-            bestT = projection.t
-        }
-    }
-    val from = route.cumulative[bestIndex]
-    val to = route.cumulative[min(bestIndex + 1, route.cumulative.size - 1)]
-    val distanceAlong = (from + (to - from) * bestT).coerceIn(0.0, route.totalDistance)
+    val match = matchRoute(route, position, accuracy, previousAlong)
+    val bestIndex = match.index
+    val bestDistance = match.distance
+    val distanceAlong = match.distanceAlong
     val current = route.maneuvers.lastOrNull { it.beginDistance <= distanceAlong + 5.0 }
     val next = route.maneuvers.firstOrNull { it.type != 1 && it.beginDistance > distanceAlong + 2.0 }
     val remainingDistance = max(0.0, route.totalDistance - distanceAlong)
@@ -140,6 +214,9 @@ fun getNavigationProgress(
     val segmentHeading = if (bestIndex + 1 < route.coordinates.size) {
         bearingDegrees(route.coordinates[bestIndex], route.coordinates[bestIndex + 1])
     } else null
+    val arrivalRadius = arrivalThreshold(accuracy)
+    val arrived = remainingDistance <= arrivalRadius &&
+        distanceMeters(position, route.coordinates.last()) <= arrivalRadius * 2
     return NavigationProgress(
         position = position,
         heading = heading ?: segmentHeading,
@@ -151,34 +228,9 @@ fun getNavigationProgress(
         distanceToNext = distanceToNext,
         remainingDistance = remainingDistance,
         remainingTimeSeconds = remainingTime,
-        arrived = remainingDistance <= 20.0,
+        arrived = arrived,
         nearestIndex = bestIndex,
     )
-}
-
-/**
- * Rumbo para cámara y marcador durante la navegación. Sobre la ruta usa la
- * dirección del segmento de ruta (estable y alineada con la calle); fuera de
- * ruta recurre al rumbo GPS o al último rumbo conocido.
- */
-fun navigationHeading(
-    route: NavigationRoute,
-    progress: NavigationProgress,
-    gpsHeading: Double?,
-    accuracy: Double,
-): Double {
-    val onRoute = !isOffRoute(progress.distanceFromRoute, accuracy)
-    val index = progress.nearestIndex
-    val routeHeading = if (onRoute && index >= 0 && index + 1 < route.coordinates.size) {
-        bearingDegrees(route.coordinates[index], route.coordinates[index + 1])
-    } else {
-        null
-    }
-    val candidate = routeHeading
-        ?: gpsHeading?.takeIf { it.isFinite() }
-        ?: progress.heading?.takeIf { it.isFinite() }
-        ?: 0.0
-    return ((candidate % 360.0) + 360.0) % 360.0
 }
 
 fun deviationThreshold(accuracy: Double): Double = max(50.0, accuracy.coerceAtLeast(0.0) * 2.0)
@@ -186,8 +238,27 @@ fun deviationThreshold(accuracy: Double): Double = max(50.0, accuracy.coerceAtLe
 fun isOffRoute(distanceFromRoute: Double, accuracy: Double): Boolean =
     distanceFromRoute > deviationThreshold(accuracy)
 
-fun shouldAnnounce(distanceMeters: Double, alreadyAnnounced: Boolean): Boolean =
-    !alreadyAnnounced && distanceMeters <= 400.0 && distanceMeters > 15.0
+enum class VoiceStage { FAR, APPROACH, NOW }
+
+/** Avisos por maniobra: 1 km, 300 m y “ahora” (igual que en la web). */
+fun voiceStage(distanceMeters: Double): VoiceStage? = when {
+    !distanceMeters.isFinite() || distanceMeters < 0 -> null
+    distanceMeters <= 30.0 -> VoiceStage.NOW
+    distanceMeters <= 300.0 -> VoiceStage.APPROACH
+    distanceMeters > 500.0 && distanceMeters <= 1_000.0 -> VoiceStage.FAR
+    else -> null
+}
+
+/** Frase con la distancia por delante: “En 300 metros, gira a la derecha…”. */
+fun voicePrompt(distanceMeters: Double, instruction: String): String {
+    val prefix = when {
+        distanceMeters <= 30.0 -> Strings.tr("Ahora")
+        distanceMeters < 975.0 ->
+            Strings.trf("En {0} metros", max(50, Math.round(distanceMeters / 50.0).toInt() * 50))
+        else -> Strings.tr("En 1 kilómetro")
+    }
+    return "$prefix, ${instruction.replaceFirstChar { it.lowercase() }}"
+}
 
 /** Devuelve un nombre de icono Material para la maniobra de Valhalla. */
 fun maneuverIconName(type: Int): String = when (type) {

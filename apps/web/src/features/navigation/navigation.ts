@@ -244,28 +244,87 @@ export function buildNavigationRoute(trip: ValhallaTrip): NavigationRoute | null
   }
 }
 
-function nearestSegment(
+type RouteMatch = {
+  index: number
+  distanceAlong: number
+  distance: number
+}
+
+const MATCH_BACK_M = 150
+const MATCH_AHEAD_M = 1_500
+const MATCH_FREE_M = 30
+const MATCH_JUMP_COST = 0.1
+const MATCH_BACK_COST = 0.3
+const MATCH_TIE_M = 15
+
+/**
+ * Ubica la posición sobre la ruta. Una ruta circular, de ida y vuelta o con
+ * cruces pasa varias veces por el mismo sitio: con `previousAlong` se prefiere
+ * el tramo que continúa el avance y, sin él, la primera pasada.
+ */
+export function matchRoute(
   route: NavigationRoute,
   position: LatLng,
-): { index: number; t: number; distance: number } {
-  let best = { index: 0, t: 0, distance: Number.POSITIVE_INFINITY }
-
-  for (let index = 0; index < route.coordinates.length - 1; index += 1) {
+  accuracy = 0,
+  previousAlong: number | null = null,
+): RouteMatch {
+  const segments = route.coordinates.length - 1
+  const matchAt = (index: number): RouteMatch => {
     const projection = projectOnSegment(
       position,
       toLatLng(route.coordinates[index]),
       toLatLng(route.coordinates[index + 1]),
     )
-
-    if (projection.distance < best.distance) {
-      best = {
-        index,
-        t: projection.t,
-        distance: projection.distance,
-      }
+    const from = route.cumulative[index]
+    const to = route.cumulative[index + 1]
+    return {
+      index,
+      distanceAlong: clamp(
+        from + (to - from) * projection.t,
+        0,
+        route.totalDistance,
+      ),
+      distance: projection.distance,
     }
   }
 
+  if (previousAlong !== null) {
+    let best: RouteMatch | null = null
+    let bestCost = Number.POSITIVE_INFINITY
+
+    for (let index = 0; index < segments; index += 1) {
+      if (route.cumulative[index + 1] < previousAlong - MATCH_BACK_M) continue
+      if (route.cumulative[index] > previousAlong + MATCH_AHEAD_M) break
+      const match = matchAt(index)
+      const advance = match.distanceAlong - previousAlong
+      // Adelantarse mucho cuesta; retroceder cuesta más, o al dar la vuelta en
+      // un camino de ida y regreso se quedaría en el tramo de ida.
+      const cost =
+        match.distance +
+        Math.max(0, advance - MATCH_FREE_M) * MATCH_JUMP_COST +
+        Math.max(0, -advance) * MATCH_BACK_COST
+      if (cost < bestCost) {
+        bestCost = cost
+        best = match
+      }
+    }
+
+    if (best && !isOffRoute(best.distance, accuracy)) return best
+  }
+
+  const matches = Array.from({ length: segments }, (_, index) => matchAt(index))
+  const nearest = matches.reduce(
+    (minimum, match) => Math.min(minimum, match.distance),
+    Number.POSITIVE_INFINITY,
+  )
+  const first = matches.findIndex(
+    (match) => match.distance <= nearest + MATCH_TIE_M,
+  )
+  let best = matches[first]
+  for (let index = first + 1; index < segments; index += 1) {
+    if (matches[index].distance > nearest + MATCH_TIE_M) break
+    if (matches[index].distance < best.distance) best = matches[index]
+  }
   return best
 }
 
@@ -279,11 +338,10 @@ export function getNavigationProgress(
   heading: number | null,
   now = Date.now(),
   accuracy = 0,
+  previousAlong: number | null = null,
 ): NavigationProgress {
-  const segment = nearestSegment(route, position)
-  const from = route.cumulative[segment.index] ?? 0
-  const to = route.cumulative[segment.index + 1] ?? from
-  const distanceAlong = clamp(from + (to - from) * segment.t, 0, route.totalDistance)
+  const segment = matchRoute(route, position, accuracy, previousAlong)
+  const { distanceAlong } = segment
 
   const legIndex =
     route.legs.find((leg) => distanceAlong <= leg.endDistance + 1)?.index ??

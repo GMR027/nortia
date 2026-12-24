@@ -193,7 +193,9 @@ async function fetchSecurity(userId: string): Promise<SecurityState> {
 }
 
 function hasPendingTotp(security: SecurityState): boolean {
-  return security.method === 'totp' && security.aal?.nextLevel === 'aal2' && security.aal?.currentLevel !== 'aal2'
+  // Manda el factor real, no la preferencia guardada: la base no deja leer los
+  // ajustes hasta verificar el segundo paso.
+  return security.aal?.nextLevel === 'aal2' && security.aal.currentLevel !== 'aal2'
 }
 
 function clearStoredAuthSession() {

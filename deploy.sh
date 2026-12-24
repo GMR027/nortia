@@ -384,6 +384,7 @@ if [[ $DO_BUILD -eq 1 ]]; then
     --build-arg VITE_SUPABASE_ANON_KEY="$ANON_KEY" \
     --build-arg VITE_WEB_URL="$WEB_URL" \
     --build-arg VITE_VAPID_PUBLIC_KEY="$VAPID_PUBLIC_KEY" \
+    --build-arg VITE_NOMINATIM_URL="${NOMINATIM_URL:-}" \
     -t "$REPO_WEB:$TAG" -t "$REPO_WEB:latest" .
 
   verde "==> Construyendo imagen de funciones $REPO_FUNCTIONS:$TAG..."

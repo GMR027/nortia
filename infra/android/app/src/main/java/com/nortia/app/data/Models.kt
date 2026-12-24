@@ -14,7 +14,11 @@ data class Profile(
     val username: String?,
     val avatarUrl: String?,
     val onboardedAt: String?,
-)
+    val role: String? = null,
+) {
+    /** Cuentas que atienden la bandeja de soporte. */
+    val isTeam: Boolean get() = role == "admin" || role == "super_admin"
+}
 
 data class AuthResult(
     val session: UserSession?,
@@ -103,6 +107,16 @@ data class RoutePlan(
     val destination: String,
     val destinationLat: Double,
     val destinationLng: Double,
+    /** Paradas intermedias, en orden. */
+    val via: List<GeoPoint> = emptyList(),
+    /** Lo que la persona pidió evitar; se conserva al recalcular. */
+    val avoid: RouteAvoid = RouteAvoid(),
+)
+
+data class RouteAvoid(
+    val tolls: Boolean = false,
+    val highways: Boolean = false,
+    val ferries: Boolean = false,
 )
 
 data class AppNotification(
@@ -343,7 +357,11 @@ data class VehicleProfile(
     val truckWidthM: Double? = null,
     val truckLengthM: Double? = null,
     val ebikeRangeKm: Double? = null,
-)
+) {
+    /** ¿La ruta supera la autonomía? Nulo si no se configuró. */
+    fun exceedsEbikeRange(distanceMeters: Double): Boolean? =
+        ebikeRangeKm?.takeIf { it > 0 }?.let { distanceMeters / 1_000 > it }
+}
 
 data class JunctionSettings(
     val mode: String = "split",
@@ -351,7 +369,13 @@ data class JunctionSettings(
     val trigger: String = "all_maneuvers",
     val distanceM: Int = 200,
     val duration: String = "until_passed",
-)
+) {
+    companion object {
+        /** Límites que acepta la base de datos. */
+        const val MIN_DISTANCE_M = 100
+        const val MAX_DISTANCE_M = 1_000
+    }
+}
 
 data class UserSettingsSnapshot(
     val locale: String? = null,

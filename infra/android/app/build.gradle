@@ -36,6 +36,11 @@ if (supabaseAnonKey == '') {
     }
 }
 
+def nominatimUrl = (providers.gradleProperty('nominatimUrl')
+    .orElse(readEnvValue('VITE_NOMINATIM_URL'))
+    .get()
+    .trim() ?: 'https://nominatim.openstreetmap.org').replaceAll('/+$', '')
+
 def releaseStoreFile = providers.gradleProperty('NORTIA_RELEASE_STORE_FILE')
     .orElse('')
     .get()
@@ -50,12 +55,13 @@ android {
         applicationId 'com.nortia.app'
         minSdk 26
         targetSdk 37
-        versionCode 6
-        versionName '0.6.0'
+        versionCode 7
+        versionName '0.7.0'
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
         buildConfigField 'String', 'PUBLIC_URL', "\"${publicUrl}\""
+        buildConfigField 'String', 'NOMINATIM_URL', "\"${nominatimUrl}\""
         buildConfigField 'String', 'SUPABASE_URL', "\"${publicUrl}/sb\""
         buildConfigField 'String', 'VALHALLA_URL', "\"${publicUrl}/valhalla\""
         buildConfigField 'String', 'SUPABASE_ANON_KEY', "\"${supabaseAnonKey.replace('"', '\\"')}\""

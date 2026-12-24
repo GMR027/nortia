@@ -1,10 +1,26 @@
 package com.nortia.app.data
 
 import android.location.Location
+import android.os.SystemClock
 import java.time.Instant
 import kotlin.math.max
 
 enum class TrackRecorderStatus { IDLE, RECORDING, PAUSED }
+
+private const val MAX_FIX_ACCURACY_M = 50f
+private const val MAX_FIX_AGE_MS = 10_000L
+private const val MAX_SPEED_MPS = 90.0
+
+/** Descarta lecturas viejas o imprecisas: inflan la distancia del recorrido. */
+fun isUsableFix(accuracyM: Float?, ageMs: Long): Boolean =
+    (accuracyM == null || accuracyM <= MAX_FIX_ACCURACY_M) && ageMs <= MAX_FIX_AGE_MS
+
+/** Paso mínimo para sumar un punto: el temblor del GPS crece con su error. */
+fun minimumStepM(accuracyM: Float?): Double = ((accuracyM ?: 0f) * 0.4).coerceIn(2.0, 12.0)
+
+/** Un salto imposible entre dos lecturas es un error del GPS. */
+fun isPlausibleStep(stepM: Double, elapsedMs: Long): Boolean =
+    stepM <= MAX_SPEED_MPS * max(1.0, elapsedMs / 1_000.0)
 
 class TrackRecorder {
     var status: TrackRecorderStatus = TrackRecorderStatus.IDLE
@@ -17,7 +33,10 @@ class TrackRecorder {
     private val waypoints = ArrayList<TrackWaypoint>()
     private val samples = ArrayList<ElevationSample>()
     private var lastPoint: GeoPoint? = null
+    private var lastPointAtMs = 0L
     private var lastHeading: Double? = null
+    private var ascentCache = 0.0
+    private var ascentCacheSize = Int.MIN_VALUE
     private var straightSamples = 0
     private var skipFirstAfterResume = false
     private var distanceM = 0.0
@@ -27,7 +46,15 @@ class TrackRecorder {
     val pointCount: Int get() = points.size
     val distance: Double get() = distanceM
     val currentElevation: Double? get() = samples.lastOrNull()?.ele
-    val ascent: Double get() = ascentMeters(buildElevationProfile(samples))
+    /** El perfil recorre todos los puntos: se recalcula cada pocos, no en cada segundo. */
+    val ascent: Double
+        get() {
+            if (ascentCacheSize !in samples.size - ASCENT_REFRESH_POINTS + 1..samples.size) {
+                ascentCache = ascentMeters(buildElevationProfile(samples))
+                ascentCacheSize = samples.size
+            }
+            return ascentCache
+        }
     val currentPoints: List<GeoPoint> get() = points.toList()
     val currentProfile: List<TrackElevationPoint> get() = buildElevationProfile(samples)
     val currentWaypoints: List<TrackWaypoint> get() = waypoints.toList()
@@ -45,6 +72,7 @@ class TrackRecorder {
         skipFirstAfterResume = false
         distanceM = 0.0
         gpsMode = "high"
+        ascentCacheSize = Int.MIN_VALUE
         status = TrackRecorderStatus.RECORDING
     }
 
@@ -111,16 +139,20 @@ class TrackRecorder {
     fun onLocation(location: Location, now: Long = System.currentTimeMillis()): Boolean {
         if (status != TrackRecorderStatus.RECORDING) return false
         if (location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return false
-        if (location.hasAccuracy() && location.accuracy > 250f) return false
+        val accuracy = if (location.hasAccuracy()) location.accuracy else null
+        val ageMs = (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000L
+        if (!isUsableFix(accuracy, ageMs)) return false
         val current = GeoPoint(location.latitude, location.longitude)
         val previous = lastPoint
         if (previous == null && skipFirstAfterResume && points.isNotEmpty()) {
             lastPoint = current
+            lastPointAtMs = now
             skipFirstAfterResume = false
             return false
         }
         val step = previous?.let { distanceMeters(it, current) } ?: 0.0
-        if (previous != null && step < 1.0) return false
+        if (previous != null && step < minimumStepM(accuracy)) return false
+        if (previous != null && !isPlausibleStep(step, now - lastPointAtMs)) return false
 
         val rawHeading = if (location.hasBearing()) location.bearing.toDouble() else null
         val heading = rawHeading ?: if (previous != null && step > 0.5) bearingDegrees(previous, current) else null
@@ -138,6 +170,7 @@ class TrackRecorder {
             (!location.hasVerticalAccuracy() || location.verticalAccuracyMeters <= 50f)
         ) location.altitude else null
         lastPoint = current
+        lastPointAtMs = now
         points.add(current)
         samples.add(
             ElevationSample(
@@ -173,6 +206,7 @@ class TrackRecorder {
         }
         this.distanceM = elevationProfile.lastOrNull()?.d ?: trackDistanceM(points)
         this.lastPoint = null
+        this.ascentCacheSize = Int.MIN_VALUE
         this.skipFirstAfterResume = points.isNotEmpty()
         this.status = status
     }
@@ -196,5 +230,9 @@ class TrackRecorder {
         if (index !in waypoints.indices) return false
         waypoints.removeAt(index)
         return true
+    }
+
+    private companion object {
+        const val ASCENT_REFRESH_POINTS = 10
     }
 }

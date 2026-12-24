@@ -20,6 +20,7 @@ import {
   getNavigationProgress,
   isOffRoute,
   maneuverIconName,
+  matchRoute,
   nextGpsMode,
   remainingTripPoints,
   shouldAnnounce,
@@ -332,5 +333,36 @@ describe('navegación', () => {
     expect(regional.unit).toBe('km')
     expect([1, 2, 5]).toContain(regional.value)
     expect(regional.widthPx).toBeLessThanOrEqual(84)
+  })
+})
+
+describe('continuidad sobre la ruta', () => {
+  // Ida de ~1 km al norte y vuelta por la misma calle.
+  const step = 100 / 111_195
+  const out = Array.from({ length: 11 }, (_, index) => index * 100)
+  const alongs = [...out, ...out.slice(0, -1).map((_, i) => 1_000 - (i + 1) * 100)]
+  const coordinates = alongs.map((meters): [number, number] => [
+    -110,
+    24 + (meters / 100) * step,
+  ])
+  const cumulative = alongs.map((_, index) => index * 100)
+  const route = {
+    coordinates,
+    cumulative,
+    totalDistance: 2_000,
+  } as unknown as Parameters<typeof matchRoute>[0]
+  const at = (meters: number) => ({ lat: 24 + (meters / 100) * step, lng: -110 })
+
+  it('empieza en el tramo de ida aunque la vuelta pase por el mismo sitio', () => {
+    expect(matchRoute(route, at(20)).distanceAlong).toBeCloseTo(20, -1)
+  })
+
+  it('avanza por la ida y luego por la vuelta sin saltar', () => {
+    let along: number | null = null
+    for (let travelled = 0; travelled <= 2_000; travelled += 20) {
+      const meters = travelled <= 1_000 ? travelled : 2_000 - travelled
+      along = matchRoute(route, at(meters), 5, along).distanceAlong
+      expect(Math.abs(along - travelled)).toBeLessThan(45)
+    }
   })
 })

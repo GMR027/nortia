@@ -91,7 +91,7 @@ private object Maneuver2DStyle {
 fun Maneuver2DView(
     candidate: Maneuver2DCandidate,
     geometry: Maneuver2DGeometry,
-    vehicleDistance: Double?,
+    vehicleDistance: () -> Double?,
     progressFraction: Float,
     marker: MarkerSettings,
     markerLocalFile: String?,
@@ -144,12 +144,13 @@ fun Maneuver2DView(
         }
     }
 
-    val distanceAlong = vehicleDistance ?: geometry.route.firstOrNull()?.distance ?: 0.0
     Box(
         modifier = modifier
             .onSizeChanged { size = it },
     ) {
         Canvas(Modifier.fillMaxSize()) {
+            // Se lee al dibujar: el auto avanza en cada cuadro sin recomponer la vista.
+            val distanceAlong = vehicleDistance() ?: geometry.route.firstOrNull()?.distance ?: 0.0
             val snap = snapshot
             if (snap != null) {
                 drawMapSnapshot(snap, distanceAlong, marker, markerBitmap, flowElapsedMs)

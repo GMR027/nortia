@@ -25,7 +25,12 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
-class ApiException(message: String, val code: String? = null) : Exception(message)
+class ApiException(
+    message: String,
+    val code: String? = null,
+    /** Estado HTTP, si el servidor llegó a responder. */
+    val status: Int? = null,
+) : Exception(message)
 
 data class BBox(val west: Double, val south: Double, val east: Double, val north: Double)
 
@@ -33,11 +38,39 @@ object ApiClient {
     private const val JSON_TYPE = "application/json; charset=utf-8"
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val authClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(35, TimeUnit.SECONDS)
         .writeTimeout(35, TimeUnit.SECONDS)
         .build()
+
+    private val client: OkHttpClient = authClient.newBuilder()
+        .addInterceptor { chain -> withFreshSession(chain) }
+        .build()
+
+    /** Token de usuario de una petición a Supabase; null si es anónima o de otro servicio. */
+    private fun userToken(request: Request): String? {
+        if (!request.url.toString().startsWith(AppConfig.SUPABASE_URL)) return null
+        return request.header("Authorization")
+            ?.removePrefix("Bearer ")
+            ?.takeIf { it.isNotBlank() && it != AppConfig.SUPABASE_ANON_KEY }
+    }
+
+    /** Renueva la sesión antes de que venza y reintenta una vez si el servidor la rechaza. */
+    private fun withFreshSession(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
+        val request = chain.request()
+        val original = userToken(request) ?: return chain.proceed(request)
+        val token = SessionManager.tokenFor(original, refresh = ::refreshBlocking)
+        val response = chain.proceed(request.withToken(token))
+        if (response.code != 401) return response
+        val renewed = SessionManager.tokenFor(token, rejected = true, refresh = ::refreshBlocking)
+        if (renewed == token) return response
+        response.close()
+        return chain.proceed(request.withToken(renewed))
+    }
+
+    private fun Request.withToken(token: String): Request =
+        newBuilder().header("Authorization", "Bearer $token").build()
 
     private val routeClient: OkHttpClient = client.newBuilder()
         .readTimeout(45, TimeUnit.SECONDS)
@@ -46,7 +79,7 @@ object ApiClient {
     private val nominatimMutex = Mutex()
     private var lastNominatimRequestAt = 0L
 
-    private fun errorMessage(status: Int, body: String): String {
+    private fun errorMessage(status: Int, body: String, signedIn: Boolean = false): String {
         val parsed = try {
             JSONObject(body)
         } catch (_: Exception) {
@@ -63,6 +96,7 @@ object ApiClient {
             ?: parsed?.optString("error_code")?.takeIf { it.isNotBlank() }
         return friendlyAuthError(code, rawMessage) ?: Strings.tr(
             when {
+                status == 401 && signedIn -> "Tu sesión caducó. Vuelve a iniciar sesión."
                 status == 401 -> "Correo o contraseña incorrectos."
                 status == 429 -> "Demasiados intentos. Espera un momento."
                 status >= 500 -> "El servidor no está disponible. Inténtalo de nuevo."
@@ -113,7 +147,10 @@ object ApiClient {
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
-                    throw ApiException(errorMessage(response.code, body))
+                    throw ApiException(
+                        errorMessage(response.code, body, signedIn = userToken(request) != null),
+                        status = response.code,
+                    )
                 }
                 body
             }
@@ -162,8 +199,9 @@ object ApiClient {
         return session
     }
 
-    suspend fun refreshSession(session: UserSession): UserSession? {
-        val refresh = session.refreshToken ?: return null
+    /** Renueva la sesión sin pasar por el interceptor. Solo la llama [SessionManager]. */
+    private fun refreshBlocking(session: UserSession): RefreshResult {
+        val refresh = session.refreshToken ?: return RefreshResult.Rejected
         val body = JSONObject().put("refresh_token", refresh)
         val request = Request.Builder()
             .url("${AppConfig.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token")
@@ -171,16 +209,22 @@ object ApiClient {
             .post(body.toString().toRequestBody(JSON_MEDIA))
             .build()
         return try {
-            val response = JSONObject(execute(request))
-            val user = response.optJSONObject("user")
-            UserSession(
-                accessToken = response.getString("access_token"),
-                refreshToken = response.optStringOrNull("refresh_token") ?: refresh,
-                userId = user?.optString("id")?.takeIf { it.isNotBlank() } ?: session.userId,
-                email = user?.optString("email")?.takeIf { it.isNotBlank() } ?: session.email,
-            )
+            authClient.newCall(request).execute().use { response ->
+                if (response.code in listOf(400, 401, 403)) return RefreshResult.Rejected
+                if (!response.isSuccessful) return RefreshResult.Unavailable
+                val json = JSONObject(response.body?.string().orEmpty())
+                val user = json.optJSONObject("user")
+                RefreshResult.Renewed(
+                    UserSession(
+                        accessToken = json.getString("access_token"),
+                        refreshToken = json.optStringOrNull("refresh_token") ?: refresh,
+                        userId = user?.optString("id")?.takeIf { it.isNotBlank() } ?: session.userId,
+                        email = user?.optString("email")?.takeIf { it.isNotBlank() } ?: session.email,
+                    ),
+                )
+            }
         } catch (_: Exception) {
-            null
+            RefreshResult.Unavailable
         }
     }
 
@@ -257,7 +301,7 @@ object ApiClient {
     }
 
     suspend fun fetchProfile(token: String, userId: String): Profile? {
-        val body = rest("GET", "/profiles?id=eq.$userId&select=id,display_name,username,avatar_url,onboarded_at", token)
+        val body = rest("GET", "/profiles?id=eq.$userId&select=id,display_name,username,avatar_url,onboarded_at,role", token)
         val array = JSONArray(body)
         if (array.length() == 0) return null
         val item = array.getJSONObject(0)
@@ -266,6 +310,7 @@ object ApiClient {
             username = item.optStringOrNull("username"),
             avatarUrl = item.optStringOrNull("avatar_url"),
             onboardedAt = item.optStringOrNull("onboarded_at"),
+            role = item.optStringOrNull("role"),
         )
     }
 
@@ -488,9 +533,12 @@ object ApiClient {
         execute(request)
     }
 
-    suspend fun signedPhotoUrl(token: String, path: String): String? {
+    suspend fun signedPhotoUrl(token: String, path: String): String? =
+        signedStorageUrl(token, AppConfig.PHOTO_BUCKET, path)
+
+    private suspend fun signedStorageUrl(token: String, bucket: String, path: String): String? {
         val encodedPath = path.split("/").joinToString("/") { Uri.encode(it) }
-        val url = "${AppConfig.SUPABASE_URL}/storage/v1/object/sign/${AppConfig.PHOTO_BUCKET}/$encodedPath"
+        val url = "${AppConfig.SUPABASE_URL}/storage/v1/object/sign/$bucket/$encodedPath"
         val request = Request.Builder()
             .url(url)
             .headers(supabaseHeaders(token))
@@ -556,6 +604,59 @@ object ApiClient {
         rest("PATCH", "/notifications?user_id=eq.$userId&read_at=is.null", token, body, prefer = "return=minimal")
     }
 
+    // ── Soporte ─────────────────────────────────────────────────────────────
+
+    suspend fun fetchSupportInbox(token: String, team: Boolean): List<SupportConversation> {
+        val array = JSONArray(rest("POST", "/rpc/support_inbox", token, JSONObject().put("p_team", team)))
+        return List(array.length()) { i ->
+            val item = array.getJSONObject(i)
+            SupportConversation(
+                id = item.getString("id"),
+                number = item.optLong("ticket_number"),
+                subject = item.optString("subject"),
+                status = item.optString("status"),
+                person = item.optStringOrNull("person"),
+                lastBody = item.optStringOrNull("last_body"),
+                lastFromTeam = item.optBoolean("last_from_team"),
+                lastAt = item.optString("last_at"),
+                unread = item.optBoolean("unread"),
+                attachmentPath = item.optStringOrNull("attachment_path"),
+                attachmentName = item.optStringOrNull("attachment_name"),
+            )
+        }
+    }
+
+    suspend fun fetchSupportMessages(token: String, ticketId: String): List<SupportMessage> {
+        val query = "/support_messages?select=id,from_team,body,created_at" +
+            "&ticket_id=eq.$ticketId&order=created_at.desc&limit=500"
+        val array = JSONArray(rest("GET", query, token))
+        return List(array.length()) { i ->
+            val item = array.getJSONObject(i)
+            SupportMessage(
+                id = item.getString("id"),
+                fromTeam = item.optBoolean("from_team"),
+                body = item.optString("body"),
+                createdAt = item.optString("created_at"),
+            )
+        }.asReversed()
+    }
+
+    suspend fun sendSupportMessage(token: String, ticketId: String, text: String) {
+        rest("POST", "/rpc/support_send_message", token, JSONObject().put("p_ticket_id", ticketId).put("p_body", text))
+    }
+
+    suspend fun markSupportRead(token: String, ticketId: String) {
+        rest("POST", "/rpc/support_mark_read", token, JSONObject().put("p_ticket_id", ticketId))
+    }
+
+    suspend fun createSupportConversation(token: String, subject: String, text: String): String {
+        val body = JSONObject().put("p_subject", subject).put("p_message", text).put("p_category", "other")
+        return JSONObject(rest("POST", "/rpc/support_create_ticket", token, body)).getString("id")
+    }
+
+    suspend fun signedSupportUrl(token: String, path: String): String? =
+        signedStorageUrl(token, "_support", path)
+
     private suspend fun throttleNominatim() {
         nominatimMutex.withLock {
             val wait = 1000L - (System.currentTimeMillis() - lastNominatimRequestAt)
@@ -568,7 +669,7 @@ object ApiClient {
         throttleNominatim()
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "NortiaAndroid/${AppConfig.APP_VERSION_NAME} (soporte@nortia.local)")
+            .header("User-Agent", "NortiaAndroid/${AppConfig.APP_VERSION_NAME} (+${AppConfig.PUBLIC_URL})")
             .header("Accept", "application/json")
             .header("Accept-Language", AppLocale.languageTag())
             .build()
@@ -784,7 +885,8 @@ object ApiClient {
         }
     }
 
-    suspend fun route(
+    /** Ruta principal y, si no hay paradas, hasta [alternates] alternativas. */
+    suspend fun routes(
         origin: GeoPoint,
         destination: GeoPoint,
         mode: String,
@@ -794,7 +896,9 @@ object ApiClient {
         truckWidthM: Double? = null,
         truckLengthM: Double? = null,
         via: List<GeoPoint> = emptyList(),
-    ): RoutePlan {
+        avoid: RouteAvoid = RouteAvoid(),
+        alternates: Int = 0,
+    ): List<RoutePlan> {
         val profile = valhallaProfile(mode)
         val allStops = listOf(origin) + via + listOf(destination)
         val locations = JSONArray()
@@ -820,6 +924,15 @@ object ApiClient {
             truckLengthM?.takeIf { it > 0 }?.let { truck.put("length", it) }
             if (truck.length() > 0) costingOptions.put("truck", truck)
         }
+        if (mode == "car" || mode == "truck") {
+            val options = costingOptions.optJSONObject(profile) ?: JSONObject()
+            if (avoid.tolls) options.put("use_tolls", 0)
+            if (avoid.highways) options.put("use_highways", 0)
+            if (avoid.ferries) options.put("use_ferry", 0)
+            if (options.length() > 0) costingOptions.put(profile, options)
+        }
+        // Valhalla solo da alternativas entre dos puntos.
+        if (alternates > 0 && via.isEmpty()) body.put("alternates", alternates)
         if (costingOptions.length() > 0) body.put("costing_options", costingOptions)
         body.put("date_time", JSONObject().put("type", 1).put("value", isoLocalDateTime()))
 
@@ -865,8 +978,26 @@ object ApiClient {
         }
         val rawResponse = responseText
             ?: throw ApiException(Strings.tr("El motor de rutas devolvió una respuesta vacía."))
-        val trip = JSONObject(rawResponse).optJSONObject("trip")
+        val response = JSONObject(rawResponse)
+        val trip = response.optJSONObject("trip")
             ?: throw ApiException(Strings.tr("El motor de rutas devolvió una respuesta vacía."))
+        val main = parseTrip(trip, mode, destination, destinationLabel, via, avoid)
+        val others = response.optJSONArray("alternates") ?: JSONArray()
+        return listOf(main) + (0 until others.length()).mapNotNull { index ->
+            val alternate = others.optJSONObject(index)?.optJSONObject("trip") ?: return@mapNotNull null
+            // Una alternativa defectuosa no debe tirar la ruta principal.
+            runCatching { parseTrip(alternate, mode, destination, destinationLabel, via, avoid) }.getOrNull()
+        }
+    }
+
+    private fun parseTrip(
+        trip: JSONObject,
+        mode: String,
+        destination: GeoPoint,
+        destinationLabel: String,
+        via: List<GeoPoint>,
+        avoid: RouteAvoid,
+    ): RoutePlan {
         val legs = trip.optJSONArray("legs") ?: JSONArray()
         val coordinates = ArrayList<GeoPoint>()
         val maneuvers = ArrayList<RouteManeuver>()
@@ -930,8 +1061,11 @@ object ApiClient {
             destination = destinationLabel,
             destinationLat = destination.lat,
             destinationLng = destination.lng,
+            via = via,
+            avoid = avoid,
         )
     }
+
     // ── Cuenta, MFA y sesiones ─────────────────────────────────────────────
 
     private fun authRequestHeaders(token: String, json: Boolean = true): okhttp3.Headers.Builder {
@@ -1143,11 +1277,16 @@ object ApiClient {
 
     // ── Preferencias de usuario ─────────────────────────────────────────────
 
-    suspend fun fetchUserSettings(token: String, userId: String): UserSettingsSnapshot {
+    suspend fun fetchUserSettings(
+        token: String,
+        userId: String,
+        pending: List<JSONObject> = emptyList(),
+    ): UserSettingsSnapshot {
         val query = "/user_settings?select=*&user_id=eq.$userId"
         val arr = JSONArray(rest("GET", query, token))
         if (arr.length() == 0) return UserSettingsSnapshot()
         val item = arr.getJSONObject(0)
+        for (patch in pending) for (key in patch.keys()) item.put(key, patch.get(key))
         val vehicleJson = item.optJSONObject("vehicle_profile")
         val truck = vehicleJson?.optJSONObject("truck")
         val ebike = vehicleJson?.optJSONObject("ebike")

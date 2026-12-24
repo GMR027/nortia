@@ -68,7 +68,7 @@ functions:
       memory: 128Mi
     limits:
       cpu: 500m
-      memory: 256Mi
+      memory: 768Mi
 
 ingress:
   className: public
@@ -86,6 +86,13 @@ persistence:
     size: 5Gi
   valhalla:
     size: 5Gi
+
+# Copias diarias de la base (hora UTC). Se conservan las últimas `keep`.
+backup:
+  enabled: true
+  schedule: "40 9 * * *"
+  keep: 14
+  size: 5Gi
 
 resources:
   db:
@@ -163,6 +170,23 @@ valhalla:
   image: ghcr.io/valhalla/valhalla-scripted:3.9.3
   tileUrls: https://download.openstreetmap.fr/extracts/north-america/mexico/baja_california_sur-latest.osm.pbf
   serverThreads: "2"
+
+# Buscador de direcciones propio. Apagado: se usa el público de OpenStreetMap,
+# limitado a 1 petición por segundo. La primera importación tarda y solo conoce
+# la zona de `pbfUrl`; fuera de ella no encuentra nada. Al activarlo, despliega
+# con NOMINATIM_URL=https://<host web>/nominatim para que la web lo use.
+nominatim:
+  enabled: false
+  image: mediagis/nominatim:5.2
+  pbfUrl: https://download.openstreetmap.fr/extracts/north-america/mexico/baja_california_sur-latest.osm.pbf
+  size: 20Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
 
 # Los secretos se rellenan desde values.local.yaml
 secrets: {}

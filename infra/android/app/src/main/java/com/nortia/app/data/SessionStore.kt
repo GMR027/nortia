@@ -21,6 +21,14 @@ class SessionStore(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    init {
+        // La ubicación empieza apagada, pero quien ya usaba la app conserva el
+        // valor con el que venía funcionando.
+        if (!prefs.contains(KEY_LOCATION_CONSENT)) {
+            prefs.edit().putBoolean(KEY_LOCATION_CONSENT, prefs.all.isNotEmpty()).apply()
+        }
+    }
+
     fun loadSession(): UserSession? {
         val encrypted = prefs.getString(KEY_SESSION, null) ?: return null
         return try {
@@ -31,7 +39,7 @@ class SessionStore(context: Context) {
                 refreshToken = json.optStringOrNull("refreshToken"),
                 userId = json.getString("userId"),
                 email = json.optString("email"),
-            )
+            ).also { if (SessionManager.current.value == null) SessionManager.onSaved(it) }
         } catch (_: Exception) {
             clearSession()
             null
@@ -39,6 +47,7 @@ class SessionStore(context: Context) {
     }
 
     fun saveSession(session: UserSession) {
+        SessionManager.onSaved(session)
         val json = JSONObject()
             .put("accessToken", session.accessToken)
             .put("refreshToken", session.refreshToken ?: JSONObject.NULL)
@@ -52,6 +61,7 @@ class SessionStore(context: Context) {
     }
 
     fun clearSession() {
+        SessionManager.onCleared()
         prefs.edit().remove(KEY_SESSION).apply()
     }
 
@@ -82,7 +92,7 @@ class SessionStore(context: Context) {
         set(value) = prefs.edit().putFloat(KEY_MAP_MARKER_SIZE, MarkerSizing.normalizeMapMarkerSize(value)).apply()
 
     var locationConsent: Boolean
-        get() = prefs.getBoolean(KEY_LOCATION_CONSENT, true)
+        get() = prefs.getBoolean(KEY_LOCATION_CONSENT, false)
         set(value) = prefs.edit().putBoolean(KEY_LOCATION_CONSENT, value).apply()
 
     var notificationsEnabled: Boolean
@@ -134,7 +144,8 @@ class SessionStore(context: Context) {
 
     var junctionDistanceM: Int
         get() = prefs.getInt(KEY_JUNCTION_DISTANCE, 200)
-        set(value) = prefs.edit().putInt(KEY_JUNCTION_DISTANCE, value.coerceIn(50, 800)).apply()
+            .coerceIn(JunctionSettings.MIN_DISTANCE_M, JunctionSettings.MAX_DISTANCE_M)
+        set(value) = prefs.edit().putInt(KEY_JUNCTION_DISTANCE, value.coerceIn(JunctionSettings.MIN_DISTANCE_M, JunctionSettings.MAX_DISTANCE_M)).apply()
 
     var junctionDuration: String
         get() = prefs.getString(KEY_JUNCTION_DURATION, "until_passed") ?: "until_passed"

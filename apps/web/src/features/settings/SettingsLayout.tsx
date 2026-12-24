@@ -12,6 +12,7 @@ import {
   Globe,
   HardDrive,
   Info,
+  Inbox,
   LifeBuoy,
   Lock,
   Map,
@@ -30,6 +31,8 @@ import {
 } from 'lucide-react'
 import { BrandLogo } from '../../components/BrandLogo'
 import { AnnouncementBanner } from '../announcements/AnnouncementBanner'
+import { useAuth } from '../auth/AuthContext'
+import { isTeamRole } from '../support/types'
 
 type SettingsLink = {
   to: string
@@ -40,6 +43,13 @@ type SettingsLink = {
 type SettingsGroup = {
   key: string
   links: SettingsLink[]
+}
+
+/** Solo para el equipo: mensajes de todas las personas. */
+const SUPPORT_INBOX_LINK: SettingsLink = {
+  to: '/support/inbox',
+  key: 'navSupportInbox',
+  icon: Inbox,
 }
 
 export const SETTINGS_GROUPS: SettingsGroup[] = [
@@ -117,6 +127,8 @@ function SettingsNavigation({
   onNavigate?: () => void
 }) {
   const { t } = useTranslation('settings')
+  const { profile } = useAuth()
+  const isAdmin = isTeamRole(profile?.role)
 
   return (
     <nav id={id} aria-label={t('sidebarLabel')} className="grid gap-5">
@@ -126,7 +138,12 @@ function SettingsNavigation({
             {t(group.key)}
           </p>
           <ul className="mt-2 grid gap-1">
-            {group.links.map((link) => {
+            {[
+              ...group.links,
+              ...(isAdmin && group.links.some((link) => link.to === '/support')
+                ? [SUPPORT_INBOX_LINK]
+                : []),
+            ].map((link) => {
               const Icon = link.icon
               return (
                 <li key={link.to}>

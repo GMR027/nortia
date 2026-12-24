@@ -355,3 +355,26 @@ export function normalizeTrackPoints(
     y: height - offsetY - (point.lat - minLat) * scale,
   }))
 }
+
+const MAX_FIX_ACCURACY_M = 50
+const MAX_FIX_AGE_MS = 10_000
+const MAX_SPEED_MPS = 90
+
+/** Descarta lecturas viejas o imprecisas: inflan la distancia del recorrido. */
+export function isUsableFix(accuracyM: number, ageMs: number): boolean {
+  return (
+    (!Number.isFinite(accuracyM) || accuracyM <= MAX_FIX_ACCURACY_M) &&
+    ageMs <= MAX_FIX_AGE_MS
+  )
+}
+
+/** Paso mínimo para sumar un punto: el temblor del GPS crece con su error. */
+export function minimumStepM(accuracyM: number): number {
+  const accuracy = Number.isFinite(accuracyM) ? accuracyM : 0
+  return Math.min(12, Math.max(2, accuracy * 0.4))
+}
+
+/** Un salto imposible entre dos lecturas es un error del GPS. */
+export function isPlausibleStep(stepM: number, elapsedMs: number): boolean {
+  return stepM <= MAX_SPEED_MPS * Math.max(1, elapsedMs / 1_000)
+}

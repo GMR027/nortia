@@ -7,6 +7,7 @@ type TestStyle = {
   version: number
   glyphs?: string
   sources: Record<string, unknown>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   layers: Array<Record<string, any>>
   sky?: unknown
   light?: unknown

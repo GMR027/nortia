@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -160,7 +161,7 @@ class TrackRecordingService : Service() {
         stopTracking()
         if (recorder.status != TrackRecorderStatus.RECORDING) return
         acquireWakeLock()
-        locationCancel = LocationHelper.startUpdates(applicationContext) { location ->
+        locationCancel = LocationHelper.startUpdates(applicationContext, includeLastKnown = false) { location ->
             onLocation(applicationContext, location)
             instance?.onPointAdded()
         }
@@ -295,6 +296,8 @@ class TrackRecordingService : Service() {
         const val ACTION_STOP = "com.nortia.app.action.TRACK_STOP"
         const val ACTION_CANCEL = "com.nortia.app.action.TRACK_CANCEL"
         private const val NOTIFICATION_ID = 4103
+        private const val SAVE_INTERVAL_MS = 10_000L
+        private var lastSavedAtMs = 0L
         private const val REQUEST_CONTENT = 4201
         private const val REQUEST_PAUSE = 4202
         private const val REQUEST_STOP = 4203
@@ -492,6 +495,10 @@ class TrackRecordingService : Service() {
         fun onLocation(context: Context, location: Location) {
             if (!recorder.onLocation(location)) return
             publishSnapshot()
+            // Pausar, marcar o detener guardan al momento; entre lecturas basta cada 10 s.
+            val now = SystemClock.elapsedRealtime()
+            if (recorder.pointCount > 2 && now - lastSavedAtMs < SAVE_INTERVAL_MS) return
+            lastSavedAtMs = now
             saveActive(context)
         }
     }

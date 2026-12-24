@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.nortia.app.NortiaViewModel
+import com.nortia.app.showMessage
 import com.nortia.app.data.AppUpdateInfo
 import com.nortia.app.data.UpdateDownloadState
 import com.nortia.app.update.UpdateManager

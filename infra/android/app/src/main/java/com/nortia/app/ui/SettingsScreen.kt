@@ -42,6 +42,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +52,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nortia.app.AppScreen
 import com.nortia.app.NortiaViewModel
+import com.nortia.app.go
+import com.nortia.app.openLegal
+import com.nortia.app.openUpdateDialog
+import com.nortia.app.setLanguage
+import com.nortia.app.setLocationConsent
+import com.nortia.app.setMapStyle
+import com.nortia.app.setNotificationsEnabled
+import com.nortia.app.toggle3D
 import com.nortia.app.data.AppConfig
 import com.nortia.app.data.LocationHelper
 
@@ -65,6 +76,8 @@ fun SettingsScreen(vm: NortiaViewModel) {
     val notificationsEnabled by vm.notificationsEnabled.collectAsState()
     val locationLoading by vm.locationLoading.collectAsState()
     val pendingSync by vm.pendingSyncCount.collectAsState()
+    var showSignOut by remember { mutableStateOf(false) }
+    if (showSignOut) SignOutDialog(vm) { showSignOut = false }
     val offlineLocal by vm.offlineLocal.collectAsState()
     val latestVersion by vm.latestVersionNotice.collectAsState()
     val context = LocalContext.current
@@ -454,6 +467,12 @@ fun SettingsScreen(vm: NortiaViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 6.dp),
                     )
+                    LegalRow(tr("Soporte")) { vm.go(AppScreen.Support()) }
+                    HorizontalDivider()
+                    if (profile?.isTeam == true) {
+                        LegalRow(tr("Bandeja de soporte")) { vm.go(AppScreen.Support(team = true)) }
+                        HorizontalDivider()
+                    }
                     LegalRow(tr("Novedades")) { vm.go(AppScreen.WhatsNew) }
                     HorizontalDivider()
                     LegalRow(tr("Documentos legales nativos")) { vm.openLegal(AppScreen.Settings) }
@@ -470,7 +489,7 @@ fun SettingsScreen(vm: NortiaViewModel) {
                 Spacer(Modifier.height(14.dp))
                 if (session != null) {
                     OutlinedButton(
-                        onClick = { vm.signOut() },
+                        onClick = { showSignOut = true },
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(12.dp),
                     ) { Text(tr("Cerrar sesión")) }

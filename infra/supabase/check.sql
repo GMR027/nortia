@@ -446,6 +446,18 @@ begin
     raise exception 'Faltan las funciones de moderación y tickets. Aplica la migración 0034.';
   end if;
 
+  if to_regclass('public.support_messages') is null
+     or to_regprocedure('public.support_send_message(uuid,text)') is null
+     or to_regprocedure('public.support_mark_read(uuid)') is null
+     or to_regprocedure('public.support_inbox(boolean)') is null then
+    raise exception 'Falta el soporte por mensajes. Aplica la migración 0051.';
+  end if;
+
+  if has_table_privilege('authenticated', 'public.support_messages', 'INSERT')
+     or has_column_privilege('authenticated', 'public.support_messages', 'sender_id', 'SELECT') then
+    raise exception 'Los mensajes de soporte tienen permisos de más. Aplica la migración 0051.';
+  end if;
+
   if has_column_privilege(
     'authenticated',
     'public.support_tickets',

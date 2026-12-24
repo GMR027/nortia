@@ -5,6 +5,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
+  // Cada navegador dibuja WebGL con la CPU: más de tres a la vez saturan el equipo.
+  workers: process.env.CI ? undefined : 3,
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:5173',

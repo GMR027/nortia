@@ -64,6 +64,9 @@ export type ManeuverCapture = {
   arrow: ManeuverArrow
 }
 
+const ROUNDABOUT_ENTER = 26
+const MAX_ROUNDABOUT_METERS = 300
+
 function toLatLng([lng, lat]: LngLat): LatLng {
   return { lat, lng }
 }
@@ -235,11 +238,17 @@ export function buildManeuverSceneGeometry(
   if (!maneuver) return null
 
   const begin = clamp(maneuver.beginDistance, 0, total)
-  const end = clamp(Math.max(maneuver.endDistance, begin), begin, total)
+  // En Valhalla `endDistance` es donde empieza la siguiente maniobra, que puede
+  // estar a kilómetros. Solo al entrar a una glorieta marca el final real (la
+  // salida); en lo demás la acción ocurre en `beginDistance`.
+  const end =
+    maneuver.type === ROUNDABOUT_ENTER
+      ? clamp(maneuver.endDistance, begin, Math.min(total, begin + MAX_ROUNDABOUT_METERS))
+      : begin
   const safeApproach = clamp(approachMeters, 60, 320)
   const exitMeters = clamp(safeApproach * 0.58, 55, 125)
   const sliceStart = Math.max(0, begin - safeApproach)
-  const sliceEnd = Math.min(total, Math.max(end, begin) + exitMeters)
+  const sliceEnd = Math.min(total, end + exitMeters)
   const points = sliceRoute(route, sliceStart, sliceEnd)
   if (points.length < 2) return null
 

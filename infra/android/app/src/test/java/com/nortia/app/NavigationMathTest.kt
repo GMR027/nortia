@@ -9,10 +9,11 @@ import com.nortia.app.data.decodeValhallaShape
 import com.nortia.app.data.deviationThreshold
 import com.nortia.app.data.getNavigationProgress
 import com.nortia.app.data.isOffRoute
-import com.nortia.app.data.shouldAnnounce
+import com.nortia.app.data.voiceStage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -98,9 +99,9 @@ class NavigationMathTest {
     fun deviationAndAnnounceThresholds() {
         assertEquals(50.0, deviationThreshold(0.0), 0.001)
         assertEquals(60.0, deviationThreshold(30.0), 0.001)
-        assertTrue(shouldAnnounce(300.0, false))
-        assertFalse(shouldAnnounce(300.0, true))
-        assertFalse(shouldAnnounce(10.0, false))
-        assertFalse(shouldAnnounce(500.0, false))
+        assertNotNull(voiceStage(300.0))
+        assertNotNull(voiceStage(10.0))
+        assertNull(voiceStage(450.0))
+        assertNull(voiceStage(1_500.0))
     }
 }

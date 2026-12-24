@@ -341,7 +341,8 @@ test('rutas: marca el origen directamente en el mapa', async ({ page }) => {
     page.getByText('Toca el mapa para elegir Origen.'),
   ).toBeVisible()
 
-  await page.mouse.click(300, 420)
+  // A la derecha del panel, que tapa la parte izquierda del mapa.
+  await page.mouse.click(700, 300)
 
   await expect(
     page.getByText('Toca el mapa para elegir Origen.'),

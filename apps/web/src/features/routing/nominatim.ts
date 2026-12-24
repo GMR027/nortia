@@ -50,7 +50,10 @@ const NOMINATIM_URL =
 const MIN_QUERY_LENGTH = 3
 const MAX_RESULTS = 5
 const MAX_CACHE_ENTRIES = 50
-const REQUEST_INTERVAL_MS = 1_000
+// El servicio público pide como mucho una petición por segundo.
+const REQUEST_INTERVAL_MS = import.meta.env.VITE_NOMINATIM_URL?.trim()
+  ? 0
+  : 1_000
 
 const cache = new Map<string, GeocodeResult[]>()
 let lastRequestAt = 0

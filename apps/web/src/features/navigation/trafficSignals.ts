@@ -5,14 +5,14 @@ import type { CorridorSegmentInput } from './routeCorridor'
 const configuredEndpoint = import.meta.env.VITE_OVERPASS_URL?.trim()
 
 /**
- * overpass-api.de responde mejor para consultas de nodos; maps.mail.ru queda
+ * overpass-api.de responde mejor para consultas de nodos; private.coffee queda
  * como respaldo. Se puede cambiar con VITE_OVERPASS_URL.
  */
 const SIGNAL_ENDPOINTS = configuredEndpoint
   ? [configuredEndpoint]
   : [
       'https://overpass-api.de/api/interpreter',
-      'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+      'https://overpass.private.coffee/api/interpreter',
     ]
 
 export type TrafficSignal = {

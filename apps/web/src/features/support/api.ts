@@ -1,13 +1,47 @@
 import { supabase } from '../../lib/supabase'
 import type {
   SupportCategory,
-  SupportTicketRow,
+  SupportConversation,
+  SupportMessage,
 } from './types'
 
-export async function fetchMyTickets(): Promise<SupportTicketRow[]> {
-  const { data, error } = await supabase.rpc('support_my_tickets')
+export async function fetchSupportInbox(
+  team: boolean,
+): Promise<SupportConversation[]> {
+  const { data, error } = await supabase.rpc('support_inbox', { p_team: team })
   if (error) throw error
-  return (data ?? []) as SupportTicketRow[]
+  return (data ?? []) as SupportConversation[]
+}
+
+export async function fetchSupportMessages(
+  ticketId: string,
+): Promise<SupportMessage[]> {
+  const { data, error } = await supabase
+    .from('support_messages')
+    .select('id,from_team,body,created_at')
+    .eq('ticket_id', ticketId)
+    .order('created_at', { ascending: false })
+    .limit(500)
+  if (error) throw error
+  return ((data ?? []) as SupportMessage[]).reverse()
+}
+
+export async function sendSupportMessage(
+  ticketId: string,
+  body: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('support_send_message', {
+    p_ticket_id: ticketId,
+    p_body: body,
+  })
+  if (error) throw error
+}
+
+export async function markSupportRead(ticketId: string): Promise<void> {
+  const { error } = await supabase.rpc('support_mark_read', {
+    p_ticket_id: ticketId,
+  })
+  if (error) throw error
 }
 
 export type SupportAttachment = {
@@ -39,7 +73,7 @@ export async function createSupportTicket(
     const file = input.attachment.file
     const safeName = file.name
       .normalize('NFKD')
-      .replace(/[^\w.\-]+/g, '-')
+      .replace(/[^\w.-]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(-160) || 'adjunto'
     const path = `${userId}/${crypto.randomUUID()}-${safeName}`

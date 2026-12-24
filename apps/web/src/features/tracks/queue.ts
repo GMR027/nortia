@@ -6,7 +6,9 @@ import {
 import type { LocalTrack, TrackDraft } from './types'
 
 const store = createStore('nortia-offline-tracks', 'track-queue')
-const draftStore = createStore('nortia-offline-tracks', 'track-drafts')
+// idb-keyval solo crea un almacén por base de datos: los borradores necesitan
+// la suya. Compartirla dejaba `track-drafts` sin crear y todo fallaba.
+const draftStore = createStore('nortia-offline-track-drafts', 'track-drafts')
 
 function key(userId: string, trackId: string): string {
   return `track:${userId}:${trackId}`

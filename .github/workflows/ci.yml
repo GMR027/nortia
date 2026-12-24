@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  migraciones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Las migraciones del chart son iguales a las del proyecto
+        run: diff -r infra/supabase/migrations helm/nortia/files/migrations
+      - name: El chart se puede generar
+        run: |
+          args=$(grep -o 'secrets\.[a-zA-Z0-9]*' helm/nortia/templates/secret.yaml | sort -u | sed 's/^/--set /;s/$/=x/')
+          helm template nortia helm/nortia $args > /dev/null
+          helm template nortia helm/nortia --set nominatim.enabled=true $args > /dev/null
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Pruebas y lint
+        working-directory: infra/android
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug --continue

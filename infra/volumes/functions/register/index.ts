@@ -41,7 +41,21 @@ Deno.serve(async (request: Request) => {
   const password = body.password ?? ''
   const locale = body.locale === 'en' ? 'en' : 'es'
 
-  if (!email || password.length < 6) {
+  // Las mismas reglas que muestran la web y Android.
+  const strongPassword =
+    password.length >= 10 && /[A-Z]/.test(password) && /[0-9]/.test(password)
+
+  if (email && !strongPassword) {
+    return json({
+      error: {
+        code: 'weak_password',
+        message:
+          'La contraseña debe tener al menos 10 caracteres, una mayúscula y un número.',
+      },
+    })
+  }
+
+  if (!email) {
     return json({
       error: { code: 'invalid_fields', message: 'Revisa el correo y la contraseña.' },
     })

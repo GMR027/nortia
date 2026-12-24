@@ -9,7 +9,6 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.nortia.app.data.ApiClient
 import com.nortia.app.data.OfflineQueue
 import com.nortia.app.data.SessionStore
 import java.util.concurrent.TimeUnit
@@ -21,15 +20,7 @@ class SyncWorker(
     override suspend fun doWork(): Result {
         val store = SessionStore(applicationContext)
         if (OfflineQueue.pendingCount(applicationContext) == 0) return Result.success()
-        var session = store.loadSession() ?: return Result.success()
-        try {
-            val refreshed = ApiClient.refreshSession(session)
-            if (refreshed != null) {
-                store.saveSession(refreshed)
-                session = refreshed
-            }
-        } catch (_: Exception) {
-        }
+        val session = store.loadSession() ?: return Result.success()
         return try {
             val result = OfflineQueue.flush(applicationContext, session.accessToken, session.userId)
             if (result.remaining > 0 && result.retryNetwork) Result.retry() else Result.success()

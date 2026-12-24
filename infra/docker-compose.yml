@@ -141,6 +141,9 @@ services:
       GOTRUE_SMTP_MAX_FREQUENCY: ${SMTP_MAX_FREQUENCY:-1s}
       GOTRUE_RATE_LIMIT_EMAIL_SENT: ${RATE_LIMIT_EMAIL_SENT:-100}
 
+      GOTRUE_PASSWORD_MIN_LENGTH: "10"
+      GOTRUE_PASSWORD_REQUIRED_CHARACTERS: "ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789"
+
       GOTRUE_MFA_TOTP_ENROLL_ENABLED: ${MFA_TOTP_ENABLED:-true}
       GOTRUE_MFA_TOTP_VERIFY_ENABLED: ${MFA_TOTP_ENABLED:-true}
       GOTRUE_MFA_RECOVERY_CODES_ENROLL_ENABLED: ${MFA_RECOVERY_CODES_ENABLED:-true}
@@ -370,8 +373,10 @@ services:
     container_name: nortia-functions
     image: supabase/edge-runtime:v1.80.0
     restart: unless-stopped
-    mem_limit: 256m
-    memswap_limit: 256m
+    # Cada tarea puede usar hasta 256 MB: con ese mismo límite para todo el
+    # contenedor, dos a la vez lo tumbaban y cortaban las demás.
+    mem_limit: 768m
+    memswap_limit: 768m
     logging: *default-logging
     environment:
       SUPABASE_URL: http://kong:8000

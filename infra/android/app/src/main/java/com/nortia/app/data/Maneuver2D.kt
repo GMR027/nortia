@@ -89,6 +89,8 @@ object Maneuver2DEngine {
     private const val WORLD_METERS = 40_075_016.686
     private const val MIN_FIT_ZOOM = 15.6
     private const val MAX_FIT_ZOOM = 18.8
+    private const val ROUNDABOUT_ENTER = 26
+    private const val MAX_ROUNDABOUT_METERS = 300.0
 
     fun isComplexManeuver(type: Int): Boolean = type in COMPLEX_TYPES
 
@@ -150,11 +152,11 @@ object Maneuver2DEngine {
         if (route.coordinates.size < 2 || route.totalDistance <= 0.0) return null
         val total = route.totalDistance
         val begin = candidate.beginDistance.coerceIn(0.0, total)
-        val end = max(candidate.endDistance, begin).coerceIn(0.0, total)
+        val end = maneuverActionEnd(candidate.type, begin, candidate.endDistance).coerceIn(0.0, total)
         val safeApproach = approachMeters.coerceIn(60.0, 320.0)
         val exitMeters = (safeApproach * 0.58).coerceIn(55.0, 125.0)
         val sliceStart = max(0.0, begin - safeApproach)
-        val sliceEnd = min(total, max(end, begin) + exitMeters)
+        val sliceEnd = min(total, end + exitMeters)
         val points = sliceRoute(route, sliceStart, sliceEnd)
         if (points.size < 2) return null
         val first = points.first()
@@ -178,6 +180,14 @@ object Maneuver2DEngine {
             roundaboutExit = candidate.roundaboutExit,
         )
     }
+
+    /**
+     * En Valhalla `endDistance` es donde empieza la siguiente maniobra, que puede
+     * estar a kilómetros. Solo en la entrada a una glorieta marca el final real de
+     * la acción (la salida); en lo demás la acción ocurre en `beginDistance`.
+     */
+    private fun maneuverActionEnd(type: Int, begin: Double, end: Double): Double =
+        if (type == ROUNDABOUT_ENTER) end.coerceIn(begin, begin + MAX_ROUNDABOUT_METERS) else begin
 
     fun fitCamera(geometry: Maneuver2DGeometry, width: Double, height: Double): Maneuver2DCamera {
         val bearing = ((geometry.approachBearing % 360.0) + 360.0) % 360.0

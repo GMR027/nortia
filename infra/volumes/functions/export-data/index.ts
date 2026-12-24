@@ -44,7 +44,7 @@ function readme(
     'Nortia · exportación de datos',
     '',
     'Este ZIP contiene tu información personal:',
-    '- datos.json: perfil, ajustes, lugares, marcadores personales, fotos, recorridos y aceptaciones legales.',
+    '- datos.json: perfil, ajustes, lugares, marcadores personales, fotos, recorridos, conversaciones con soporte y aceptaciones legales.',
     '- fotos/: tus fotos de lugares, si las tienes.',
     '- marcadores/: las imágenes de tus marcadores personales, si las tienes.',
     '- avatar.jpg: tu foto de perfil, si la tienes.',

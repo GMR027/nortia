@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useLocale } from '@nortia/shared/i18n'
@@ -10,18 +10,19 @@ import {
   Inbox,
   LifeBuoy,
   LoaderCircle,
-  MessageSquare,
-  Paperclip,
   Plus,
   RefreshCw,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { BrandLogo } from '../../components/BrandLogo'
-import { fetchMyTickets, signedSupportUrl } from './api'
+import { fetchSupportInbox } from './api'
+import { SupportThread } from './SupportThread'
 import {
+  formatSupportDate,
   formatTicketNumber,
+  isTeamRole,
   supportStatusTone,
-  type SupportTicketRow,
+  type SupportConversation,
 } from './types'
 
 const primaryButtonClass =
@@ -37,159 +38,109 @@ const TONE_CLASSES = {
   neutral: 'border-map-border bg-map-primary text-map-muted',
 } as const
 
-function formatDate(value: string | null, locale: string): string {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en' : 'es', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date)
-}
-
-function TicketCard({
-  ticket,
-  highlighted,
-  attachmentUrl,
+function ConversationRow({
+  conversation,
+  open,
+  team,
+  onToggle,
 }: {
-  ticket: SupportTicketRow
-  highlighted: boolean
-  attachmentUrl: string | null
+  conversation: SupportConversation
+  open: boolean
+  team: boolean
+  onToggle: () => void
 }) {
   const { t } = useTranslation('support')
   const { locale } = useLocale()
-  const tone = supportStatusTone(ticket.status)
+  const tone = supportStatusTone(conversation.status)
 
   return (
     <article
-      id={ticket.id}
-      className={`scroll-mt-6 rounded-2xl border bg-map-elevated p-5 shadow-panel sm:p-6 ${
-        highlighted
+      id={conversation.id}
+      className={`scroll-mt-6 rounded-2xl border bg-map-elevated shadow-panel ${
+        open
           ? 'border-mercedes-accent ring-1 ring-mercedes-accent/40'
           : 'border-map-border'
       }`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-mono text-sm text-mercedes-accent">
-            {formatTicketNumber(ticket.ticket_number)}
-          </p>
-          <h2 className="mt-1 text-title font-semibold leading-tight">
-            {ticket.subject}
-          </h2>
-        </div>
-        <span
-          className={`inline-flex min-h-8 items-center rounded-full border px-3 text-sm font-semibold ${TONE_CLASSES[tone]}`}
-        >
-          {t(`status.${ticket.status}`)}
-        </span>
-      </div>
-
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-map-muted">
-        <span>{t(`categories.${ticket.category}`)}</span>
-        <span className="inline-flex items-center gap-1">
-          <Clock3 aria-hidden="true" size={14} />
-          {formatDate(ticket.created_at, locale)}
-        </span>
-      </div>
-
-      <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-map-muted">
-        {ticket.description}
-      </p>
-
-      {ticket.admin_notes ? (
-        <div className="mt-4 rounded-xl border border-map-border bg-map-primary p-4">
-          <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-mercedes-accent">
-            <MessageSquare aria-hidden="true" size={15} />
-            {t('teamResponse')}
-          </p>
-          <p className="mt-2 whitespace-pre-line text-base leading-relaxed text-map-text">
-            {ticket.admin_notes}
-          </p>
-          {ticket.admin_notes_at ? (
-            <p className="mt-2 text-xs text-map-muted">
-              {formatDate(ticket.admin_notes_at, locale)}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
-      {ticket.attachment_name ? (
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-          <Paperclip
-            aria-hidden="true"
-            size={15}
-            className="text-mercedes-accent"
-          />
-          {attachmentUrl ? (
-            <a
-              href={attachmentUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="font-semibold text-mercedes-accent underline decoration-mercedes-accent/40 underline-offset-4"
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="block w-full rounded-2xl p-5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        <span className="flex flex-wrap items-start justify-between gap-3">
+          <span className="min-w-0">
+            <span className="block font-mono text-sm text-mercedes-accent">
+              {formatTicketNumber(conversation.ticket_number)}
+              {conversation.person ? ` · ${conversation.person}` : ''}
+            </span>
+            <span className="mt-1 block text-title font-semibold leading-tight">
+              {conversation.subject}
+            </span>
+          </span>
+          <span className="flex items-center gap-2">
+            {conversation.unread ? (
+              <span className="inline-flex min-h-8 items-center rounded-full bg-mercedes-accent px-3 text-sm font-semibold text-accent-contrast">
+                {t('unread')}
+              </span>
+            ) : null}
+            <span
+              className={`inline-flex min-h-8 items-center rounded-full border px-3 text-sm font-semibold ${TONE_CLASSES[tone]}`}
             >
-              {ticket.attachment_name}
-            </a>
-          ) : (
-            <span className="text-map-muted">{ticket.attachment_name}</span>
-          )}
+              {t(`status.${conversation.status}`)}
+            </span>
+          </span>
+        </span>
+        <span className="mt-2 flex flex-wrap items-center gap-3 text-sm text-map-muted">
+          <span>{t(`categories.${conversation.category}`)}</span>
+          <span className="inline-flex items-center gap-1">
+            <Clock3 aria-hidden="true" size={14} />
+            {formatSupportDate(conversation.last_at, locale)}
+          </span>
+        </span>
+        {!open && conversation.last_body ? (
+          <span className="mt-2 line-clamp-2 block text-base text-map-muted">
+            {conversation.last_from_team === team ? `${t('you')}: ` : ''}
+            {conversation.last_body}
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <div className="px-5 pb-5">
+          <SupportThread conversation={conversation} team={team} />
         </div>
       ) : null}
     </article>
   )
 }
 
-export function SupportTicketsPage() {
+/** Conversaciones propias o, con `team`, la bandeja del equipo. */
+export function SupportTicketsPage({ team = false }: { team?: boolean }) {
   const { t } = useTranslation(['support', 'common'])
-  const { user } = useAuth()
-  const [searchParams] = useSearchParams()
-  const highlightedId = searchParams.get('ticket')
+  const { user, profile } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const openId = searchParams.get('ticket')
+  const isAdmin = isTeamRole(profile?.role)
+  const allowed = !team || isAdmin
   const ticketsQuery = useQuery({
-    queryKey: ['support-tickets', user?.id],
-    queryFn: fetchMyTickets,
-    enabled: Boolean(user?.id),
+    queryKey: ['support-inbox', user?.id, team],
+    queryFn: () => fetchSupportInbox(team),
+    enabled: Boolean(user?.id) && allowed,
     staleTime: 15_000,
+    refetchInterval: 30_000,
     refetchOnWindowFocus: true,
   })
-  const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({})
-
-  const tickets = useMemo(
-    () => ticketsQuery.data ?? [],
-    [ticketsQuery.data],
-  )
+  const tickets = ticketsQuery.data ?? []
+  const loaded = tickets.length > 0
 
   useEffect(() => {
-    let active = true
-    const load = async () => {
-      const entries = await Promise.all(
-        tickets
-          .filter((ticket) => ticket.attachment_bucket && ticket.attachment_path)
-          .map(async (ticket) => {
-            const url = await signedSupportUrl(
-              ticket.attachment_bucket!,
-              ticket.attachment_path!,
-            )
-            return [ticket.id, url] as const
-          }),
-      )
-      if (!active) return
-      const next: Record<string, string> = {}
-      for (const [id, url] of entries) {
-        if (url) next[id] = url
-      }
-      setAttachmentUrls(next)
-    }
-    void load()
-    return () => {
-      active = false
-    }
-  }, [tickets])
+    if (!openId || !loaded) return
+    document
+      .getElementById(openId)
+      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [loaded, openId])
 
-  useEffect(() => {
-    if (!highlightedId) return
-    const element = document.getElementById(highlightedId)
-    element?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  }, [highlightedId, tickets.length])
+  if (!allowed) return <Navigate to="/support/tickets" replace />
 
   return (
     <main className="min-h-dvh bg-map-primary px-4 py-6 text-map-text sm:px-6">
@@ -207,10 +158,10 @@ export function SupportTicketsPage() {
             <BrandLogo size={28} />
             <h1 className="mt-2 flex items-center gap-2 text-title font-semibold leading-tight sm:text-headline">
               <LifeBuoy aria-hidden="true" size={28} />
-              {t('support:ticketsTitle')}
+              {t(team ? 'support:inboxTitle' : 'support:ticketsTitle')}
             </h1>
             <p className="mt-2 text-body leading-relaxed text-map-muted">
-              {t('support:ticketsSubtitle')}
+              {t(team ? 'support:inboxSubtitle' : 'support:ticketsSubtitle')}
             </p>
           </div>
           <div className="flex gap-2">
@@ -227,12 +178,24 @@ export function SupportTicketsPage() {
               />
               {t('support:refresh')}
             </button>
-            <Link to="/support" className={primaryButtonClass}>
-              <Plus aria-hidden="true" size={18} />
-              {t('support:newTicket')}
-            </Link>
+            {team ? null : (
+              <Link to="/support" className={primaryButtonClass}>
+                <Plus aria-hidden="true" size={18} />
+                {t('support:newTicket')}
+              </Link>
+            )}
           </div>
         </header>
+
+        {isAdmin ? (
+          <Link
+            to={team ? '/support/tickets' : '/support/inbox'}
+            className={`${secondaryButtonClass} mt-4`}
+          >
+            <Inbox aria-hidden="true" size={18} />
+            {t(team ? 'support:ticketsTitle' : 'support:inboxTitle')}
+          </Link>
+        ) : null}
 
         {ticketsQuery.error ? (
           <div
@@ -263,24 +226,32 @@ export function SupportTicketsPage() {
               className="mx-auto text-mercedes-accent"
             />
             <h2 className="mt-4 text-title font-semibold">
-              {t('support:emptyTitle')}
+              {t(team ? 'support:inboxEmptyTitle' : 'support:emptyTitle')}
             </h2>
             <p className="mt-2 text-base leading-relaxed text-map-muted">
-              {t('support:emptyBody')}
+              {t(team ? 'support:inboxEmptyBody' : 'support:emptyBody')}
             </p>
-            <Link to="/support" className={`${primaryButtonClass} mt-5`}>
-              <FileUp aria-hidden="true" size={18} />
-              {t('support:createTicket')}
-            </Link>
+            {team ? null : (
+              <Link to="/support" className={`${primaryButtonClass} mt-5`}>
+                <FileUp aria-hidden="true" size={18} />
+                {t('support:createTicket')}
+              </Link>
+            )}
           </div>
         ) : (
           <div className="mt-6 grid gap-4">
             {tickets.map((ticket) => (
-              <TicketCard
+              <ConversationRow
                 key={ticket.id}
-                ticket={ticket}
-                highlighted={ticket.id === highlightedId}
-                attachmentUrl={attachmentUrls[ticket.id] ?? null}
+                conversation={ticket}
+                team={team}
+                open={ticket.id === openId}
+                onToggle={() =>
+                  setSearchParams(
+                    ticket.id === openId ? {} : { ticket: ticket.id },
+                    { replace: true },
+                  )
+                }
               />
             ))}
           </div>

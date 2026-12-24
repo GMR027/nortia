@@ -57,6 +57,45 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.nortia.app.AppScreen
 import com.nortia.app.NortiaViewModel
+import com.nortia.app.acceptLegalDocuments
+import com.nortia.app.checkVersionsAndAnnouncements
+import com.nortia.app.clearAccountFeedback
+import com.nortia.app.clearAmbientMapCache
+import com.nortia.app.clearPendingQueue
+import com.nortia.app.closeLegal
+import com.nortia.app.deleteAccount
+import com.nortia.app.exportAccountData
+import com.nortia.app.go
+import com.nortia.app.loadLegal
+import com.nortia.app.loadStorageInfo
+import com.nortia.app.markLatestVersionSeen
+import com.nortia.app.markVersionSeen
+import com.nortia.app.openLegal
+import com.nortia.app.openUpdateDialog
+import com.nortia.app.removeCustomMarker
+import com.nortia.app.saveCustomMarker
+import com.nortia.app.saveVehicleProfile
+import com.nortia.app.setA11yHighContrast
+import com.nortia.app.setA11yReduceMotion
+import com.nortia.app.setA11yTextLarge
+import com.nortia.app.setJunctionDistance
+import com.nortia.app.setJunctionDuration
+import com.nortia.app.setJunctionMode
+import com.nortia.app.setJunctionTrigger
+import com.nortia.app.setMap3DImmersive
+import com.nortia.app.setMapMarkerSize
+import com.nortia.app.setMarkerAnchor
+import com.nortia.app.setMarkerPreset
+import com.nortia.app.setMarkerRotation
+import com.nortia.app.setMarkerScale
+import com.nortia.app.setTtsEngine
+import com.nortia.app.setVoiceLocale
+import com.nortia.app.setVoiceRate
+import com.nortia.app.setVoiceVolume
+import com.nortia.app.showMessage
+import com.nortia.app.syncPendingNow
+import com.nortia.app.toggle3D
+import com.nortia.app.data.JunctionSettings
 import com.nortia.app.data.AppConfig
 import com.nortia.app.data.MarkerAssets
 import com.nortia.app.data.MarkerSizing
@@ -161,7 +200,7 @@ fun SettingsManeuverScreen(vm: NortiaViewModel) {
                         value = distance,
                         onValueChange = { distance = it },
                         onValueChangeFinished = { vm.setJunctionDistance(distance.roundToInt()) },
-                        valueRange = 50f..800f,
+                        valueRange = JunctionSettings.MIN_DISTANCE_M.toFloat()..JunctionSettings.MAX_DISTANCE_M.toFloat(),
                         steps = 14,
                     )
                     Text(tr("Duración en pantalla"), style = MaterialTheme.typography.labelLarge)
@@ -965,9 +1004,9 @@ fun SettingsAboutScreen(vm: NortiaViewModel) {
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { context.openExternal("mailto:soporte@nortia.local") },
+                        onClick = { vm.go(AppScreen.Support()) },
                         shape = RoundedCornerShape(12.dp),
-                    ) { Text(tr("soporte@nortia.local")) }
+                    ) { Text(tr("Escribir a soporte")) }
                     Spacer(Modifier.height(8.dp))
                     Text(tr("Mapas, POIs y búsqueda con datos abiertos de OpenStreetMap y OpenFreeMap. Relieve con Mapzen/AWS Terrain Tiles. Ruteo con Valhalla."),
                         style = MaterialTheme.typography.bodySmall,

@@ -116,6 +116,7 @@ const SECTIONS: Array<[string, string]> = [
   ['Mapa', 'Mapa'],
   ['Voz', 'Ajustes · Voz'],
   ['Sin conexión', 'Mapas sin conexión'],
+  ['Rutas sin conexión', 'Rutas sin conexión'],
   ['Almacenamiento', 'Almacenamiento'],
   ['Rendimiento', 'Rendimiento'],
   ['Accesibilidad', 'Accesibilidad'],
@@ -145,13 +146,16 @@ test('ajustes: shell, todas las secciones y menú móvil', async ({ page }) => {
       name: 'Secciones de ajustes',
     })
     await expect(sidebar).toBeVisible()
-    await expect(sidebar.getByRole('link')).toHaveCount(SECTIONS.length + 3)
+    await expect(sidebar.getByRole('link')).toHaveCount(SECTIONS.length + 4)
     await expect(
       sidebar.getByRole('link', { name: 'Soporte', exact: true }),
     ).toHaveAttribute('href', '/support')
     await expect(
       sidebar.getByRole('link', { name: 'Mis lugares', exact: true }),
     ).toHaveAttribute('href', '/places')
+    await expect(
+      sidebar.getByRole('link', { name: 'Mis marcadores', exact: true }),
+    ).toHaveAttribute('href', '/places/markers')
     await expect(
       sidebar.getByRole('link', { name: 'Recorridos', exact: true }),
     ).toHaveAttribute('href', '/tracks')
@@ -170,9 +174,6 @@ test('ajustes: shell, todas las secciones y menú móvil', async ({ page }) => {
       'href',
       '/whats-new',
     )
-    await expect(
-      page.getByRole('link', { name: 'soporte@nortia.local' }),
-    ).toHaveAttribute('href', 'mailto:soporte@nortia.local')
     await expect(
       page.getByRole('link', { name: /Abrir soporte/ }),
     ).toHaveAttribute('href', '/support')

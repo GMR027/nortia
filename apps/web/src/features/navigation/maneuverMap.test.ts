@@ -73,6 +73,38 @@ describe('motor de mapa de maniobra', () => {
     expect(geometry!.approachBearing).toBeCloseTo(0, 3)
   })
 
+  it('encuadra el giro aunque la siguiente maniobra esté a kilómetros', () => {
+    const route: NavigationRoute = {
+      ...routeFixture(),
+      coordinates: [
+        [-105.08, 40.16],
+        [-105.08, 40.1645],
+        [-105.005, 40.1645],
+      ],
+      cumulative: [0, 500, 6900],
+      totalDistance: 6900,
+    }
+    const at = (type: number, endDistance: number) => {
+      const candidate = candidateFixture()
+      return buildManeuverSceneGeometry(
+        {
+          ...candidate,
+          maneuver: { ...candidate.maneuver!, type, beginDistance: 500, endDistance },
+        },
+        route,
+      )!
+    }
+
+    const turn = at(10, 6900)
+    expect(turn.route.at(-1)!.distance).toBeLessThanOrEqual(625)
+    const camera = fitManeuverCamera(turn, 1000, 708)
+    expect(camera.zoom).toBeGreaterThan(16.5)
+    expect(camera.center[0]).toBeCloseTo(-105.08, 2)
+
+    // La glorieta conserva su recorrido hasta la salida.
+    expect(at(26, 590).route.at(-1)!.distance).toBeCloseTo(715, 0)
+  })
+
   it('calcula una cámara route-up con zoom urbano y el giro en el encuadre', () => {
     const route = routeFixture()
     const geometry = buildManeuverSceneGeometry(candidateFixture(), route)!

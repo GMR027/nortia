@@ -8,9 +8,9 @@ object AppConfig {
     const val SUPABASE_URL = BuildConfig.SUPABASE_URL
     const val VALHALLA_URL = BuildConfig.VALHALLA_URL
     const val SUPABASE_ANON_KEY = BuildConfig.SUPABASE_ANON_KEY
-    const val NOMINATIM_URL = "https://nominatim.openstreetmap.org"
+    const val NOMINATIM_URL = BuildConfig.NOMINATIM_URL
     const val OVERPASS_ENDPOINT = "https://overpass-api.de/api/interpreter"
-    const val OVERPASS_FALLBACK = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+    const val OVERPASS_FALLBACK = "https://overpass.private.coffee/api/interpreter"
     const val PHOTO_BUCKET = "place-photos"
     const val INITIAL_LAT = 24.1426
     const val INITIAL_LNG = -110.3128

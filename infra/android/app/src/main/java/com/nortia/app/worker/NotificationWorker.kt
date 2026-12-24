@@ -37,16 +37,8 @@ class NotificationWorker(
         val store = SessionStore(applicationContext)
         AppLocale.current = store.language
         if (!store.notificationsEnabled) return Result.success()
-        var session = store.loadSession() ?: return Result.success()
+        val session = store.loadSession() ?: return Result.success()
         return try {
-            try {
-                val refreshed = ApiClient.refreshSession(session)
-                if (refreshed != null) {
-                    store.saveSession(refreshed)
-                    session = refreshed
-                }
-            } catch (_: Exception) {
-            }
             val items = ApiClient.fetchNotifications(session.accessToken, session.userId)
             val unread = items.filter { it.readAt == null }
             val last = store.lastNotifiedAt
@@ -92,11 +84,12 @@ class NotificationWorker(
         } else {
             Intent(applicationContext, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                if (item.type == "support") putExtra(EXTRA_SUPPORT_LINK, item.linkUrl)
             }
         }
         val pending = PendingIntent.getActivity(
             applicationContext,
-            title.hashCode(),
+            item.id.hashCode(),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -110,7 +103,7 @@ class NotificationWorker(
             .setColor(0xFFF2C200.toInt())
             .build()
         try {
-            NotificationManagerCompat.from(applicationContext).notify(title.hashCode(), notification)
+            NotificationManagerCompat.from(applicationContext).notify(item.id.hashCode(), notification)
             if (isUpdater && item.versionCode != null) {
                 store.lastNotifiedUpdateCode = item.versionCode
             }
@@ -120,6 +113,7 @@ class NotificationWorker(
 
     companion object {
         const val CHANNEL_ID = "nortia_notifications"
+        const val EXTRA_SUPPORT_LINK = "nortia_support_link"
 
         fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

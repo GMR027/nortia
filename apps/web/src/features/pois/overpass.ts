@@ -7,14 +7,15 @@ const configuredEndpoint = import.meta.env.VITE_OVERPASS_URL?.trim()
  * probamos la siguiente. En simple: son las oficinas que responden con los
  * lugares de OpenStreetMap.
  *
- * VK Maps suele ser la más disponible; la instancia principal de FOSSGIS y
- * Kumi quedan como respaldo. Se puede cambiar con VITE_OVERPASS_URL.
+ * Reciben la zona del mapa que se está mirando, así que solo usamos la
+ * instancia principal de FOSSGIS y una europea de respaldo. Se puede cambiar
+ * con VITE_OVERPASS_URL.
  */
 export const OVERPASS_ENDPOINTS = configuredEndpoint
   ? [configuredEndpoint]
   : [
-      'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
       'https://overpass-api.de/api/interpreter',
+      'https://overpass.private.coffee/api/interpreter',
     ]
 
 export class POIRequestError extends Error {

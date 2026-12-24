@@ -1,0 +1,87 @@
+{{- if .Values.nominatim.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nortia-nominatim-data
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: {{ .Values.nominatim.size }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nominatim
+  labels:
+    app: nominatim
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: nominatim
+  template:
+    metadata:
+      labels:
+        app: nominatim
+    spec:
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      containers:
+        - name: nominatim
+          image: {{ .Values.nominatim.image }}
+          env:
+            - name: PBF_URL
+              value: {{ .Values.nominatim.pbfUrl | quote }}
+            - name: NOMINATIM_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nortia-secrets
+                  key: POSTGRES_PASSWORD
+          ports:
+            - name: http
+              containerPort: 8080
+          # La primera importación puede tardar horas.
+          startupProbe:
+            httpGet:
+              path: /status
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 720
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: 8080
+            periodSeconds: 15
+            timeoutSeconds: 5
+          resources: {{ toYaml .Values.nominatim.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/16/main
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: nortia-nominatim-data
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nominatim
+spec:
+  selector:
+    app: nominatim
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+{{- end }}

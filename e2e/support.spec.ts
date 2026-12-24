@@ -102,9 +102,9 @@ test('soporte: adjunto, ticket visible en admin, respuesta y aviso al resolver',
       buffer: Buffer.from('captura de prueba'),
     })
     await expect(page.getByText('captura.txt')).toBeVisible()
-    await page.getByRole('button', { name: 'Enviar ticket' }).click()
+    await page.getByRole('button', { name: 'Enviar mensaje' }).click()
 
-    await expect(page.getByRole('heading', { name: 'Ticket enviado' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Mensaje enviado' })).toBeVisible({
       timeout: 30_000,
     })
     const created = await serviceJson<
@@ -146,9 +146,9 @@ test('soporte: adjunto, ticket visible en admin, respuesta y aviso al resolver',
     const dialog = adminPage.getByRole('dialog')
     await expect(dialog.getByText('captura.txt')).toBeVisible()
     await dialog.getByLabel('Respuesta al usuario').fill(reply)
-    await dialog.getByRole('button', { name: 'Guardar respuesta' }).click()
+    await dialog.getByRole('button', { name: 'Enviar respuesta' }).click()
     await expect(
-      adminPage.getByText('Respuesta guardada; el ticket está en curso.'),
+      adminPage.getByText('Respuesta enviada; el ticket está en curso.'),
     ).toBeVisible()
 
     await dialog.getByLabel('Estado').selectOption('resolved')
@@ -157,12 +157,14 @@ test('soporte: adjunto, ticket visible en admin, respuesta y aviso al resolver',
 
     await page.reload()
     await expect(page).toHaveURL(/\/support$/)
-    await expect(page.getByText('Ticket enviado')).toHaveCount(0)
+    await expect(page.getByText('Mensaje enviado')).toHaveCount(0)
     await page.goto(`${WEB_URL}/support/tickets`)
     await expect(page.getByText(subject)).toBeVisible()
     await expect(page.getByText('Resuelto')).toBeVisible()
-    await expect(page.getByText('Respuesta del equipo')).toBeVisible()
-    await expect(page.getByText(reply)).toBeVisible()
+    await page.getByRole('button', { name: new RegExp(subject) }).click()
+    const thread = page.getByRole('list', { name: 'Conversación' })
+    await expect(thread.getByText(message)).toBeVisible()
+    await expect(thread.getByText(reply)).toBeVisible()
     await expect(page.getByText('captura.txt')).toBeVisible()
 
     const notifications = await serviceJson<
@@ -191,6 +193,67 @@ test('soporte: adjunto, ticket visible en admin, respuesta y aviso al resolver',
         // Limpieza best-effort.
       }
     }
+    if (userId) await deleteUser(userId)
+    if (adminId) await deleteUser(adminId)
+  }
+})
+
+test('soporte: el admin recibe y contesta mensajes dentro de la app', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(180_000)
+  const stamp = Date.now()
+  const subject = `Duda con las rutas ${stamp}`
+  let userId: string | null = null
+  let adminId: string | null = null
+  const adminContext = await browser.newContext()
+
+  try {
+    const userEmail = `chat-user-${stamp}@nortia.local`
+    const adminEmail = `chat-admin-${stamp}@nortia.local`
+    userId = await createConfirmedUser(userEmail, PASSWORD)
+    adminId = await createConfirmedUser(adminEmail, PASSWORD)
+    await promoteAdmin(adminId, 'admin')
+
+    await loginWeb(page, userEmail)
+    await page.goto(`${WEB_URL}/support`)
+    await page.getByLabel('Asunto').fill(subject)
+    await page.getByLabel('Mensaje').fill('¿Puedo evitar los peajes?')
+    await page.getByRole('button', { name: 'Enviar mensaje' }).click()
+    await expect(
+      page.getByRole('heading', { name: 'Mensaje enviado' }),
+    ).toBeVisible({ timeout: 30_000 })
+
+    // Una cuenta normal no entra en la bandeja del equipo.
+    await page.goto(`${WEB_URL}/support/inbox`)
+    await expect(page).toHaveURL(/\/support\/tickets$/)
+    await page.getByRole('button', { name: new RegExp(subject) }).click()
+    const userThread = page.getByRole('list', { name: 'Conversación' })
+    await expect(userThread.getByText('¿Puedo evitar los peajes?')).toBeVisible()
+
+    const adminPage = await adminContext.newPage()
+    await loginWeb(adminPage, adminEmail)
+    await adminPage.goto(`${WEB_URL}/support/inbox`)
+    const row = adminPage.getByRole('button', { name: new RegExp(subject) })
+    await expect(row).toContainText('Nuevo')
+    await row.click()
+    const adminThread = adminPage.getByRole('list', { name: 'Conversación' })
+    await expect(adminThread.getByText('¿Puedo evitar los peajes?')).toBeVisible()
+    await adminPage.getByLabel('Escribe un mensaje').fill('Sí, en las opciones de ruta.')
+    await adminPage.getByRole('button', { name: 'Enviar', exact: true }).click()
+    await expect(adminThread.getByText('Sí, en las opciones de ruta.')).toBeVisible()
+
+    // Llega sin recargar. El margen es menor que la consulta de respaldo (30 s).
+    await expect(userThread.getByText('Sí, en las opciones de ruta.')).toBeVisible({
+      timeout: 12_000,
+    })
+    await page.getByLabel('Escribe un mensaje').fill('¡Gracias!')
+    await page.getByRole('button', { name: 'Enviar', exact: true }).click()
+    await expect(adminThread.getByText('¡Gracias!')).toBeVisible({ timeout: 12_000 })
+  } finally {
+    await adminContext.close()
+    if (userId) await safeServiceDelete(`support_tickets?user_id=eq.${userId}`)
     if (userId) await deleteUser(userId)
     if (adminId) await deleteUser(adminId)
   }

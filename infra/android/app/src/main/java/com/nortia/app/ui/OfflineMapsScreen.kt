@@ -37,6 +37,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nortia.app.AppScreen
 import com.nortia.app.NortiaViewModel
+import com.nortia.app.deleteAllOfflineDownloads
+import com.nortia.app.deleteOfflineDownload
+import com.nortia.app.downloadCurrentArea
+import com.nortia.app.go
+import com.nortia.app.loadOfflineRegions
+import com.nortia.app.pauseOfflineDownload
+import com.nortia.app.resumeOfflineDownload
+import com.nortia.app.startOfflineDownload
 import com.nortia.app.data.LocalOfflineRegion
 import com.nortia.app.data.OfflineMapsManager
 import com.nortia.app.data.OfflineRegion
