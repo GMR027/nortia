@@ -17,6 +17,10 @@ jobs:
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Valores de relleno: estas pruebas no llaman a ningún servidor.
+      VITE_SUPABASE_URL: http://localhost:59999
+      VITE_SUPABASE_ANON_KEY: sin-servidor
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

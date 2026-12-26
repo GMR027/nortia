@@ -332,6 +332,39 @@ async function checkExportPurge() {
 }
 
 // Los informes de errores entran sin sesión, pero solo los lee administración.
+/**
+ * Funciones que puede llamar cualquiera, sin cuenta. Una instalación nueva no
+ * debe abrir ninguna más: si añades una pública a propósito, apúntala aquí.
+ */
+function checkPublicFunctions() {
+  const expected = [
+    'is_admin',
+    'mfa_satisfied',
+    'report_client_error',
+    'set_offline_region_bbox',
+    'set_updated_at',
+  ]
+  // Las de tipo trigger con permiso general no se pueden llamar por la API.
+  const sql = `select distinct p.proname from pg_proc p
+    where p.pronamespace = 'public'::regnamespace
+      and has_function_privilege('anon', p.oid, 'execute')
+      and p.proname not in ('protect_profile_ban', 'protect_profile_premium')
+      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+    order by 1`
+  const open = execFileSync(
+    'docker',
+    ['exec', '-i', 'nortia-db', 'psql', '-U', 'postgres', '-d', 'postgres', '-Atc', sql],
+    { encoding: 'utf8' },
+  )
+    .trim()
+    .split('\n')
+  const extra = open.filter((name) => !expected.includes(name))
+  assert(
+    extra.length === 0,
+    `Sin cuenta solo se pueden llamar las funciones previstas${extra.length ? ` (sobran: ${extra.join(', ')})` : ''}`,
+  )
+}
+
 async function checkClientErrors(admin, member) {
   const version = `rls-${randomUUID().slice(0, 8)}`
   const report = (body, token = ANON) =>
@@ -3247,6 +3280,7 @@ async function run() {
   await checkRegisterPassword()
   await checkExportPurge()
   await checkClientErrors(admin, c)
+  checkPublicFunctions()
 
   console.log('')
   console.log(`🎉 ${passed} comprobaciones pasaron.`)

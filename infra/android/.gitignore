@@ -3,5 +3,4 @@ build/
 app/build/
 local.properties
 app/src/main/res/raw/nortia_ca.pem
-app/src/main/res/mipmap-*/
 dist/
