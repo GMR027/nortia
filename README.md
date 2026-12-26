@@ -552,7 +552,7 @@ pnpm db:check
 | `0051_support_chat.sql` | Conversaciones de soporte, avisos al equipo, lectura y bandeja; se incluyen en la exportación de datos. |
 | `0052_legal_support_contact.sql` | Textos legales 1.1: el contacto pasa a ser el soporte de la app. |
 | `0053_client_errors.sql` | Errores de las apps agrupados por huella, con tope por hora, lectura solo para administración y borrado a los 90 días. |
-| `0054_privacy_error_reports_draft.sql` | Borrador **inactivo** de privacidad 1.2 con los informes de errores. Al activarlo en el panel, todas las cuentas deben aceptarlo de nuevo. |
+| `0054_privacy_error_reports_draft.sql` | Privacidad 1.2 con los informes de errores. Se instala **inactiva** y se activa en el panel (**Contenido → Legal**); todas las cuentas deben aceptarla de nuevo. En producción está activa desde el 25 de diciembre de 2026. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
