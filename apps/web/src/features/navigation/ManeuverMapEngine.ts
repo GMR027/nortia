@@ -2,7 +2,10 @@ import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl'
 import { MAPLIBRE_WORKER_URL } from '../map/maplibreWorker'
 import {
   buildProjectedManeuverScene,
+  captureFitsFrame,
   fitManeuverCamera,
+  maneuverCaptureKey,
+  maneuverContentKey,
   type ManeuverCapture,
   type ManeuverCaptureRequest,
 } from './maneuverMap'
@@ -14,7 +17,7 @@ const MAX_RENDER_SIDE = 1000
 const PIXEL_RATIO = 2
 const STYLE_TIMEOUT_MS = 8000
 const TILE_TIMEOUT_MS = 7000
-const MAX_CACHE_ENTRIES = 6
+const MAX_CACHE_ENTRIES = 8
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -53,18 +56,26 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
 export class ManeuverMapEngine {
   private host: HTMLDivElement | null = null
   private map: MapLibreMap | null = null
-  private online: boolean | null = null
+  private styleKey = ''
   private chain: Promise<unknown> = Promise.resolve()
   private cache = new Map<string, ManeuverCapture>()
+  private prefetchJob: {
+    request: ManeuverCaptureRequest
+    controller: AbortController
+    promise: Promise<ManeuverCapture | null>
+    /** La vista visible la está esperando: ya no se puede cancelar. */
+    adopted: boolean
+  } | null = null
   private destroyed = false
 
   private async ensureMap(
-    online: boolean,
+    { online, night }: Pick<ManeuverCaptureRequest, 'online' | 'night'>,
     width: number,
     height: number,
     signal: AbortSignal,
   ): Promise<MapLibreMap | null> {
     if (this.destroyed || signal.aborted) return null
+    const styleKey = `${online ? 'online' : 'offline'}:${night ? 'night' : 'day'}`
 
     if (!this.host) {
       const host = document.createElement('div')
@@ -84,8 +95,8 @@ export class ManeuverMapEngine {
     this.host.style.height = `${height}px`
 
     if (!this.map) {
-      const style = buildManeuverStyle(online)
-      this.online = online
+      const style = buildManeuverStyle(online, night)
+      this.styleKey = styleKey
       const map = new MapLibreMap({
         container: this.host,
         style,
@@ -110,9 +121,9 @@ export class ManeuverMapEngine {
       this.map = map
     } else {
       this.map.resize()
-      if (this.online !== online) {
-        const style = buildManeuverStyle(online)
-        this.online = online
+      if (this.styleKey !== styleKey) {
+        const style = buildManeuverStyle(online, night)
+        this.styleKey = styleKey
         this.map.setStyle(style, { diff: false })
       }
     }
@@ -132,6 +143,7 @@ export class ManeuverMapEngine {
   private async runCapture(
     request: ManeuverCaptureRequest,
     signal: AbortSignal,
+    requireComplete: boolean,
   ): Promise<ManeuverCapture | null> {
     if (this.destroyed || signal.aborted) return null
 
@@ -143,7 +155,7 @@ export class ManeuverMapEngine {
     const viewHeight = Math.max(140, Math.round(request.height * scale))
 
     const map = await this.ensureMap(
-      request.online,
+      request,
       viewWidth,
       viewHeight,
       signal,
@@ -167,12 +179,14 @@ export class ManeuverMapEngine {
       return null
     }
 
-    await waitUntil(
+    const tilesReady = await waitUntil(
       () => map.loaded() && map.areTilesLoaded(),
       signal,
       TILE_TIMEOUT_MS,
     )
     if (signal.aborted || !map.isStyleLoaded()) return null
+    // Una precarga a medias no se guarda: la vista visible la volverá a pedir.
+    if (requireComplete && !tilesReady) return null
 
     // Aseguramos que el último frame con la cámara nueva esté pintado.
     map.triggerRepaint()
@@ -198,36 +212,53 @@ export class ManeuverMapEngine {
     const imageUrl = URL.createObjectURL(blob)
     return {
       key: request.key,
+      contentKey: maneuverContentKey(request),
+      frame: { width: request.width, height: request.height },
       renderer: 'map',
       imageUrl,
       ...projected,
     }
   }
 
-  peek(key: string): ManeuverCapture | null {
-    return this.cache.get(key) ?? null
+  /** Captura lista para este contenido y un recuadro igual o parecido. */
+  find(request: Omit<ManeuverCaptureRequest, 'key'>): ManeuverCapture | null {
+    const contentKey = maneuverContentKey(request)
+    const cached =
+      this.cache.get(maneuverCaptureKey(request)) ??
+      [...this.cache.values()].find(
+        (capture) =>
+          capture.contentKey === contentKey &&
+          captureFitsFrame(capture.frame, request),
+      )
+    if (!cached) return null
+    // Se reinserta para que lo último usado sea lo último en salir.
+    this.cache.delete(cached.key)
+    this.cache.set(cached.key, cached)
+    return cached
   }
 
-  capture(
+  private store(capture: ManeuverCapture): void {
+    this.cache.set(capture.key, capture)
+    while (this.cache.size > MAX_CACHE_ENTRIES) {
+      const oldest = this.cache.entries().next().value
+      if (!oldest) return
+      this.cache.delete(oldest[0])
+      URL.revokeObjectURL(oldest[1].imageUrl)
+    }
+  }
+
+  private enqueue(
     request: ManeuverCaptureRequest,
     signal: AbortSignal,
+    requireComplete = false,
   ): Promise<ManeuverCapture | null> {
-    if (this.destroyed) return Promise.resolve(null)
-    const cached = this.cache.get(request.key)
-    if (cached) return Promise.resolve(cached)
-
-    const run = () =>
-      this.runCapture(request, signal).then((capture) => {
-        if (capture) {
-          this.cache.set(request.key, capture)
-          if (this.cache.size > MAX_CACHE_ENTRIES) {
-            const oldest = this.cache.keys().next().value
-            if (oldest) this.cache.delete(oldest)
-          }
-        }
-        return capture
-      })
-
+    const run = async () => {
+      const cached = this.find(request)
+      if (cached) return cached
+      const capture = await this.runCapture(request, signal, requireComplete)
+      if (capture) this.store(capture)
+      return capture
+    }
     const job = this.chain.then(run, run)
     this.chain = job.then(
       () => undefined,
@@ -236,9 +267,62 @@ export class ManeuverMapEngine {
     return job
   }
 
+  /** Captura para la vista visible: se adelanta a cualquier precarga. */
+  async capture(
+    request: ManeuverCaptureRequest,
+    signal: AbortSignal,
+  ): Promise<ManeuverCapture | null> {
+    if (this.destroyed) return null
+    const cached = this.find(request)
+    if (cached) return cached
+
+    const pending = this.prefetchJob
+    if (pending && this.covers(pending.request, request)) {
+      pending.adopted = true
+      const capture = await pending.promise.catch(() => null)
+      if (capture || signal.aborted) return capture
+    } else {
+      this.cancelPrefetch()
+    }
+    return this.enqueue(request, signal)
+  }
+
+  private covers(
+    pending: ManeuverCaptureRequest,
+    request: ManeuverCaptureRequest,
+  ): boolean {
+    return (
+      maneuverContentKey(pending) === maneuverContentKey(request) &&
+      captureFitsFrame(pending, request)
+    )
+  }
+
+  /** Prepara una captura antes de que haga falta. Solo hay una en curso. */
+  prefetch(request: ManeuverCaptureRequest): void {
+    if (this.destroyed || this.find(request)) return
+    if (this.prefetchJob && this.covers(this.prefetchJob.request, request)) return
+    this.cancelPrefetch()
+
+    const controller = new AbortController()
+    const promise = this.enqueue(request, controller.signal, true)
+    const job = { request, controller, promise, adopted: false }
+    this.prefetchJob = job
+    const clear = () => {
+      if (this.prefetchJob === job) this.prefetchJob = null
+    }
+    promise.then(clear, clear)
+  }
+
+  cancelPrefetch(): void {
+    if (!this.prefetchJob?.adopted) this.prefetchJob?.controller.abort()
+    this.prefetchJob = null
+  }
+
   destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
+    this.prefetchJob?.controller.abort()
+    this.prefetchJob = null
     for (const capture of this.cache.values()) {
       URL.revokeObjectURL(capture.imageUrl)
     }
@@ -259,14 +343,18 @@ let sharedConsumers = 0
 let sharedDisposeTimer: number | null = null
 
 /** Una sola captura oculta se comparte entre navegación y vista previa. */
-export function acquireManeuverMapEngine(): ManeuverMapEngine {
+export function getManeuverMapEngine(): ManeuverMapEngine {
+  if (!sharedEngine) sharedEngine = new ManeuverMapEngine()
+  return sharedEngine
+}
+
+/** Mantiene vivo el motor mientras un componente lo usa (desde un efecto). */
+export function acquireManeuverMapEngine(): void {
   if (sharedDisposeTimer !== null) {
     window.clearTimeout(sharedDisposeTimer)
     sharedDisposeTimer = null
   }
   sharedConsumers += 1
-  if (!sharedEngine) sharedEngine = new ManeuverMapEngine()
-  return sharedEngine
 }
 
 /** Libera el motor compartido; se destruye si nadie lo usa en 30 s. */

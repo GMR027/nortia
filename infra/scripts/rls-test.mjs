@@ -331,6 +331,87 @@ async function checkExportPurge() {
   )
 }
 
+// Los informes de errores entran sin sesión, pero solo los lee administración.
+async function checkClientErrors(admin, member) {
+  const version = `rls-${randomUUID().slice(0, 8)}`
+  const report = (body, token = ANON) =>
+    api('/rest/v1/rpc/report_client_error', {
+      method: 'POST',
+      token,
+      key: ANON,
+      body: { p_app: 'web', p_version: version, p_stack: `Error: ${body.p_message}\nat a\nat b`, ...body },
+    })
+  const list = (token) =>
+    api(
+      `/rest/v1/client_errors?select=id,message,occurrences,resolved_at&version=eq.${version}&order=first_seen_at`,
+      { token, key: token === SERVICE ? SERVICE : ANON },
+    )
+
+  try {
+    const first = await report({ p_message: 'Falla en el índice 5' })
+    assert(first.ok, 'Un invitado puede informar de un error')
+    await report({ p_message: 'Falla en el índice 7' })
+    await report({ p_message: 'Otra falla distinta' })
+    await report({ p_message: '' })
+    await report({ p_message: 'App desconocida', p_app: 'otra' })
+
+    const rows = await list(admin.token)
+    assert(
+      rows.ok && rows.data?.length === 2 && rows.data[0].occurrences === 2,
+      'Los errores iguales se agrupan y los inválidos se descartan',
+    )
+
+    const guest = await list(ANON)
+    assert(!guest.ok || guest.data?.length === 0, 'Un invitado no lee errores')
+    const other = await list(member.token)
+    assert(!other.ok || other.data?.length === 0, 'Una cuenta normal no lee errores')
+
+    const direct = await api('/rest/v1/client_errors', {
+      method: 'POST',
+      token: member.token,
+      key: ANON,
+      body: { fingerprint: version, app: 'web', version, message: 'x' },
+    })
+    assert(!direct.ok, 'Nadie escribe directamente en los errores')
+
+    const resolve = (token) =>
+      api('/rest/v1/rpc/resolve_client_error', {
+        method: 'POST',
+        token,
+        key: ANON,
+        body: { p_id: rows.data[0].id, p_resolved: true },
+      })
+    assert(!(await resolve(member.token)).ok, 'Una cuenta normal no resuelve errores')
+    assert((await resolve(admin.token)).ok, 'Administración resuelve un error')
+    await report({ p_message: 'Falla en el índice 9' })
+    const reopened = await list(admin.token)
+    assert(
+      reopened.data?.[0]?.resolved_at === null && reopened.data[0].occurrences === 3,
+      'Un error resuelto que vuelve a ocurrir se reabre',
+    )
+
+    await Promise.all(
+      Array.from({ length: 110 }, (_, index) =>
+        report({
+          p_message: `Inundación ${String.fromCharCode(97 + (index % 26))}${String.fromCharCode(97 + Math.floor(index / 26))}`,
+        }),
+      ),
+    )
+    const flooded = await list(admin.token)
+    assert(
+      flooded.ok && flooded.data.length > 2 && flooded.data.length <= 100,
+      'Hay un tope de errores distintos por hora',
+    )
+  } finally {
+    await api(`/rest/v1/client_errors?version=eq.${version}`, {
+      method: 'DELETE',
+      token: SERVICE,
+      key: SERVICE,
+      headers: { Prefer: 'return=minimal' },
+    })
+  }
+}
+
 async function insertRow(table, row, user) {
   const response = await api(`/rest/v1/${table}?select=id`, {
     method: 'POST',
@@ -3165,6 +3246,7 @@ async function run() {
   await checkSecondFactor()
   await checkRegisterPassword()
   await checkExportPurge()
+  await checkClientErrors(admin, c)
 
   console.log('')
   console.log(`🎉 ${passed} comprobaciones pasaron.`)

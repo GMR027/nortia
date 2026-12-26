@@ -65,6 +65,19 @@ export type AuditRow = {
   created_at: string
 }
 
+export type ClientErrorRow = {
+  id: string
+  app: 'web' | 'admin' | 'android'
+  version: string
+  message: string
+  stack: string
+  screen: string
+  occurrences: number
+  first_seen_at: string
+  last_seen_at: string
+  resolved_at: string | null
+}
+
 export type LegalDocumentType =
   | 'terms'
   | 'privacy'

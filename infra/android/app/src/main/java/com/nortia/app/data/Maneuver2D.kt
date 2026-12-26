@@ -13,6 +13,12 @@ import kotlin.math.sin
 
 enum class Maneuver2DKind { TURN, LANES, ROUNDABOUT, TUNNEL, BRIDGE }
 
+/**
+ * Etapas del acercamiento: cada una es una captura distinta del mapa. Ampliar
+ * una sola imagen dejaría borrosas las calles y sus nombres.
+ */
+enum class ManeuverStage { FAR, MID, NEAR }
+
 enum class Maneuver2DDirection(val wire: String) {
     LEFT("left"),
     SLIGHT_LEFT("slight-left"),
@@ -36,6 +42,7 @@ data class Maneuver2DCandidate(
     val beginDistance: Double,
     val endDistance: Double,
     val roundaboutExit: Int? = null,
+    val lanes: List<NavigationLane> = emptyList(),
 )
 
 data class Maneuver2DRoutePoint(
@@ -46,6 +53,9 @@ data class Maneuver2DRoutePoint(
 
 data class Maneuver2DGeometry(
     val id: String,
+    /** Maniobra a la que pertenece; sus etapas comparten este valor. */
+    val groupId: String,
+    val stage: ManeuverStage,
     val kind: Maneuver2DKind,
     val direction: Maneuver2DDirection,
     val route: List<Maneuver2DRoutePoint>,
@@ -87,10 +97,63 @@ object Maneuver2DEngine {
     private const val METERS_PER_DEGREE_LAT = 110_540.0
     private const val METERS_PER_DEGREE_LNG_EQUATOR = 111_320.0
     private const val WORLD_METERS = 40_075_016.686
-    private const val MIN_FIT_ZOOM = 15.6
+    /** Suficiente para 1 km de aproximación en un recuadro bajo de teléfono. */
+    private const val MIN_FIT_ZOOM = 13.0
     private const val MAX_FIT_ZOOM = 18.8
     private const val ROUNDABOUT_ENTER = 26
     private const val MAX_ROUNDABOUT_METERS = 300.0
+
+    private const val MID_STAGE_METERS = 260.0
+    private const val NEAR_STAGE_METERS = 90.0
+    /** Tramo mínimo que justifica una etapa propia; evita cambios inmediatos. */
+    private const val MID_STAGE_SLACK = 60.0
+    private const val NEAR_STAGE_SLACK = 40.0
+    /** Margen detrás del auto para que entre en la escena desde el primer metro. */
+    private const val APPROACH_MARGIN = 18.0
+    private const val MAX_APPROACH_METERS = 1_020.0
+    private const val MIN_PREFETCH_LEAD_METERS = 200.0
+    private const val PREFETCH_LEAD_SECONDS = 12.0
+
+    /**
+     * Etapa que toca según lo que falta. Con [previous] solo avanza: el ruido
+     * del GPS no hace que la escena se aleje y se acerque.
+     */
+    fun stageFor(distance: Double, leadMeters: Double, previous: ManeuverStage? = null): ManeuverStage {
+        val current = when {
+            distance <= NEAR_STAGE_METERS || leadMeters <= NEAR_STAGE_METERS + NEAR_STAGE_SLACK -> ManeuverStage.NEAR
+            distance <= MID_STAGE_METERS || leadMeters <= MID_STAGE_METERS + MID_STAGE_SLACK -> ManeuverStage.MID
+            else -> ManeuverStage.FAR
+        }
+        return if (previous != null && previous > current) previous else current
+    }
+
+    fun nextStage(stage: ManeuverStage): ManeuverStage? = ManeuverStage.entries.getOrNull(stage.ordinal + 1)
+
+    /** Metros de aproximación que encuadra cada etapa. */
+    fun stageApproachMeters(stage: ManeuverStage, leadMeters: Double): Double = when (stage) {
+        ManeuverStage.FAR -> min(MAX_APPROACH_METERS, leadMeters + APPROACH_MARGIN)
+        ManeuverStage.MID -> stageLimit(leadMeters, MID_STAGE_METERS, MID_STAGE_SLACK)
+        ManeuverStage.NEAR -> stageLimit(leadMeters, NEAR_STAGE_METERS, NEAR_STAGE_SLACK)
+    }
+
+    private fun stageLimit(leadMeters: Double, limit: Double, slack: Double): Double =
+        (if (leadMeters <= limit + slack) leadMeters else limit) + APPROACH_MARGIN
+
+    /** Metros extra con los que se empieza a preparar la escena. */
+    fun prefetchLeadMeters(speedMps: Double?): Double =
+        max(MIN_PREFETCH_LEAD_METERS, (speedMps ?: 0.0) * PREFETCH_LEAD_SECONDS)
+
+    /**
+     * Indica si una captura sirve para un recuadro de tamaño parecido. Se recorta
+     * como mucho un 10 %, menos que los márgenes que la cámara deja a la ruta.
+     */
+    fun captureFitsFrame(capturedWidth: Int, capturedHeight: Int, width: Int, height: Int): Boolean {
+        if (capturedWidth <= 0 || capturedHeight <= 0 || width <= 0 || height <= 0) return false
+        val scaleX = width.toDouble() / capturedWidth
+        val scaleY = height.toDouble() / capturedHeight
+        val cover = max(scaleX, scaleY)
+        return min(scaleX, scaleY) / cover >= 0.9 && cover in 0.8..1.2
+    }
 
     fun isComplexManeuver(type: Int): Boolean = type in COMPLEX_TYPES
 
@@ -141,19 +204,21 @@ object Maneuver2DEngine {
             beginDistance = maneuver.beginDistance,
             endDistance = maneuver.endDistance,
             roundaboutExit = maneuver.roundaboutExit,
+            lanes = maneuver.lanes,
         )
     }
 
     fun buildGeometry(
         candidate: Maneuver2DCandidate,
         route: NavigationRoute,
-        approachMeters: Double = 220.0,
+        stage: ManeuverStage = ManeuverStage.MID,
+        leadMeters: Double = 200.0,
     ): Maneuver2DGeometry? {
         if (route.coordinates.size < 2 || route.totalDistance <= 0.0) return null
         val total = route.totalDistance
         val begin = candidate.beginDistance.coerceIn(0.0, total)
         val end = maneuverActionEnd(candidate.type, begin, candidate.endDistance).coerceIn(0.0, total)
-        val safeApproach = approachMeters.coerceIn(60.0, 320.0)
+        val safeApproach = stageApproachMeters(stage, leadMeters).coerceIn(60.0, MAX_APPROACH_METERS)
         val exitMeters = (safeApproach * 0.58).coerceIn(55.0, 125.0)
         val sliceStart = max(0.0, begin - safeApproach)
         val sliceEnd = min(total, end + exitMeters)
@@ -170,6 +235,8 @@ object Maneuver2DEngine {
         ).joinToString(":")
         return Maneuver2DGeometry(
             id = id,
+            groupId = candidate.id,
+            stage = stage,
             kind = candidate.kind,
             direction = candidate.direction,
             route = points,

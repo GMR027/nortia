@@ -7,7 +7,6 @@
   "offlineUnavailable": "Ese mapa todavía no está descargado. Conéctate para descargarlo.",
   "permission": "Necesitamos tu permiso para continuar. Puedes cambiarlo en Ajustes.",
   "unknown": "No pudimos completar la acción. Inténtalo de nuevo.",
-
   "authInvalidCredentials": "No pudimos entrar. Revisa tu correo y contraseña.",
   "authEmailNotConfirmed": "Tu correo aún no está verificado. Revisa tu bandeja o reenvía el enlace.",
   "authEmailExists": "Ese correo ya tiene cuenta. Entra o recupera tu contraseña.",
@@ -20,5 +19,10 @@
   "authInvalidCode": "Ese código no es correcto. Revísalo e inténtalo otra vez.",
   "authCodeExpired": "El código ya venció. Pide uno nuevo para continuar.",
   "authBackupLocked": "Demasiados intentos con códigos de respaldo. Espera unos minutos o usa otro método.",
-  "authMfaUnavailable": "La protección en dos pasos no está disponible ahora. Inténtalo de nuevo en un momento."
+  "authMfaUnavailable": "La protección en dos pasos no está disponible ahora. Inténtalo de nuevo en un momento.",
+  "crashTitle": "Algo falló en esta pantalla",
+  "crashBody": "Tus datos guardados están a salvo. Puedes intentarlo de nuevo o volver al inicio.",
+  "crashRetry": "Reintentar",
+  "crashHomeMap": "Volver al mapa",
+  "crashHomePanel": "Volver al panel"
 }

@@ -146,8 +146,11 @@ recuperación de contraseña. No se envía nada a Internet.
    al usuario en 3D; si mueves el mapa, se desfija y aparece **Seguir**. La
    tarjeta superior muestra la próxima maniobra, la distancia y la vía actual;
    la barra inferior muestra la llegada, la distancia restante, la voz y
-   **Terminar**. La voz anuncia cada maniobra a 1 km, 300 m y ahora, y se puede
-   silenciar.
+   **Terminar**. La voz anuncia cada maniobra con una antelación que depende de
+   la velocidad, y se puede silenciar. Si la maniobra siguiente llega enseguida,
+   aparece debajo con **Luego**. En auto y camión se ve la velocidad y, cuando
+   el mapa lo conoce, el límite de la vía; al superarlo en más de 5 km/h el
+   indicador cambia de color. Sin dato no se estima ningún límite.
    Cada 10 s se comprueba el desvío; si te alejas más de 50 m, recalcula solo
    desde tu posición. El botón **Recalcular** sigue disponible. El GPS baja a
    una lectura cada 3 s en rectas para ahorrar batería.
@@ -160,8 +163,10 @@ recuperación de contraseña. No se envía nada a Internet.
    maniobras complejas o solo manualmente, ajustar la antelación entre 100 y
    1000 m y elegir si se queda hasta pasar la maniobra o se oculta a los 3 o 5
    segundos. En pantalla completa, **Ver mapa** muestra el mapa durante 3 s y
-   vuelve sola a la vista. Los carriles usan ámbar para el recomendado, gris
-   claro para los posibles y gris oscuro con **×** para los no válidos.
+   vuelve sola a la vista. La escena se acerca al cruce por
+   etapas y se oscurece con el estilo Noche. Si la ruta trae carriles, una
+   franja los muestra: ámbar el recomendado, con contorno los posibles y
+   atenuados los no válidos.
 
    **Marcador.** En **Ajustes → Marcador** elige flecha, auto, camioneta, moto,
    bici, camión, peatón o un PNG/WebP propio de hasta 512 KB con transparencia.
@@ -174,8 +179,8 @@ recuperación de contraseña. No se envía nada a Internet.
    ajusta volumen y velocidad, y prueba la voz antes de guardar. La primera vez
    hay que descargar el modelo de la voz elegida (unos **60 MB**); después se
    guarda en el dispositivo y funciona sin internet con la app abierta. Durante
-   la navegación se anuncian las maniobras a **1 km**, **300 m** y **ahora**,
-   con frases como “En 300 metros, gira a la derecha…”.
+   la navegación se anuncian las maniobras unos **60 s**, **20 s** y **4 s**
+   antes, con frases como “En 300 metros, gira a la derecha…”.
 
    **Mapas sin conexión.** En **Ajustes → Sin conexión** descarga zonas completas
    (La Paz, Los Cabos, Baja California Sur o un rectángulo dibujado por ti).
@@ -232,7 +237,15 @@ recuperación de contraseña. No se envía nada a Internet.
    ocultar. **Tickets** permite asignar, cambiar estado y responder al usuario.
    **Usuarios** también puede banear cuentas normales de forma temporal o
    permanente, con motivo. **Auditoría** muestra `admin_audit_log` con filtros
-   por acción, entidad y fecha.
+   por acción, entidad y fecha. **Errores** agrupa los fallos que informan la
+   web, el panel y Android, con filtros por app y versión, y permite marcarlos
+   como resueltos.
+
+   **Informes de errores.** Se guardan solo en la base de Nortia. No llevan
+   cuenta, ubicación ni búsquedas, y se apagan en **Ajustes → Privacidad**. Se
+   borran a los 90 días. Si una pantalla falla al dibujarse, la app ofrece
+   **Reintentar** y **Volver al mapa**; si falla la vista de maniobra, se oculta
+   y la navegación continúa.
 
    **Soporte por mensajes.** Sin correo: todo ocurre en la app. En `/support`
    escribes tu primer mensaje (asunto, categoría, hasta 2000 caracteres y un
@@ -538,6 +551,8 @@ pnpm db:check
 | `0050_mfa_storage.sql` | Segundo paso exigido también en los archivos privados. |
 | `0051_support_chat.sql` | Conversaciones de soporte, avisos al equipo, lectura y bandeja; se incluyen en la exportación de datos. |
 | `0052_legal_support_contact.sql` | Textos legales 1.1: el contacto pasa a ser el soporte de la app. |
+| `0053_client_errors.sql` | Errores de las apps agrupados por huella, con tope por hora, lectura solo para administración y borrado a los 90 días. |
+| `0054_privacy_error_reports_draft.sql` | Borrador **inactivo** de privacidad 1.2 con los informes de errores. Al activarlo en el panel, todas las cuentas deben aceptarlo de nuevo. |
 
 **`pnpm db:reset`** borra y reconstruye **solo** las tablas de Nortia. Conserva
 las cuentas de Auth, `storage`, `realtime` y las extensiones; vuelve a crear los
@@ -840,8 +855,8 @@ al mapa.
   escala dinámica en metros/kilómetros, bandera con distancia restante, reloj
   con ETA y duración, silenciar voz y **Terminar**.
 - Voz natural local con **Piper** o la voz del navegador, en el idioma de la
-  ruta. Avisa a **1 km**, **300 m** y **ahora**. Se puede silenciar y no envía
-  audio a ningún servidor.
+  ruta. La antelación de los avisos depende de la velocidad. Se puede silenciar
+  y no envía audio a ningún servidor.
 - GPS de alta precisión. Si el rumbo varía menos de **10°** durante **3
   muestras**, baja a una lectura cada **3 s**; vuelve a 1 Hz al detectar una
   curva. Se muestra el aviso de consumo alto de batería y un indicador de
@@ -858,8 +873,11 @@ al mapa.
   persona pulse **Ver vista de cruce**.
 - La vista dibuja una glorieta con salida resaltada, carriles recomendados,
   túneles y puentes, o un giro genérico. Los carriles vienen de `turn_lanes` de
-  Valhalla; si no hay datos, se muestra la dirección sugerida sin inventar
-  carriles.
+  Valhalla y se muestran en cualquier maniobra con dos o más; si no hay datos,
+  no se inventan.
+- La escena usa una captura del mapa por etapa (más de 260 m, 260–90 m y menos
+  de 90 m). La primera se prepara unos 12 s antes de abrir la vista y la
+  siguiente en cuanto se muestra la actual, para que el cambio sea inmediato.
 - Los túneles y puentes se detectan con una consulta local best-effort a
   `/trace_attributes` sobre la geometría de la ruta. Si falla, la navegación no
   se bloquea y la vista sigue funcionando para las maniobras.
@@ -898,9 +916,13 @@ al mapa.
   **Ajustes → Voz**. Cada modelo pesa unos **60 MB**; se muestra el tamaño y el
   progreso. Los ajustes `voice_locale`, `voice_volume` y `voice_rate` viven en
   `user_settings`.
-- `useNavigationVoice` compone prefijos traducidos y anuncia a **1 km**,
-  **300 m** y **ahora**. La voz elegida se usa según el idioma de la ruta; en
-  inglés se selecciona `en-US`.
+- `useNavigationVoice` compone prefijos traducidos y avisa **60 s** (entre 1 y
+  2 km), **20 s** (entre 60 y 600 m) y **4 s** (entre 15 y 120 m) antes. A pie no
+  se da el primero. Sin velocidad fiable usa 1 km, 300 m y 30 m. La voz elegida
+  se usa según el idioma de la ruta; en inglés se selecciona `en-US`.
+- El límite de velocidad sale de `trace_attributes` de Valhalla
+  (`edge.speed_limit`, datos de OpenStreetMap). Cubre bien las carreteras y poco
+  las calles urbanas. Sin conexión solo se muestra la velocidad.
 - Los mapas offline usan **Cache API** y un protocolo `nortia://` registrado con
   `addProtocol`. El estilo offline sustituye las fuentes por vector, satélite,
   DEM y glifos; MapLibre lee las teselas de la caché del dispositivo.
@@ -1514,7 +1536,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   de Valhalla (mapeos, peticiones, errores, `use_hills`, desnivel, polilínea y
   timeouts). También prueba el cliente de Nominatim (búsqueda e inversa), los
   colores de las vías, el formato de distancia/tiempo, la geometría de
-  navegación, la próxima maniobra, el ETA, los avisos de voz a 1 km/300 m/ahora,
+  navegación, la próxima maniobra, el ETA, los avisos de voz según la velocidad,
   el cambio de GPS en rectas y la sesión de navegación. También prueba el perfil de vehículo, el
   costing del camión, el aviso de autonomía del ebici, `date_time` con la hora
   local del dispositivo y la comprobación de desvío cada 10 s. Para las rutas
@@ -1527,7 +1549,7 @@ Revisa que la clave exista en `es` y en `en`, y que el componente use
   Para los marcadores personales prueba la ruta privada de la imagen y los
   iconos de lugares guardados con categoría, variantes y colores del perfil.
   Para la voz prueba los límites de volumen/velocidad, la selección de voz por
-  idioma, los prefijos de 1 km/300 m/ahora y las etapas de anuncio. Para los
+  idioma, los prefijos con distancia y las etapas de anuncio. Para los
   mapas sin conexión prueba la conversión bbox→teselas, la estimación de tamaño,
   las cuotas 200/500/1000 MB, la cobertura, las claves de caché y los estilos
   `nortia://`. Para los datos sin conexión prueba la cola de fotos con

@@ -32,7 +32,9 @@ class LocalizationTest {
     @Test
     fun translatesCommonUiAndErrors() {
         assertEquals("Settings", Strings.tr("en", "Ajustes"))
-        assertEquals("New version 0.3.0", Strings.trf("en", "Nueva versión {0}", "0.3.0"))
+        AppLocale.current = "es"
+        assertEquals("Quedan 2 km · 5 min", Strings.trf("Quedan {0} · {1}", "2 km", "5 min"))
+        assertEquals("New version 0.3.0", Strings.trfIn("en", "Nueva versión {0}", "0.3.0"))
         assertEquals("We could not calculate the route.", Strings.tr("en", "No pudimos calcular la ruta."))
         assertEquals("Ajustes", Strings.tr("es", "Ajustes"))
         assertTrue(Strings.hasEnglish("No pudimos calcular la ruta."))

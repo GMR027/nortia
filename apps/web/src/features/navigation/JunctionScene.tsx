@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { useId, type CSSProperties } from 'react'
+import { LaneArrow } from './LaneArrow'
 import {
   laneDirections,
   laneState,
@@ -7,17 +8,35 @@ import {
   type LaneState,
 } from './junctionView'
 
-const MAP_BG = '#e8e6df'
-const BLOCK = '#d5d1c5'
-const BLOCK_BORDER = '#c3bdae'
-const PARK = '#d7e3cd'
-const WATER = '#9fc4d4'
-const ROAD = '#faf8f2'
-const ROAD_EDGE = '#b8b1a1'
+const MAP_BG = 'var(--junction-bg, #e8e6df)'
+const BLOCK = 'var(--junction-block, #d5d1c5)'
+const BLOCK_BORDER = 'var(--junction-block-border, #c3bdae)'
+const PARK = 'var(--junction-park, #d7e3cd)'
+const WATER = 'var(--junction-water, #9fc4d4)'
+const ROAD = 'var(--junction-road, #faf8f2)'
+const ROAD_EDGE = 'var(--junction-road-edge, #b8b1a1)'
 const ROUTE = '#1d4ed8'
 const ROUTE_LIGHT = '#9cc4ff'
 const CAR = '#e5484d'
 const AMBER = '#f2c200'
+const LABEL = 'var(--junction-label, #67645c)'
+const STREET = 'var(--junction-street, #cdc7b9)'
+const LANE_LINE = 'var(--junction-lane-line, #9aa5b4)'
+const LANE_LINE_SOFT = 'var(--junction-lane-line-soft, #d4cdc0)'
+
+const NIGHT_VARIABLES = {
+  '--junction-bg': '#0e1f31',
+  '--junction-block': '#1f3042',
+  '--junction-block-border': '#33465a',
+  '--junction-park': '#123433',
+  '--junction-water': '#0b3450',
+  '--junction-road': '#53677c',
+  '--junction-road-edge': '#05101b',
+  '--junction-label': '#c3d0dd',
+  '--junction-street': '#2c3f53',
+  '--junction-lane-line': '#c3d0dd',
+  '--junction-lane-line-soft': '#8395a8',
+} as CSSProperties
 
 type SceneProps = { candidate: JunctionCandidate }
 
@@ -41,7 +60,7 @@ function StreetLabel({
       y={y}
       transform={rotate ? `rotate(${rotate} ${x} ${y})` : undefined}
       textAnchor={anchor}
-      fill="#67645c"
+      fill={LABEL}
       fontSize="15"
       fontWeight="600"
       fontFamily="Inter, system-ui, sans-serif"
@@ -99,7 +118,7 @@ function MapBackground({ prefix }: { prefix: string }) {
           strokeWidth="1.2"
         />
       ))}
-      <g stroke="#cdc7b9" strokeWidth="2" opacity="0.75">
+      <g stroke={STREET} strokeWidth="2" opacity="0.75">
         <path d="M0 160 H800" />
         <path d="M0 286 H800" />
         <path d="M0 430 H800" />
@@ -168,52 +187,6 @@ function CarArrow({ x, y, rotate = 0 }: { x: number; y: number; rotate?: number 
         strokeLinejoin="round"
       />
       <path d="M0 -30 L0 12" stroke="#ffb3b6" strokeWidth="2" opacity="0.7" />
-    </g>
-  )
-}
-
-function LaneArrowTop({
-  direction,
-  color,
-  x,
-  y,
-  scale = 1,
-}: {
-  direction: LaneDirection
-  color: string
-  x: number
-  y: number
-  scale?: number
-}) {
-  const transform = `translate(${x} ${y}) scale(${scale})`
-  if (direction === 'left' || direction === 'slight-left' || direction === 'sharp-left') {
-    return (
-      <g transform={transform} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M14 34 L14 18 Q14 10 22 10 L36 10" />
-        <path d="M30 4 L38 10 L30 16" />
-      </g>
-    )
-  }
-  if (direction === 'right' || direction === 'slight-right' || direction === 'sharp-right') {
-    return (
-      <g transform={transform} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M26 34 L26 18 Q26 10 18 10 L4 10" />
-        <path d="M10 4 L2 10 L10 16" />
-      </g>
-    )
-  }
-  if (direction === 'uturn') {
-    return (
-      <g transform={transform} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M14 34 L14 18 Q14 6 24 6 Q34 6 34 18 L34 30" />
-        <path d="M28 24 L34 32 L40 24" />
-      </g>
-    )
-  }
-  return (
-    <g transform={transform} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20 34 L20 8" />
-      <path d="M12 16 L20 6 L28 16" />
     </g>
   )
 }
@@ -350,7 +323,7 @@ function LaneScene({ candidate }: SceneProps) {
                 y1={top + 12}
                 x2={laneLeft}
                 y2={bottom - 12}
-                stroke={recommended || lanes[index - 1]?.state === 'recommended' ? '#9aa5b4' : '#d4cdc0'}
+                stroke={recommended || lanes[index - 1]?.state === 'recommended' ? LANE_LINE : LANE_LINE_SOFT}
                 strokeWidth="3"
                 strokeDasharray="13 15"
               />
@@ -362,7 +335,7 @@ function LaneScene({ candidate }: SceneProps) {
               </g>
             ) : (
               <>
-                <LaneArrowTop
+                <LaneArrow
                   direction={lane.directions[0] ?? 'straight'}
                   color={recommended ? ROUTE : '#8b8578'}
                   x={center - 20}
@@ -370,7 +343,7 @@ function LaneScene({ candidate }: SceneProps) {
                   scale={1.05}
                 />
                 {lane.directions[1] ? (
-                  <LaneArrowTop
+                  <LaneArrow
                     direction={lane.directions[1]}
                     color={recommended ? '#5477df' : '#aaa396'}
                     x={center + 18}
@@ -389,7 +362,7 @@ function LaneScene({ candidate }: SceneProps) {
       <EndArrow x={recommendedX} y={top - 10} rotate={0} />
       <CarArrow x={recommendedX} y={552} rotate={0} />
       <StreetLabel x={400} y={640} text={targetStreet(candidate)} />
-      <g fill="#67645c" fontSize="13" fontWeight="600" fontFamily="Inter, system-ui, sans-serif" textAnchor="middle">
+      <g fill={LABEL} fontSize="13" fontWeight="600" fontFamily="Inter, system-ui, sans-serif" textAnchor="middle">
         <text x="400" y="668">Carriles de la vía</text>
       </g>
     </svg>
@@ -518,7 +491,7 @@ function PassageScene({ candidate }: SceneProps) {
   )
 }
 
-export function JunctionScene({ candidate }: SceneProps) {
+function SceneForKind({ candidate }: SceneProps) {
   switch (candidate.kind) {
     case 'lanes':
       return <LaneScene candidate={candidate} />
@@ -530,4 +503,16 @@ export function JunctionScene({ candidate }: SceneProps) {
     default:
       return <TurnScene candidate={candidate} />
   }
+}
+
+/** Esquema de respaldo cuando no se puede capturar el mapa. */
+export function JunctionScene({
+  candidate,
+  night = false,
+}: SceneProps & { night?: boolean }) {
+  return (
+    <div className="h-full w-full" style={night ? NIGHT_VARIABLES : undefined}>
+      <SceneForKind candidate={candidate} />
+    </div>
+  )
 }

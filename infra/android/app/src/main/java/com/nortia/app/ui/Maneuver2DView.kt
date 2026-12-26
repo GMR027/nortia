@@ -1,17 +1,16 @@
 package com.nortia.app.ui
 
-import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Paint
-import android.graphics.PointF
 import android.graphics.Typeface
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint as LayerPaint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -43,7 +44,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.nortia.app.data.Maneuver2DArrow
+import com.nortia.app.data.LaneDirection
+import com.nortia.app.data.LaneGuidance
 import com.nortia.app.data.Maneuver2DCandidate
 import com.nortia.app.data.Maneuver2DDirection
 import com.nortia.app.data.Maneuver2DEngine
@@ -53,14 +55,6 @@ import com.nortia.app.data.Maneuver2DProjectedPoint
 import com.nortia.app.data.MarkerAssets
 import com.nortia.app.data.MarkerSettings
 import com.nortia.app.data.MarkerSizing
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
-import org.maplibre.android.camera.CameraPosition
-import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.snapshotter.MapSnapshot
-import org.maplibre.android.snapshotter.MapSnapshotter
-import java.util.Locale
-import kotlin.coroutines.resume
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -68,48 +62,77 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private data class Maneuver2DSnapshot(
-    val image: ImageBitmap,
-    val route: List<Maneuver2DProjectedPoint>,
-    val action: Maneuver2DArrow?,
-    val arrow: Maneuver2DArrow,
+private const val STAGE_FADE_MS = 280
+
+/** Colores del esquema de respaldo. */
+private class FallbackPalette(
+    val background: Color,
+    val park: Color,
+    val water: Color,
+    val block: Color,
+    val blockEdge: Color,
+    val minorRoad: Color,
+    val road: Color,
+    val roadEdge: Color,
+    val laneLine: Color,
+    val laneArrow: Color,
 )
 
-private object Maneuver2DStyle {
-    @Volatile
-    private var cached: String? = null
+private val DAY_FALLBACK = FallbackPalette(
+    background = Color(0xFFEDF0ED),
+    park = Color(0xFFD2E4D1),
+    water = Color(0xFF9FC9D9),
+    block = Color(0xFFD9D6CD),
+    blockEdge = Color(0xFFC4BEB1),
+    minorRoad = Color(0xFFD0CCC1),
+    road = Color(0xFFFFFEFA),
+    roadEdge = Color(0xFF89969B),
+    laneLine = Color(0xFFD4CDBF),
+    laneArrow = Color(0xFF8B8578),
+)
 
-    fun json(context: Context): String {
-        cached?.let { return it }
-        return synchronized(this) {
-            cached ?: context.assets.open("styles/maneuver2d.json").bufferedReader().use { it.readText() }.also { cached = it }
-        }
-    }
-}
+private val NIGHT_FALLBACK = FallbackPalette(
+    background = Color(0xFF0E1F31),
+    park = Color(0xFF123433),
+    water = Color(0xFF0B3450),
+    block = Color(0xFF1F3042),
+    blockEdge = Color(0xFF33465A),
+    minorRoad = Color(0xFF2C3F53),
+    road = Color(0xFF53677C),
+    roadEdge = Color(0xFF05101B),
+    laneLine = Color(0xFF8395A8),
+    laneArrow = Color(0xFFC3D0DD),
+)
 
 @Composable
-fun Maneuver2DView(
+internal fun Maneuver2DView(
     candidate: Maneuver2DCandidate,
     geometry: Maneuver2DGeometry,
+    snapshots: ManeuverSnapshots,
+    night: Boolean,
     vehicleDistance: () -> Double?,
     progressFraction: Float,
     marker: MarkerSettings,
     markerLocalFile: String?,
     modifier: Modifier = Modifier,
     reduceMotion: Boolean = false,
+    onFrameMeasured: (IntSize) -> Unit = {},
 ) {
     val context = LocalContext.current
     var size by remember { mutableStateOf(IntSize.Zero) }
-    var snapshot by remember(geometry.id) { mutableStateOf<Maneuver2DSnapshot?>(null) }
-    var failed by remember(geometry.id) { mutableStateOf(false) }
-    var flowElapsedMs by remember(geometry.id) { mutableStateOf(0L) }
-    val snapshotterRef = remember(geometry.id) { arrayOfNulls<MapSnapshotter>(1) }
+    // Se conservan entre etapas de la misma maniobra: la escena no vuelve al
+    // esquema mientras llega el acercamiento.
+    var shown by remember(geometry.groupId) { mutableStateOf<ManeuverSnapshot?>(null) }
+    var outgoing by remember(geometry.groupId) { mutableStateOf<ManeuverSnapshot?>(null) }
+    val reveal = remember(geometry.groupId) { Animatable(1f) }
+    var failed by remember(geometry.groupId) { mutableStateOf(false) }
+    var flowElapsedMs by remember(geometry.groupId) { mutableStateOf(0L) }
     val markerBitmap = remember(marker.preset, markerLocalFile) {
         MarkerAssets.loadBitmap(context, marker.preset, markerLocalFile)?.asImageBitmap()
     }
 
-    LaunchedEffect(geometry.id, reduceMotion, snapshot != null) {
-        if (reduceMotion || snapshot == null) {
+    LaunchedEffect(geometry.groupId, reduceMotion, shown != null) {
+        if (reduceMotion || shown == null) {
             flowElapsedMs = 0L
             return@LaunchedEffect
         }
@@ -122,47 +145,59 @@ fun Maneuver2DView(
         }
     }
 
-    DisposableEffect(geometry.id) {
-        onDispose {
-            runCatching { snapshotterRef[0]?.cancel() }
-            snapshotterRef[0] = null
-        }
-    }
-
-    LaunchedEffect(geometry.id, size) {
+    LaunchedEffect(geometry.id, night, size) {
         if (size.width <= 0 || size.height <= 0) return@LaunchedEffect
-        snapshot = null
+        onFrameMeasured(size)
         failed = false
-        val captured = withTimeoutOrNull(6500L) {
-            captureManeuverSnapshot(context, geometry, size.width, size.height, snapshotterRef)
-        }
-        if (captured != null) {
-            snapshot = captured
-            failed = false
-        } else {
+        val next = snapshots.load(ManeuverSnapshotRequest(geometry, night, size))
+        if (next == null) {
             failed = true
+            return@LaunchedEffect
+        }
+        val previous = shown?.takeIf { it !== next && it.fits(size) }
+        if (previous == null || reduceMotion) {
+            shown = next
+            return@LaunchedEffect
+        }
+        try {
+            reveal.snapTo(0f)
+            outgoing = previous
+            shown = next
+            reveal.animateTo(1f, tween(STAGE_FADE_MS, easing = FastOutSlowInEasing))
+        } finally {
+            outgoing = null
         }
     }
 
+    val current = shown?.takeIf { it.fits(size) }
     Box(
         modifier = modifier
             .onSizeChanged { size = it },
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().clipToBounds()) {
             // Se lee al dibujar: el auto avanza en cada cuadro sin recomponer la vista.
             val distanceAlong = vehicleDistance() ?: geometry.route.firstOrNull()?.distance ?: 0.0
-            val snap = snapshot
-            if (snap != null) {
-                drawMapSnapshot(snap, distanceAlong, marker, markerBitmap, flowElapsedMs)
-            } else {
-                drawFallbackManeuverScene(candidate, distanceAlong, marker, markerBitmap)
-                if (!failed) {
-                    // El fallback se muestra de inmediato mientras llega la captura del mapa.
+            if (current != null) {
+                val before = outgoing
+                val progress = if (before == null) 1f else reveal.value
+                if (before != null) {
+                    // La captura anterior crece mientras entra la nueva: se lee como un acercamiento.
+                    drawSnapshotLayer(before, 1f + 0.14f * progress, 1f) {
+                        drawMapSnapshot(before, distanceAlong, marker, markerBitmap, flowElapsedMs, night)
+                    }
                 }
+                drawSnapshotLayer(current, 0.94f + 0.06f * progress, progress) {
+                    drawMapSnapshot(current, distanceAlong, marker, markerBitmap, flowElapsedMs, night)
+                }
+            } else {
+                // El esquema se muestra de inmediato mientras llega la captura del mapa.
+                drawFallbackManeuverScene(
+                    candidate, marker, markerBitmap, if (night) NIGHT_FALLBACK else DAY_FALLBACK,
+                )
             }
             drawProgressBar(progressFraction)
         }
-        if (snapshot == null && !failed) {
+        if (current == null && !failed) {
             CircularProgressIndicator(
                 modifier = Modifier.align(Alignment.Center).size(16.dp),
                 strokeWidth = 2.dp,
@@ -172,103 +207,38 @@ fun Maneuver2DView(
     }
 }
 
-private suspend fun captureManeuverSnapshot(
-    context: Context,
-    geometry: Maneuver2DGeometry,
-    viewWidth: Int,
-    viewHeight: Int,
-    snapshotterRef: Array<MapSnapshotter?>,
-): Maneuver2DSnapshot? = suspendCancellableCoroutine { cont ->
-    try {
-        val maxSide = max(viewWidth, viewHeight).toFloat().coerceAtLeast(1f)
-        val renderScale = min(1f, 1000f / maxSide)
-        val snapshotWidth = (viewWidth * renderScale).roundToInt().coerceAtLeast(160)
-        val snapshotHeight = (viewHeight * renderScale).roundToInt().coerceAtLeast(120)
-        val fit = Maneuver2DEngine.fitCamera(geometry, snapshotWidth.toDouble(), snapshotHeight.toDouble())
-        val styleJson = Maneuver2DStyle.json(context)
-        val options = MapSnapshotter.Options(snapshotWidth, snapshotHeight)
-            .withStyleJson(styleJson)
-            .withPixelRatio(1f)
-            .withLogo(false)
-            .withAttribution(false)
-            .withCameraPosition(
-                CameraPosition.Builder()
-                    .target(LatLng(fit.centerLat, fit.centerLng))
-                    .zoom(fit.zoom)
-                    .bearing(fit.bearing)
-                    .tilt(0.0)
-                    .build(),
-            )
-        val snapshotter = MapSnapshotter(context, options)
-        snapshotterRef[0] = snapshotter
-        cont.invokeOnCancellation {
-            runCatching { snapshotter.cancel() }
-        }
-        snapshotter.start(
-            object : MapSnapshotter.SnapshotReadyCallback {
-                override fun onSnapshotReady(snapshot: MapSnapshot) {
-                    if (!cont.isActive) return
-                    val result = try {
-                        val bitmap = snapshot.bitmap
-                        val projected = ArrayList<Maneuver2DProjectedPoint>(geometry.route.size)
-                        val scaleX = if (bitmap.width > 0) viewWidth.toFloat() / bitmap.width.toFloat() else 1f
-                        val scaleY = if (bitmap.height > 0) viewHeight.toFloat() / bitmap.height.toFloat() else 1f
-                        for (point in geometry.route) {
-                            val projectedPoint: PointF = snapshot.pixelForLatLng(LatLng(point.lat, point.lng))
-                            projected.add(
-                                Maneuver2DProjectedPoint(
-                                    x = projectedPoint.x * scaleX,
-                                    y = projectedPoint.y * scaleY,
-                                    distance = point.distance,
-                                ),
-                            )
-                        }
-                        if (projected.size < 2) {
-                            null
-                        } else {
-                            val action = Maneuver2DEngine.pointOnProjectedRoute(projected, geometry.actionDistance)
-                            val endDistance = projected.lastOrNull()?.distance ?: geometry.endDistance
-                            val arrow = Maneuver2DEngine.pointOnProjectedRoute(projected, endDistance)
-                            if (arrow == null) {
-                                null
-                            } else {
-                                Maneuver2DSnapshot(
-                                    image = bitmap.asImageBitmap(),
-                                    route = projected,
-                                    action = action,
-                                    arrow = arrow,
-                                )
-                            }
-                        }
-                    } catch (_: Exception) {
-                        null
-                    }
-                    snapshotterRef[0] = null
-                    if (cont.isActive) cont.resume(result)
-                }
-            },
-            object : MapSnapshotter.ErrorHandler {
-                override fun onError(error: String) {
-                    snapshotterRef[0] = null
-                    if (cont.isActive) cont.resume(null)
-                }
-            },
+/** Ajusta una captura al recuadro cubriéndolo, con zoom y opacidad de la transición. */
+private fun DrawScope.drawSnapshotLayer(
+    snapshot: ManeuverSnapshot,
+    zoom: Float,
+    alpha: Float,
+    content: DrawScope.() -> Unit,
+) {
+    if (alpha <= 0f) return
+    val cover = max(size.width / snapshot.size.width, size.height / snapshot.size.height)
+    val canvas = drawContext.canvas
+    if (alpha < 1f) canvas.saveLayer(Rect(Offset.Zero, size), LayerPaint().apply { this.alpha = alpha })
+    withTransform({
+        translate(
+            (size.width - snapshot.size.width * cover) / 2f,
+            (size.height - snapshot.size.height * cover) / 2f,
         )
-    } catch (_: Exception) {
-        snapshotterRef[0] = null
-        if (cont.isActive) cont.resume(null)
-    }
+        scale(cover, cover, Offset.Zero)
+        scale(zoom, zoom, Offset(snapshot.size.width / 2f, snapshot.size.height / 2f))
+    }) { content() }
+    if (alpha < 1f) canvas.restore()
 }
 
 private fun DrawScope.drawMapSnapshot(
-    snapshot: Maneuver2DSnapshot,
+    snapshot: ManeuverSnapshot,
     vehicleDistance: Double,
     marker: MarkerSettings,
     markerBitmap: ImageBitmap?,
     flowElapsedMs: Long,
+    night: Boolean,
 ) {
-    val w = size.width
-    val h = size.height
+    val w = snapshot.size.width.toFloat()
+    val h = snapshot.size.height.toFloat()
     if (w <= 0f || h <= 0f) return
     drawImage(
         image = snapshot.image,
@@ -372,7 +342,7 @@ private fun DrawScope.drawMapSnapshot(
         MarkerSizing.normalizeMarkerScale(marker.scale)
     val angle = if (marker.rotation) vehicle.angle else 0f
     drawCircle(
-        color = Color.White.copy(alpha = 0.58f),
+        color = Color.White.copy(alpha = if (night) 0.30f else 0.58f),
         radius = baseSize * 0.58f,
         center = Offset(vehicle.x, vehicle.y),
     )
@@ -580,9 +550,9 @@ private val FALLBACK_BLOCKS = listOf(
 
 private fun DrawScope.drawFallbackManeuverScene(
     candidate: Maneuver2DCandidate,
-    vehicleDistance: Double,
     marker: MarkerSettings,
     markerBitmap: ImageBitmap?,
+    colors: FallbackPalette,
 ) {
     val w = size.width
     val h = size.height
@@ -596,19 +566,19 @@ private fun DrawScope.drawFallbackManeuverScene(
         translate(dx, dy)
         scale(scale, scale, Offset.Zero)
     }) {
-        drawRect(Color(0xFFEDF0ED), topLeft = Offset.Zero, size = Size(worldW, worldH))
-        drawRoundRect(Color(0xFFD2E4D1), topLeft = Offset(18f, 260f), size = Size(168f, 74f), cornerRadius = CornerRadius(12f))
-        drawOval(Color(0xFF9FC9D9).copy(alpha = 0.72f), topLeft = Offset(655f, 352f), size = Size(170f, 80f))
+        drawRect(colors.background, topLeft = Offset.Zero, size = Size(worldW, worldH))
+        drawRoundRect(colors.park, topLeft = Offset(18f, 260f), size = Size(168f, 74f), cornerRadius = CornerRadius(12f))
+        drawOval(colors.water.copy(alpha = 0.72f), topLeft = Offset(655f, 352f), size = Size(170f, 80f))
         // Bloques de edificios
         for (b in FALLBACK_BLOCKS) {
             drawRoundRect(
-                color = Color(0xFFD9D6CD),
+                color = colors.block,
                 topLeft = Offset(b.x, b.y),
                 size = Size(b.w, b.h),
                 cornerRadius = CornerRadius(6f),
             )
             drawRoundRect(
-                color = Color(0xFFC4BEB1),
+                color = colors.blockEdge,
                 topLeft = Offset(b.x, b.y),
                 size = Size(b.w, b.h),
                 cornerRadius = CornerRadius(6f),
@@ -616,22 +586,22 @@ private fun DrawScope.drawFallbackManeuverScene(
             )
         }
         // Calles secundarias
-        val minor = Color(0xFFD0CCC1)
+        val minor = colors.minorRoad
         for (y in listOf(102f, 188f, 304f, 414f)) drawLine(minor, Offset(0f, y), Offset(worldW, y), strokeWidth = 3f)
         for (x in listOf(150f, 556f, 742f)) drawLine(minor, Offset(x, 0f), Offset(x, worldH), strokeWidth = 3f)
 
         when (candidate.kind) {
-            Maneuver2DKind.ROUNDABOUT -> drawFallbackRoundabout(candidate, vehicleDistance, marker, markerBitmap)
-            Maneuver2DKind.LANES -> drawFallbackLanes(candidate, vehicleDistance, marker, markerBitmap)
-            Maneuver2DKind.TUNNEL, Maneuver2DKind.BRIDGE -> drawFallbackPassage(candidate, vehicleDistance, marker, markerBitmap)
-            Maneuver2DKind.TURN -> drawFallbackTurn(candidate, vehicleDistance, marker, markerBitmap)
+            Maneuver2DKind.ROUNDABOUT -> drawFallbackRoundabout(candidate, marker, markerBitmap, colors)
+            Maneuver2DKind.LANES -> drawFallbackLanes(candidate, marker, markerBitmap, colors)
+            Maneuver2DKind.TUNNEL, Maneuver2DKind.BRIDGE -> drawFallbackPassage(candidate, marker, markerBitmap, colors)
+            Maneuver2DKind.TURN -> drawFallbackTurn(candidate, marker, markerBitmap, colors)
         }
     }
 }
 
-private fun DrawScope.fallbackRoadLine(x1: Float, y1: Float, x2: Float, y2: Float, width: Float = 74f) {
-    drawLine(Color(0xFF89969B), Offset(x1, y1), Offset(x2, y2), strokeWidth = width + 5f, cap = StrokeCap.Round)
-    drawLine(Color(0xFFFFFEFA), Offset(x1, y1), Offset(x2, y2), strokeWidth = width, cap = StrokeCap.Round)
+private fun DrawScope.fallbackRoadLine(colors: FallbackPalette, x1: Float, y1: Float, x2: Float, y2: Float, width: Float = 74f) {
+    drawLine(colors.roadEdge, Offset(x1, y1), Offset(x2, y2), strokeWidth = width + 5f, cap = StrokeCap.Round)
+    drawLine(colors.road, Offset(x1, y1), Offset(x2, y2), strokeWidth = width, cap = StrokeCap.Round)
 }
 
 private fun DrawScope.fallbackRoutePath(path: Path, width: Float = 12f) {
@@ -664,12 +634,12 @@ private fun DrawScope.fallbackEndArrow(x: Float, y: Float, angle: Float, size: F
 
 private fun DrawScope.drawFallbackTurn(
     candidate: Maneuver2DCandidate,
-    vehicleDistance: Double,
     marker: MarkerSettings,
     markerBitmap: ImageBitmap?,
+    colors: FallbackPalette,
 ) {
-    fallbackRoadLine(400f, 520f, 400f, -30f, 86f)
-    fallbackRoadLine(-30f, 260f, 830f, 260f, 86f)
+    fallbackRoadLine(colors, 400f, 520f, 400f, -30f, 86f)
+    fallbackRoadLine(colors, -30f, 260f, 830f, 260f, 86f)
     val dir = candidate.direction
     val left = dir == Maneuver2DDirection.LEFT || dir == Maneuver2DDirection.SLIGHT_LEFT || dir == Maneuver2DDirection.SHARP_LEFT
     val right = dir == Maneuver2DDirection.RIGHT || dir == Maneuver2DDirection.SLIGHT_RIGHT || dir == Maneuver2DDirection.SHARP_RIGHT
@@ -717,16 +687,16 @@ private fun DrawScope.drawFallbackTurn(
 
 private fun DrawScope.drawFallbackLanes(
     candidate: Maneuver2DCandidate,
-    vehicleDistance: Double,
     marker: MarkerSettings,
     markerBitmap: ImageBitmap?,
+    colors: FallbackPalette,
 ) {
     val left = 270f
     val right = 540f
     val top = 88f
     val bottom = 440f
-    drawRoundRect(Color(0xFFFFFEFA), topLeft = Offset(left, top), size = Size(right - left, bottom - top), cornerRadius = CornerRadius(16f))
-    drawRoundRect(Color(0xFF89969B), topLeft = Offset(left, top), size = Size(right - left, bottom - top), cornerRadius = CornerRadius(16f), style = Stroke(width = 4f))
+    drawRoundRect(colors.road, topLeft = Offset(left, top), size = Size(right - left, bottom - top), cornerRadius = CornerRadius(16f))
+    drawRoundRect(colors.roadEdge, topLeft = Offset(left, top), size = Size(right - left, bottom - top), cornerRadius = CornerRadius(16f), style = Stroke(width = 4f))
     val laneWidth = (right - left) / 3f
     val recommended = when (candidate.direction) {
         Maneuver2DDirection.LEFT, Maneuver2DDirection.SHARP_LEFT -> 0
@@ -738,7 +708,7 @@ private fun DrawScope.drawFallbackLanes(
         val center = laneLeft + laneWidth / 2f
         if (lane > 0) {
             drawLine(
-                color = if (lane - 1 == recommended || lane == recommended) Color(0xFF8E99A6) else Color(0xFFD4CDBF),
+                color = if (lane - 1 == recommended || lane == recommended) Color(0xFF8E99A6) else colors.laneLine,
                 start = Offset(laneLeft, top + 12f),
                 end = Offset(laneLeft, bottom - 12f),
                 strokeWidth = 3f,
@@ -753,12 +723,19 @@ private fun DrawScope.drawFallbackLanes(
                 cornerRadius = CornerRadius(12f),
             )
         }
-        val arrowDir = when (lane) {
-            0 -> Maneuver2DDirection.LEFT
-            2 -> Maneuver2DDirection.RIGHT
-            else -> Maneuver2DDirection.STRAIGHT
+        val arrowDirection = when (lane) {
+            recommended -> LaneGuidance.forManeuver(candidate.direction)
+            0 -> LaneDirection.LEFT
+            2 -> LaneDirection.RIGHT
+            else -> LaneDirection.STRAIGHT
         }
-        drawFallbackLaneArrow(center, 222f, arrowDir, if (lane == recommended) Color(0xFF1D4ED8) else Color(0xFF8B8578), 1.1f)
+        val arrowScale = 1.1f
+        drawLaneArrow(
+            direction = arrowDirection,
+            color = if (lane == recommended) Color(0xFF1D4ED8) else colors.laneArrow,
+            topLeft = Offset(center - LANE_ARROW_BOX * arrowScale / 2f, 222f),
+            scale = arrowScale,
+        )
     }
     val routeX = left + laneWidth * recommended + laneWidth / 2f
     val path = Path().apply {
@@ -770,61 +747,26 @@ private fun DrawScope.drawFallbackLanes(
     drawFallbackVehicle(routeX, 398f, 0f, marker, markerBitmap)
 }
 
-private fun DrawScope.drawFallbackLaneArrow(
-    x: Float,
-    y: Float,
-    direction: Maneuver2DDirection,
-    color: Color,
-    scale: Float,
-) {
-    withTransform({
-        translate(x, y)
-        scale(scale, scale, Offset.Zero)
-    }) {
-        val stroke = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val path = Path()
-        when (direction) {
-            Maneuver2DDirection.LEFT, Maneuver2DDirection.SHARP_LEFT, Maneuver2DDirection.SLIGHT_LEFT -> {
-                path.moveTo(10f, 42f); path.lineTo(10f, 22f); path.quadraticBezierTo(10f, 10f, 22f, 10f); path.lineTo(40f, 10f)
-                path.moveTo(32f, 2f); path.lineTo(42f, 10f); path.lineTo(32f, 18f)
-            }
-            Maneuver2DDirection.RIGHT, Maneuver2DDirection.SHARP_RIGHT, Maneuver2DDirection.SLIGHT_RIGHT -> {
-                path.moveTo(30f, 42f); path.lineTo(30f, 22f); path.quadraticBezierTo(30f, 10f, 18f, 10f); path.lineTo(0f, 10f)
-                path.moveTo(8f, 2f); path.lineTo(-2f, 10f); path.lineTo(8f, 18f)
-            }
-            Maneuver2DDirection.UTURN -> {
-                path.moveTo(14f, 42f); path.lineTo(14f, 22f); path.quadraticBezierTo(14f, 6f, 26f, 6f); path.quadraticBezierTo(38f, 6f, 38f, 22f); path.lineTo(38f, 36f)
-                path.moveTo(31f, 28f); path.lineTo(38f, 38f); path.lineTo(45f, 28f)
-            }
-            else -> {
-                path.moveTo(20f, 42f); path.lineTo(20f, 6f)
-                path.moveTo(10f, 16f); path.lineTo(20f, 4f); path.lineTo(30f, 16f)
-            }
-        }
-        drawPath(path, color = color, style = stroke)
-    }
-}
-
 private fun DrawScope.drawFallbackRoundabout(
     candidate: Maneuver2DCandidate,
-    vehicleDistance: Double,
     marker: MarkerSettings,
     markerBitmap: ImageBitmap?,
+    colors: FallbackPalette,
 ) {
     val cx = 400f
     val cy = 242f
     val rx = 160f
     val ry = 106f
-    fallbackRoadLine(cx, 520f, cx, cy + ry - 40f, 78f)
+    fallbackRoadLine(colors, cx, 520f, cx, cy + ry - 40f, 78f)
     val exit = (candidate.roundaboutExit ?: 2).coerceIn(1, 6)
     val exitAngle = -140f + ((exit - 1) * 360f / 6f)
     val rad = exitAngle * PI.toFloat() / 180f
     val outX = cx + cos(rad) * (rx + 170f)
     val outY = cy + sin(rad) * (ry + 128f)
-    fallbackRoadLine(cx + cos(rad) * (rx - 20f), cy + sin(rad) * (ry - 20f), outX, outY, 74f)
-    drawOval(Color(0xFF89969B), topLeft = Offset(cx - rx - 8f, cy - ry - 8f), size = Size((rx + 8f) * 2f, (ry + 8f) * 2f), style = Stroke(width = 92f, cap = StrokeCap.Round))
-    drawOval(Color(0xFFFFFEFA), topLeft = Offset(cx - rx, cy - ry), size = Size(rx * 2f, ry * 2f), style = Stroke(width = 84f, cap = StrokeCap.Round))
-    drawOval(Color(0xFFC6DFCA), topLeft = Offset(cx - rx + 62f, cy - ry + 48f), size = Size((rx - 62f) * 2f, (ry - 48f) * 2f))
+    fallbackRoadLine(colors, cx + cos(rad) * (rx - 20f), cy + sin(rad) * (ry - 20f), outX, outY, 74f)
+    drawOval(colors.roadEdge, topLeft = Offset(cx - rx - 8f, cy - ry - 8f), size = Size((rx + 8f) * 2f, (ry + 8f) * 2f), style = Stroke(width = 92f, cap = StrokeCap.Round))
+    drawOval(colors.road, topLeft = Offset(cx - rx, cy - ry), size = Size(rx * 2f, ry * 2f), style = Stroke(width = 84f, cap = StrokeCap.Round))
+    drawOval(colors.park, topLeft = Offset(cx - rx + 62f, cy - ry + 48f), size = Size((rx - 62f) * 2f, (ry - 48f) * 2f))
     drawOval(Color(0xFFBCCCB2), topLeft = Offset(cx - rx + 62f, cy - ry + 48f), size = Size((rx - 62f) * 2f, (ry - 48f) * 2f), style = Stroke(width = 3f))
     drawCircle(Color(0xFF6D9D6D), radius = 12f, center = Offset(cx - 34f, cy - 12f))
     drawCircle(Color(0xFF7CA97B), radius = 9f, center = Offset(cx + 38f, cy + 8f))
@@ -861,15 +803,15 @@ private fun DrawScope.drawFallbackRoundabout(
 
 private fun DrawScope.drawFallbackPassage(
     candidate: Maneuver2DCandidate,
-    vehicleDistance: Double,
     marker: MarkerSettings,
     markerBitmap: ImageBitmap?,
+    colors: FallbackPalette,
 ) {
     val tunnel = candidate.kind == Maneuver2DKind.TUNNEL
     if (!tunnel) {
-        drawRect(Color(0xFF9FC9D9).copy(alpha = 0.85f), topLeft = Offset(0f, 205f), size = Size(800f, 150f))
+        drawRect(colors.water.copy(alpha = 0.85f), topLeft = Offset(0f, 205f), size = Size(800f, 150f))
     }
-    fallbackRoadLine(400f, 520f, 400f, 100f, 88f)
+    fallbackRoadLine(colors, 400f, 520f, 400f, 100f, 88f)
     if (tunnel) {
         drawRoundRect(Color(0xFF5C5A52), topLeft = Offset(330f, 190f), size = Size(140f, 160f), cornerRadius = CornerRadius(36f))
         drawRoundRect(Color(0xFF3C3B36), topLeft = Offset(344f, 202f), size = Size(112f, 134f), cornerRadius = CornerRadius(26f))

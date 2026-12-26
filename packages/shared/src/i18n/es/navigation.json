@@ -70,12 +70,18 @@
   "junctionLaneRecommended": "Recomendado",
   "junctionLanePossible": "Posible",
   "junctionLaneInvalid": "No válido",
-  "junctionLanesFallback": "No hay datos de carriles; mostramos la dirección sugerida.",
+  "junctionLaneItem": "Carril {{number}} de {{total}}: {{state}}",
   "junctionLanesAria": "Carriles recomendados para la próxima maniobra",
   "junctionRoundaboutAria": "Glorieta con salida {{number}}",
   "junctionRoundaboutHint": "La salida resaltada es la que sigue tu ruta.",
   "junctionTunnelHint": "Mantén la ruta dentro del túnel.",
   "junctionBridgeHint": "Mantén la ruta sobre el puente.",
   "junctionTurnHint": "La flecha ámbar indica hacia dónde sigue la ruta.",
-  "locationConsent": "Has desactivado la ubicación en Ajustes › Privacidad. Actívala para navegar."
+  "locationConsent": "Has desactivado la ubicación en Ajustes › Privacidad. Actívala para navegar.",
+  "then": "Luego",
+  "speedAria": "Vas a {{speed}} km/h",
+  "speedUnknownAria": "Velocidad no disponible",
+  "speedLimitAria": "Límite de {{limit}} km/h",
+  "speedOverAria": "Superas el límite",
+  "speedUnit": "km/h"
 }

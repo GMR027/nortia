@@ -61,14 +61,14 @@ class UpdateCheckWorker(
         UpdateManager.ensureChannel(applicationContext)
         val language = AppLocale.current
         val title = if (update.required) {
-            Strings.trf(language, "Actualización obligatoria de Nortia {0}", update.version)
+            Strings.trfIn(language, "Actualización obligatoria de Nortia {0}", update.version)
         } else {
             Strings.tr(language, "Actualización de Nortia disponible")
         }
         val body = if (update.required) {
-            Strings.trf(language, "Tu versión ya no es compatible. Instala Nortia {0} para continuar.", update.version)
+            Strings.trfIn(language, "Tu versión ya no es compatible. Instala Nortia {0} para continuar.", update.version)
         } else {
-            Strings.trf(language, "La versión {0} está lista para descargar e instalar.", update.version)
+            Strings.trfIn(language, "La versión {0} está lista para descargar e instalar.", update.version)
         }
         val pending = PendingIntent.getActivity(
             applicationContext,

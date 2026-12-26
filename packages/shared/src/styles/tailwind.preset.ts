@@ -11,6 +11,7 @@ export const nortiaTheme: ThemeExtension = {
   colors: {
     'map-primary': 'var(--nortia-color-map-primary)',
     'map-primary-strong': 'var(--nortia-color-map-primary-strong)',
+    'map-ink': 'var(--nortia-color-map-ink)',
     'map-surface': 'var(--nortia-color-map-surface)',
     'map-elevated': 'var(--nortia-color-map-elevated)',
     'map-border': 'var(--nortia-color-map-border)',

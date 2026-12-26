@@ -8,16 +8,26 @@ import {
   type ValhallaTraceEdge,
   type ValhallaTrip,
 } from '@nortia/shared'
+import { ErrorBoundary } from '@nortia/shared/errors'
 import { useLocale } from '@nortia/shared/i18n'
+import { errorReporter } from '../../lib/errorReporter'
 import {
   ELEVATION_INTERVAL_METERS,
   VALHALLA_BASE_URL,
 } from '../routing/constants'
-import { useImmersive3D } from '../map/useImmersive3D'
 import { localValhallaRouter } from '../routePacks/localValhalla'
 import { BatteryNotice } from './BatteryNotice'
+import { useMapPreferences } from '../map/MapPreferencesContext'
+import { useOnlineStatus } from '../offline/useOnlineStatus'
 import { JunctionView } from './JunctionView'
-import { buildManeuverSceneGeometry } from './maneuverMap'
+import {
+  buildManeuverSceneGeometry,
+  maneuverStage,
+  nextManeuverStage,
+  type ManeuverStage,
+} from './maneuverMap'
+import { expectedManeuverFrame } from './maneuverFrame'
+import { prefetchLeadMeters, useManeuverPrefetch } from './useManeuverPrefetch'
 import { OfflineBanner } from '../offline/OfflineBanner'
 import { NavigationBottomBar } from './NavigationBottomBar'
 import { NavigationLayout } from './NavigationLayout'
@@ -30,9 +40,12 @@ import { OffRouteCard } from './OffRouteCard'
 import { useParking } from '../parking/ParkingContext'
 import { isNearParking, type ParkingPoint } from '../parking/parking'
 import { RouteProgressBar } from './RouteProgressBar'
+import { SpeedIndicator } from './SpeedIndicator'
+import { buildSpeedLimits, speedLimitAt } from './speedLimit'
 import { parseVehicleProfile } from '../vehicle/schema'
 import { truckCostingOptions } from '../vehicle/types'
 import {
+  resolveJunctionCandidate,
   resolveJunctionLayout,
   type JunctionViewSettings,
 } from './junctionView'
@@ -98,6 +111,8 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   const [arrived, setArrived] = useState(false)
   const [parkingStatus, setParkingStatus] =
     useState<ArrivalParkingStatus>('idle')
+  const online = useOnlineStatus()
+  const { resolvedMapStyle } = useMapPreferences()
   const [routeVersion, setRouteVersion] = useState(0)
   const [surfaceEdges, setSurfaceEdges] = useState<ValhallaTraceEdge[][]>([])
   const [expanded, setExpanded] = useState(false)
@@ -122,7 +137,6 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
 
   const location = useNavigationLocation()
   const { parking, markParking, restoreParking, clearParking } = useParking()
-  const { enabled: immersive3D } = useImmersive3D()
   const navigationRoute = useMemo(() => buildNavigationRoute(trip), [trip])
   // Último avance sobre la ruta actual: evita saltar de tramo en cruces y vueltas.
   const lastMatchRef = useRef<{ route: NavigationRoute; along: number } | null>(
@@ -212,9 +226,9 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     ready: junctionReady,
   } = useJunctionViewPreferences()
 
+  const motorized = mode === 'car' || mode === 'truck'
   const needsRouteTraces =
-    (junctionReady && junctionMode !== 'off') ||
-    (immersive3D && (mode === 'car' || mode === 'truck'))
+    motorized || (junctionReady && junctionMode !== 'off')
 
   const junctionSettings = useMemo<JunctionViewSettings>(
     () => ({
@@ -232,6 +246,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     muted,
     instruction: progress?.nextManeuver?.verbal,
     distance: progress?.distanceToNext ?? null,
+    speed: location.position?.speed ?? null,
     maneuverId: progress?.nextManeuver?.id,
     routeKey: `${routeVersion}-${trip.summary.time}`,
     enabled: !arrived && !offRoute,
@@ -312,7 +327,7 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     return () => window.clearInterval(timer)
   }, [])
 
-  // Túneles, puentes y carriles reales: consulta local best-effort.
+  // Límites, túneles, puentes y carriles reales: consulta local best-effort.
   useEffect(() => {
     if (!needsRouteTraces || trip.legs.length === 0) {
       setSurfaceEdges([])
@@ -351,6 +366,18 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     [navigationRoute, surfaceEdges],
   )
 
+  const speedLimits = useMemo(
+    () =>
+      motorized && navigationRoute
+        ? buildSpeedLimits(navigationRoute, surfaceEdges)
+        : [],
+    [motorized, navigationRoute, surfaceEdges],
+  )
+  const speedLimit =
+    progress && !offRoute
+      ? speedLimitAt(speedLimits, progress.distanceAlong)
+      : null
+
   const junctionActive = Boolean(progress) && !arrived && !offRoute
   const junction = useJunctionTrigger({
     progress,
@@ -360,24 +387,32 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     active: junctionActive,
   })
 
-  const candidateId = junction.candidate?.id
-  const approachMeters =
-    junction.initialDistance !== null
-      ? Math.min(260, Math.max(80, junction.initialDistance + 18))
-      : 220
+  const candidate = junction.candidate
+  const candidateId = candidate?.id
+  // Dentro de un túnel o puente se muestra entero: no hay etapas.
+  const sceneScope =
+    candidate?.distanceMode === 'ahead' ? `${candidate.id}:${routeVersion}` : null
+  const stageRef = useRef<{ scope: string; stage: ManeuverStage } | null>(null)
+  if (candidate && sceneScope) {
+    const previous =
+      stageRef.current?.scope === sceneScope ? stageRef.current.stage : null
+    stageRef.current = {
+      scope: sceneScope,
+      stage: maneuverStage(candidate.distance, distanceM, previous),
+    }
+  } else {
+    stageRef.current = null
+  }
+  const stage = stageRef.current?.stage ?? null
   const junctionScene = useMemo(
     () =>
-      junction.candidate && navigationRoute
-        ? buildManeuverSceneGeometry(
-            junction.candidate,
-            navigationRoute,
-            approachMeters,
-          )
+      candidate && navigationRoute
+        ? buildManeuverSceneGeometry(candidate, navigationRoute, stage, distanceM)
         : null,
-    // La geometría solo depende de la maniobra elegida, la ruta base y el
-    // encuadre inicial; el avance del GPS no vuelve a capturar el mapa.
+    // La geometría solo depende de la maniobra, la ruta y la etapa; el avance
+    // del GPS dentro de una etapa no vuelve a capturar el mapa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [candidateId, navigationRoute, approachMeters],
+    [candidateId, sceneScope, navigationRoute, stage, distanceM],
   )
 
   useEffect(() => {
@@ -410,7 +445,10 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
     }, PEEK_DURATION_MS)
   }, [])
 
-  const junctionVisible = junction.visible && !peeking
+  // Si la vista de una maniobra falla, se oculta y la navegación sigue.
+  const [failedJunction, setFailedJunction] = useState<string | null>(null)
+  const junctionVisible =
+    junction.visible && !peeking && candidateId !== failedJunction
   const fullscreen =
     junctionVisible &&
     (junctionMode === 'fullscreen' || (junctionMode === 'split' && expanded))
@@ -423,6 +461,68 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
   )
   const splitSideBySide =
     junctionVisible && !fullscreen && layout === 'side_by_side'
+
+  // Prepara la siguiente captura: la primera etapa antes de abrir la vista y,
+  // con la vista abierta, el acercamiento que viene después.
+  const upcoming = useMemo(() => {
+    if (
+      !junctionReady ||
+      !junctionActive ||
+      junctionMode === 'off' ||
+      trigger === 'manual'
+    ) {
+      return null
+    }
+    if (candidate) {
+      const next = stage ? nextManeuverStage(stage) : null
+      return next ? { candidate, stage: next } : null
+    }
+    const ahead = resolveJunctionCandidate(progress, surfaces, {
+      ...junctionSettings,
+      distanceM: distanceM + prefetchLeadMeters(location.position?.speed),
+    })
+    return ahead?.distanceMode === 'ahead'
+      ? { candidate: ahead, stage: maneuverStage(distanceM, distanceM) }
+      : null
+  }, [
+    candidate,
+    distanceM,
+    junctionActive,
+    junctionMode,
+    junctionReady,
+    junctionSettings,
+    location.position?.speed,
+    progress,
+    stage,
+    surfaces,
+    trigger,
+  ])
+  const upcomingScene = useMemo(
+    () =>
+      upcoming && navigationRoute
+        ? buildManeuverSceneGeometry(
+            upcoming.candidate,
+            navigationRoute,
+            upcoming.stage,
+            distanceM,
+          )
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [upcoming?.candidate.id, upcoming?.stage, navigationRoute, distanceM],
+  )
+  const upcomingFrame = expectedManeuverFrame({
+    layout,
+    fullscreen: candidate ? fullscreen : junctionMode === 'fullscreen',
+    candidate: upcoming?.candidate ?? { kind: 'turn' },
+    viewportWidth,
+    viewportHeight,
+  })
+  useManeuverPrefetch({
+    geometry: upcomingScene,
+    ...upcomingFrame,
+    online,
+    night: resolvedMapStyle === 'dark',
+  })
 
   useEffect(() => {
     if (!arrived || arrivedAnnouncedRef.current) return
@@ -546,19 +646,33 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
       }
       junction={
         junction.candidate ? (
-          <JunctionView
-            candidate={junction.candidate}
-            fullscreen={fullscreen}
-            layout={layout}
-            canExitFullscreen={canExitFullscreen}
-            onFullscreen={() => setExpanded(true)}
-            onPeekMap={startPeek}
-            onExitFullscreen={() => setExpanded(false)}
-            sceneRequest={junctionScene}
-            vehicleDistanceAlong={progress?.distanceAlong ?? null}
-            vehicleAccuracy={location.position?.accuracy ?? null}
-            initialDistance={junction.initialDistance}
-          />
+          <ErrorBoundary
+            key={junction.candidate.id}
+            fallback={null}
+            onError={(error, componentStack) => {
+              setFailedJunction(candidateId ?? null)
+              errorReporter.capture(error, componentStack)
+            }}
+          >
+            <JunctionView
+              candidate={junction.candidate}
+              fullscreen={fullscreen}
+              layout={layout}
+              canExitFullscreen={canExitFullscreen}
+              onFullscreen={() => setExpanded(true)}
+              onPeekMap={startPeek}
+              onExitFullscreen={() => setExpanded(false)}
+              sceneRequest={junctionScene}
+              vehicleDistanceAlong={progress?.distanceAlong ?? null}
+              vehicleAccuracy={location.position?.accuracy ?? null}
+              initialDistance={junction.initialDistance}
+              following={
+                junction.candidate.maneuver?.id === progress?.nextManeuver?.id
+                  ? progress?.followingManeuver
+                  : null
+              }
+            />
+          </ErrorBoundary>
         ) : null
       }
       footer={
@@ -610,6 +724,12 @@ function NavigationExperience({ session }: { session: NavigationSession }) {
           <OfflineBanner className="mt-2" />
         </div>
       </div>
+
+      {mapControlsVisible && motorized && !arrived ? (
+        <div className="pointer-events-none absolute left-3 top-1/2 z-20 -translate-y-1/2 [@media(min-width:640px)_and_(min-height:541px)]:left-4">
+          <SpeedIndicator position={location.position} limit={speedLimit} />
+        </div>
+      ) : null}
 
       {mapControlsVisible ? (
         <div

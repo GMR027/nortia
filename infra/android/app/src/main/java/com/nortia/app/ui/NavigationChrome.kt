@@ -46,6 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -59,6 +61,7 @@ import com.nortia.app.data.NavigationProgress
 import com.nortia.app.data.formatDistance
 import com.nortia.app.data.formatDuration
 import com.nortia.app.i18n.AppLocale
+import com.nortia.app.i18n.Strings
 import java.text.SimpleDateFormat
 import java.util.Date
 import kotlin.math.roundToInt
@@ -71,6 +74,7 @@ internal fun NavigationInstructionCapsule(
     maxWidth: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val following = prog?.takeIf { !it.arrived }?.followingManeuver
     var expanded by remember(next?.id, prog?.arrived) { mutableStateOf(false) }
     val arrow = maneuverArrow(next?.type)
     val progressFraction = (prog?.progress ?: 0.0).toFloat().coerceIn(0f, 1f)
@@ -153,6 +157,21 @@ internal fun NavigationInstructionCapsule(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                // La maniobra que llega justo después de la próxima.
+                following?.let { then ->
+                    val text = then.streetName?.takeIf { it.isNotBlank() } ?: then.instruction
+                    Text(
+                        "${tr("Luego")} ${maneuverArrow(then.type)} $text",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics {
+                            contentDescription = "${Strings.tr("Luego")}: ${then.instruction}"
+                        },
                     )
                 }
             }

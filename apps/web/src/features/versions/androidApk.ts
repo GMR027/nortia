@@ -12,9 +12,9 @@ export const LATEST_ANDROID_APK_QUERY_KEY = 'latest-android-apk'
 
 /** Última versión conocida: se usa mientras carga la consulta o si falla. */
 export const FALLBACK_ANDROID_APK: AndroidApkInfo = {
-  version: '0.7.0',
-  versionCode: 7,
-  path: 'android/nortia-android-0.7.0-7.apk',
+  version: '0.8.0',
+  versionCode: 8,
+  path: 'android/nortia-android-0.8.0-8.apk',
   sizeBytes: null,
 }
 

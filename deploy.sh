@@ -385,7 +385,19 @@ if [[ $DO_BUILD -eq 1 ]]; then
     --build-arg VITE_WEB_URL="$WEB_URL" \
     --build-arg VITE_VAPID_PUBLIC_KEY="$VAPID_PUBLIC_KEY" \
     --build-arg VITE_NOMINATIM_URL="${NOMINATIM_URL:-}" \
+    --build-arg NORTIA_BUILD="$TAG" \
     -t "$REPO_WEB:$TAG" -t "$REPO_WEB:latest" .
+
+  # Mismos argumentos que arriba: reutiliza la caché y solo extrae los mapas.
+  verde "==> Guardando mapas de código en infra/sourcemaps/$TAG..."
+  docker build -f Dockerfile.web --target sourcemaps \
+    --build-arg VITE_SUPABASE_URL="$SUPABASE_URL" \
+    --build-arg VITE_SUPABASE_ANON_KEY="$ANON_KEY" \
+    --build-arg VITE_WEB_URL="$WEB_URL" \
+    --build-arg VITE_VAPID_PUBLIC_KEY="$VAPID_PUBLIC_KEY" \
+    --build-arg VITE_NOMINATIM_URL="${NOMINATIM_URL:-}" \
+    --build-arg NORTIA_BUILD="$TAG" \
+    --output "type=local,dest=infra/sourcemaps/$TAG" .
 
   verde "==> Construyendo imagen de funciones $REPO_FUNCTIONS:$TAG..."
   docker build -f Dockerfile.functions \

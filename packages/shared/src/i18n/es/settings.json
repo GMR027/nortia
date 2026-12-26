@@ -690,5 +690,9 @@
   "mapColorGroupMarkers": "Marcadores",
   "mapColorTokenMarkerBackground": "Fondo del marcador",
   "mapColorTokenMarkerBorder": "Borde del marcador",
-  "mapColorTokenMarkerIcon": "Icono del marcador"
+  "mapColorTokenMarkerIcon": "Icono del marcador",
+  "privacyErrorsTitle": "Informes de errores",
+  "privacyErrorsBody": "Si algo falla, Nortia recibe un resumen técnico para poder arreglarlo.",
+  "privacyErrorsToggle": "Enviar informes de errores",
+  "privacyErrorsToggleBody": "Incluye el error, la versión y la pantalla. No incluye tu cuenta, tu ubicación ni tus búsquedas. Se guarda solo en este dispositivo."
 }

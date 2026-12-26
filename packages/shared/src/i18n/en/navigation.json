@@ -70,12 +70,18 @@
   "junctionLaneRecommended": "Recommended",
   "junctionLanePossible": "Possible",
   "junctionLaneInvalid": "Not valid",
-  "junctionLanesFallback": "No lane data; showing the suggested direction.",
+  "junctionLaneItem": "Lane {{number}} of {{total}}: {{state}}",
   "junctionLanesAria": "Recommended lanes for the next maneuver",
   "junctionRoundaboutAria": "Roundabout with exit {{number}}",
   "junctionRoundaboutHint": "The highlighted exit follows your route.",
   "junctionTunnelHint": "Stay on the route inside the tunnel.",
   "junctionBridgeHint": "Stay on the route across the bridge.",
   "junctionTurnHint": "The amber arrow shows where the route continues.",
-  "locationConsent": "You turned off location in Settings › Privacy. Turn it on to navigate."
+  "locationConsent": "You turned off location in Settings › Privacy. Turn it on to navigate.",
+  "then": "Then",
+  "speedAria": "You are going {{speed}} km/h",
+  "speedUnknownAria": "Speed unavailable",
+  "speedLimitAria": "Limit {{limit}} km/h",
+  "speedOverAria": "Over the limit",
+  "speedUnit": "km/h"
 }

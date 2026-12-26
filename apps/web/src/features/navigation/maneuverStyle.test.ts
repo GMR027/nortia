@@ -85,4 +85,23 @@ describe('estilo de captura de maniobra', () => {
     expect(majorRoadShadow?.paint?.['line-blur']).toBe(2)
     expect(laneGuide?.paint?.['line-dasharray']).toEqual([2.4, 4.8])
   })
+
+  it('de noche usa fondo oscuro, calles visibles y textos claros', () => {
+    const day = buildManeuverStyle(true) as unknown as { layers: LooseLayer[] }
+    const night = buildManeuverStyle(true, true) as unknown as {
+      layers: LooseLayer[]
+    }
+    const paint = (id: string) =>
+      night.layers.find((layer) => layer.id === id)?.paint
+
+    expect(night.layers.map((layer) => layer.id)).toEqual(
+      day.layers.map((layer) => layer.id),
+    )
+    expect(paint('background')?.['background-color']).toBe('#0a1a2b')
+    expect(paint('road-major')?.['line-color']).toBe('#53677c')
+    expect(paint('road-label-major')?.['text-color']).toBe('#eef4fb')
+    expect(paint('road-label-major')?.['text-halo-color']).toBe('#08182a')
+    // Ningún color claro del estilo de día debe quedarse en la escena.
+    expect(JSON.stringify(night.layers)).not.toMatch(/#fffefa|#edf0ed|#ffffff/)
+  })
 })

@@ -152,7 +152,12 @@ async function seedNavigation(
   page: Page,
   lat: number,
   lng: number,
-  options: { fakeGeo?: boolean; mode?: 'walk' | 'car' | 'truck' } = {},
+  options: {
+    fakeGeo?: boolean
+    mode?: 'walk' | 'car' | 'truck'
+    trip?: unknown
+    speed?: number
+  } = {},
 ) {
   await prepare(page)
   await page.addInitScript(
@@ -162,12 +167,16 @@ async function seedNavigation(
         JSON.stringify(value),
       )
     },
-    { ...navigationSession, mode: options.mode ?? 'walk' },
+    {
+      ...navigationSession,
+      mode: options.mode ?? 'walk',
+      ...(options.trip ? { trip: options.trip } : {}),
+    },
   )
 
   if (options.fakeGeo) {
     await page.addInitScript(
-      ({ initialLat, initialLng }) => {
+      ({ initialLat, initialLng, speed }) => {
         let current = { lat: initialLat, lng: initialLng }
         let nextId = 1
         const watchers = new Map<
@@ -183,7 +192,7 @@ async function seedNavigation(
             altitude: null,
             altitudeAccuracy: null,
             heading: null,
-            speed: 0,
+            speed,
           },
           timestamp: Date.now(),
         })
@@ -222,7 +231,7 @@ async function seedNavigation(
           for (const watcher of watchers.values()) watcher(makePosition())
         }
       },
-      { initialLat: lat, initialLng: lng },
+      { initialLat: lat, initialLng: lng, speed: options.speed ?? 0 },
     )
   } else {
     await page.context().grantPermissions(['geolocation'])
@@ -867,4 +876,105 @@ test('navegación: llegar al punto de parking permite quitarlo y deshacer', asyn
   expect(
     await page.evaluate(() => localStorage.getItem('nortia.parking.point')),
   ).not.toBeNull()
+})
+
+const chainedTrip = {
+  ...trip,
+  legs: trip.legs.map((leg) => ({
+    ...leg,
+    maneuvers: leg.maneuvers.map((maneuver) =>
+      maneuver.type === 10 ? { ...maneuver, verbal_multi_cue: true } : maneuver,
+    ),
+  })),
+}
+
+/** Límite de 60 km/h en la primera calle; el resto no tiene dato. */
+async function mockSpeedLimits(page: Page) {
+  await page.route('**/valhalla/trace_attributes**', (route) =>
+    route.fulfill({
+      json: {
+        edges: [
+          { begin_shape_index: 0, end_shape_index: 4, speed_limit: 60 },
+          { begin_shape_index: 4, end_shape_index: 35 },
+        ],
+      },
+    }),
+  )
+}
+
+test('navegación: muestra la maniobra encadenada y el límite de velocidad', async ({
+  page,
+}) => {
+  await mockSpeedLimits(page)
+  await seedNavigation(page, start.lat, start.lng, {
+    fakeGeo: true,
+    mode: 'car',
+    trip: chainedTrip,
+    speed: 25,
+  })
+
+  await expect(page.getByTestId('then-maneuver').first()).toContainText('Luego')
+  const indicator = page.getByTestId('speed-indicator')
+  await expect(indicator).toHaveAccessibleName(
+    'Vas a 90 km/h. Límite de 60 km/h. Superas el límite',
+  )
+  await expect(indicator).toHaveAttribute('data-over', 'true')
+
+  // Más adelante la vía no tiene límite conocido: solo queda la velocidad.
+  await setFakeLocation(page, 24.15, -110.3105)
+  await expect(page.getByTestId('speed-limit')).toHaveCount(0)
+  await expect(indicator).toHaveAttribute('data-over', 'false')
+})
+
+test('navegación: a pie no hay velocímetro ni maniobra encadenada sin dato', async ({
+  page,
+}) => {
+  await mockSpeedLimits(page)
+  await seedNavigation(page, start.lat, start.lng, { fakeGeo: true, speed: 1.4 })
+
+  await expect(page.getByTestId('then-maneuver')).toHaveCount(0)
+  await expect(page.getByTestId('speed-indicator')).toHaveCount(0)
+})
+
+test('navegación: si falla la vista de maniobra, la guía continúa', async ({
+  page,
+}) => {
+  const reports: Array<Record<string, string>> = []
+  await page.route('**/rest/v1/rpc/report_client_error', async (route) => {
+    reports.push(route.request().postDataJSON())
+    await route.fulfill({ status: 204, body: '' })
+  })
+  await page.route('**/navigation/ManeuverProgressBar.tsx*', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `export function ManeuverProgressBar() {
+        throw new Error('fallo de prueba en 24.142612 para ana@correo.com')
+      }`,
+    }),
+  )
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'nortia.junctionView.settings',
+      JSON.stringify({
+        mode: 'split',
+        layout: 'auto',
+        trigger: 'all_maneuvers',
+        distanceM: 1000,
+        duration: 'until_passed',
+      }),
+    )
+  })
+  await seedNavigation(page, start.lat, start.lng, { fakeGeo: true, mode: 'car' })
+
+  await expect.poll(() => reports.length).toBeGreaterThan(0)
+  expect(reports[0]).toMatchObject({ p_app: 'web', p_screen: '/navigate' })
+  expect(reports[0].p_message).toContain('fallo de prueba')
+  expect(JSON.stringify(reports)).not.toMatch(/24\.142612|ana@correo/)
+
+  await expect(page.getByTestId('error-screen')).toHaveCount(0)
+  await expect(page.getByTestId('junction-view')).toHaveCount(0)
+  await expect(
+    page.getByRole('status').getByText('Gira a la derecha en Malecón.'),
+  ).toBeVisible()
+  await expect(page.getByTestId('navigation-distance')).toBeVisible()
 })

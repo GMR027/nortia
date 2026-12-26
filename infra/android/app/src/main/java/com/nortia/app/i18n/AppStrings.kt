@@ -156,6 +156,7 @@ object Strings {
         "Cargando novedades…" to "Loading what's new…",
         "Cargando recorridos…" to "Loading tracks…",
         "Cargando regiones…" to "Loading regions…",
+        "Carril {0} de {1}: {2}" to "Lane {0} of {1}: {2}",
         "Carriles" to "Lanes",
         "Categoría" to "Category",
         "Centro" to "Center",
@@ -554,6 +555,7 @@ object Strings {
         "No se pudo consultar la búsqueda." to "Could not query search.",
         "No se pudo guardar el perfil. Revisa el límite de perfiles." to "We couldn't save the profile. Check the profile limit.",
         "No tienes avisos por ahora." to "You have no notifications right now.",
+        "No válido" to "Not valid",
         "Noche" to "Night",
         "Nombre de la zona" to "Area name",
         "Nombre del perfil" to "Profile name",
@@ -911,11 +913,13 @@ object Strings {
         "Nombre del marcador" to "Marker name",
         "Nuevo marcador" to "New marker",
         "PNG o WebP de 64 a 1024 px, máximo 2 MB." to "PNG or WebP from 64 to 1024 px, up to 2 MB.",
+        "Posible" to "Possible",
         "Parque" to "Park",
         "Preparando imagen…" to "Preparing image…",
         "Puedes crear hasta 50 marcadores personales." to "You can create up to 50 personal markers.",
         "Quitar imagen" to "Remove image",
         "Recarga" to "Charging",
+        "Recomendado" to "Recommended",
         "Restaurante" to "Restaurant",
         "Se eliminará de tu cuenta. Esta acción no se puede deshacer." to "It will be removed from your account. This cannot be undone.",
         "Se usa en 1 lugar" to "Used on 1 place",
@@ -981,6 +985,14 @@ object Strings {
         "Ahora" to "Now",
         "En {0} metros" to "In {0} meters",
         "En 1 kilómetro" to "In 1 kilometer",
+        "En {0} kilómetros" to "In {0} kilometers",
+        "Luego" to "Then",
+        "Vas a {0} km/h" to "You are going {0} km/h",
+        "Velocidad no disponible" to "Speed unavailable",
+        "Límite de {0} km/h" to "Limit {0} km/h",
+        "Superas el límite" to "Over the limit",
+        "Enviar informes de errores" to "Send error reports",
+        "Si la app se cierra sola, envía el error, la versión y la pantalla. No incluye tu cuenta, tu ubicación ni tus búsquedas." to "If the app closes unexpectedly, it sends the error, the version and the screen. It does not include your account, your location or your searches.",
         "¿Terminar la navegación?" to "End navigation?",
         "Se cerrará la ruta actual." to "The current route will be closed.",
         "Seguir navegando" to "Keep navigating",
@@ -1002,9 +1014,11 @@ object Strings {
         return en[text] ?: text
     }
 
-    fun trf(template: String, vararg args: Any?): String = trf(AppLocale.current, template, *args)
+    fun trf(template: String, vararg args: Any?): String = trfIn(AppLocale.current, template, *args)
 
-    fun trf(language: String, template: String, vararg args: Any?): String {
+    // Otro nombre a propósito: con dos textos seguidos, Kotlin elegiría esta
+    // versión y tomaría la frase por el idioma.
+    fun trfIn(language: String, template: String, vararg args: Any?): String {
         var result = tr(language, template)
         args.forEachIndexed { index, value ->
             result = result.replace("{$index}", value?.toString() ?: "")

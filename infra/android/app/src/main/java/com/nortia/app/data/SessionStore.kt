@@ -95,6 +95,11 @@ class SessionStore(context: Context) {
         get() = prefs.getBoolean(KEY_LOCATION_CONSENT, false)
         set(value) = prefs.edit().putBoolean(KEY_LOCATION_CONSENT, value).apply()
 
+    /** Envío de cierres inesperados; se decide en cada dispositivo. */
+    var errorReportsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_ERROR_REPORTS, true)
+        set(value) = prefs.edit().putBoolean(KEY_ERROR_REPORTS, value).apply()
+
     var notificationsEnabled: Boolean
         get() = prefs.getBoolean(KEY_NOTIFICATIONS_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_NOTIFICATIONS_ENABLED, value).apply()
@@ -307,6 +312,7 @@ class SessionStore(context: Context) {
         private const val KEY_MAP_COLOR_PROFILES = "map.color_profiles"
         private const val KEY_MAP_COLOR_PROFILE_ID = "map.color_profile_id"
         private const val KEY_LOCATION_CONSENT = "location.consent"
+        private const val KEY_ERROR_REPORTS = "privacy.error_reports"
         private const val KEY_NOTIFICATIONS_ENABLED = "notifications.enabled"
         private const val KEY_LANGUAGE = "language"
         private const val KEY_LAST_NOTIFIED = "notifications.last_at"

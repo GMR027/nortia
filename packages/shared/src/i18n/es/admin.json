@@ -10,7 +10,8 @@
     "content": "Contenido",
     "moderation": "Moderación",
     "tickets": "Tickets",
-    "audit": "Auditoría"
+    "audit": "Auditoría",
+    "errors": "Errores"
   },
   "login": {
     "title": "Acceso del equipo",
@@ -443,5 +444,41 @@
   "markdown": {
     "write": "Escribir",
     "preview": "Vista previa"
+  },
+  "errorLog": {
+    "title": "Errores",
+    "subtitle": "Fallos de la web, el panel y Android, agrupados y sin datos personales.",
+    "app": "App",
+    "version": "Versión",
+    "error": "Error",
+    "count": "Veces",
+    "lastSeen": "Última vez",
+    "state": "Estado",
+    "open": "Abierto",
+    "resolved": "Resuelto",
+    "all": "Todas",
+    "filterApp": "Filtrar por app",
+    "filterVersion": "Filtrar por versión",
+    "showResolved": "Mostrar resueltos",
+    "resolve": "Marcar resuelto",
+    "reopen": "Reabrir",
+    "details": "Ver traza",
+    "noStack": "Sin traza",
+    "screen": "Pantalla: {{screen}}",
+    "firstSeen": "Primera vez: {{date}}",
+    "loading": "Cargando errores…",
+    "empty": "No hay errores que coincidan.",
+    "loadError": "No pudimos cargar los errores.",
+    "saveError": "No pudimos guardar el cambio.",
+    "retry": "Reintentar",
+    "refresh": "Actualizar",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "page": "Página {{page}}",
+    "apps": {
+      "web": "Web",
+      "admin": "Panel",
+      "android": "Android"
+    }
   }
 }

@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { formatDistance } from '../routing/format'
 import { FinishFlag } from './FinishFlag'
 import { ManeuverIcon } from './ManeuverIcon'
+import { ThenManeuver } from './ThenManeuver'
 import { maneuverIconName, type NavigationProgress } from './navigation'
 import type { LocationErrorCode } from './useNavigationLocation'
 
@@ -272,6 +273,10 @@ export function NavigationPanel({
           <p className="line-clamp-1 text-xs leading-snug [@media(min-width:640px)_and_(min-height:541px)]:mt-1 [@media(min-width:640px)_and_(min-height:541px)]:line-clamp-2 [@media(min-width:640px)_and_(min-height:541px)]:text-base [@media(max-height:540px)]:text-[11px] [@media(max-height:540px)]:leading-tight">
             {instruction}
           </p>
+          <ThenManeuver
+            maneuver={progress.followingManeuver}
+            className="mt-0.5 text-xs leading-snug [@media(min-width:640px)_and_(min-height:541px)]:mt-1.5 [@media(min-width:640px)_and_(min-height:541px)]:text-base [@media(max-height:540px)]:text-[11px] [@media(max-height:540px)]:leading-tight"
+          />
         </div>
       </div>
     </section>

@@ -37,6 +37,8 @@
   /* Tokens semánticos de mapa y UI */
   --nortia-color-map-primary: var(--nortia-mercedes-navy);
   --nortia-color-map-primary-strong: var(--nortia-mercedes-navy-deep);
+  /* Fondo que oscurece la pantalla detrás de diálogos y fotos. */
+  --nortia-color-map-ink: var(--nortia-mercedes-navy-deep);
   --nortia-color-map-surface: #101820;
   --nortia-color-map-elevated: #16222e;
   --nortia-color-map-border: var(--nortia-mercedes-steel);

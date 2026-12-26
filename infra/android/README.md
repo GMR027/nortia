@@ -90,7 +90,10 @@ este APK.
   (cápsula de maniobra, distancia/ETA y terminar), panel hamburguesa con voz,
   vista de maniobra 2D (dividida 60/40, pantalla completa o desactivada,
   disparador/distancia/duración, ampliar/minimizar) y vista 2D con
-  MapSnapshotter + fallback. El marcador del vehículo rota con el rumbo de la
+  MapSnapshotter + fallback, acercamiento por etapas con precarga, franja de
+  carriles, nombres de calles y paleta nocturna. Los estilos
+  `maneuver2d.json` y `maneuver2d-dark.json` comparten colores y etiquetas con
+  `maneuverStyle.ts` de la web: si cambia uno, actualiza el otro. El marcador del vehículo rota con el rumbo de la
   ruta (o GPS fuera de ruta) y la cámara 2D; el panel hamburguesa también está
   disponible en el mapa base sin ruta (voz, vista de maniobra, notificaciones,
   lugares, recorridos, mapas offline, ajustes y cuenta) y las tarjetas
@@ -144,6 +147,20 @@ este APK.
 - Las notificaciones del backend (`action: update_android`) y las locales abren
   directamente el actualizador al tocarlas. Los APK se limpian/retienen solo
   mientras son la descarga verificada vigente.
+
+## Informes de cierres inesperados
+
+`CrashReporter` guarda el fallo en el teléfono y `CrashReportWorker` lo envía al
+volver a abrir la app. No incluye cuenta, ubicación ni búsquedas, y se apaga en
+**Ajustes → Privacidad y ubicación**. Se consultan en el panel, en **Errores**.
+
+Las trazas de la versión publicada están ofuscadas. Al compilar se guarda
+`dist/nortia-android-<versión>.mapping.txt` junto al APK: consérvalo, porque sin
+él no se pueden leer. Para traducir una traza usa `retrace` del SDK de Android:
+
+```bash
+retrace "dist/nortia-android-<versión>.mapping.txt" traza.txt
+```
 
 ## Idioma (ES/EN)
 

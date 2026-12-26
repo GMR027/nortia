@@ -5,12 +5,11 @@ anteriores en `main`, commit `dd9ab2c`). Commits del motor: `6bd1408`
 (versión inicial), `c713e2f` (primer pulido), `d378c5f` (relieve real, capas
 adicionales y acabado diurno) y el commit de integración a la app.
 
-**Estado:** **integrado en `JunctionView`**, condicionado a
-`useImmersive3D().enabled` (preferencia **Mapa 3D inmersivo** + WebGL +
-perfil de rendimiento alto). Si el interruptor está apagado, o si el equipo no
-cumple la condición, se usa el motor 2D actual sin cambios. Si el motor 3D
-falla (sin red/caché, timeout o WebGL), `JunctionView` cae automáticamente al
-motor 2D de siempre y, si este también falla, a `JunctionScene`.
+**Estado: retirado de la app** en `ff26b13` (17-dic-2026). `JunctionView` usa
+solo el motor 2D (captura del mapa, ver `design/DESIGN.md`), con `JunctionScene`
+de respaldo. El código de `maneuver3d/` queda como banco de pruebas y sus
+muestras (`samples.ts`) alimentan el simulador de navegación. Las secciones
+sobre la integración que siguen se conservan como registro histórico.
 
 ## Cómo ver las muestras
 

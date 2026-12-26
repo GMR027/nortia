@@ -17,6 +17,9 @@ export type ManeuverRoutePoint = {
 
 export type ManeuverSceneGeometry = {
   id: string
+  /** Maniobra a la que pertenece; sus etapas comparten este valor. */
+  groupId?: string
+  stage?: ManeuverStage
   kind: JunctionKind
   route: ManeuverRoutePoint[]
   /** Distancia absoluta donde ocurre la acción (giro, glorieta, salida). */
@@ -46,13 +49,53 @@ export type ManeuverCaptureRequest = {
   key: string
   geometry: ManeuverSceneGeometry
   online: boolean
+  /** Paleta oscura para el estilo Noche. */
+  night: boolean
   /** Tamaño lógico del recuadro donde se mostrará la escena. */
   width: number
   height: number
 }
 
+/** Lo que muestra una captura, sin su tamaño. */
+export function maneuverContentKey({
+  geometry,
+  online,
+  night,
+}: Pick<ManeuverCaptureRequest, 'geometry' | 'online' | 'night'>): string {
+  return [
+    geometry.id,
+    online ? 'online' : 'offline',
+    night ? 'night' : 'day',
+  ].join(':')
+}
+
+/** Clave única de una captura: contenido y tamaño. */
+export function maneuverCaptureKey(
+  request: Omit<ManeuverCaptureRequest, 'key'>,
+): string {
+  return `${maneuverContentKey(request)}:${request.width}x${request.height}`
+}
+
+type FrameSize = { width: number; height: number }
+
+/**
+ * Indica si una captura sirve para un recuadro de tamaño parecido. Se recorta
+ * como mucho un 10 %, menos que los márgenes que la cámara deja a la ruta.
+ */
+export function captureFitsFrame(captured: FrameSize, frame: FrameSize): boolean {
+  const scaleX = frame.width / captured.width
+  const scaleY = frame.height / captured.height
+  const cover = Math.max(scaleX, scaleY)
+  return (
+    Math.min(scaleX, scaleY) / cover >= 0.9 && cover >= 0.8 && cover <= 1.2
+  )
+}
+
 export type ManeuverCapture = {
   key: string
+  contentKey: string
+  /** Recuadro para el que se pidió la captura. */
+  frame: FrameSize
   renderer: 'map'
   /** Dimensiones del viewBox lógico del SVG. */
   viewWidth: number
@@ -62,6 +105,65 @@ export type ManeuverCapture = {
   routePath: string
   actionPoint: Point2D | null
   arrow: ManeuverArrow
+}
+
+/**
+ * Etapas del acercamiento: cada una es una captura distinta del mapa. Ampliar
+ * una sola imagen dejaría borrosas las calles y sus nombres.
+ */
+export type ManeuverStage = 'far' | 'mid' | 'near'
+
+const STAGE_ORDER: ManeuverStage[] = ['far', 'mid', 'near']
+const MID_STAGE_METERS = 260
+const NEAR_STAGE_METERS = 90
+/** Tramo mínimo que justifica una etapa propia; evita cambios inmediatos. */
+const MID_STAGE_SLACK = 60
+const NEAR_STAGE_SLACK = 40
+/** Margen detrás del auto para que entre en la escena desde el primer metro. */
+const APPROACH_MARGIN = 18
+const MIN_APPROACH_METERS = 60
+const MAX_APPROACH_METERS = 1020
+
+/**
+ * Etapa que toca según lo que falta para la maniobra. Con `previous` solo
+ * avanza: el ruido del GPS no hace que la escena se aleje y se acerque.
+ */
+export function maneuverStage(
+  distance: number,
+  leadMeters: number,
+  previous: ManeuverStage | null = null,
+): ManeuverStage {
+  const current: ManeuverStage =
+    distance <= NEAR_STAGE_METERS ||
+    leadMeters <= NEAR_STAGE_METERS + NEAR_STAGE_SLACK
+      ? 'near'
+      : distance <= MID_STAGE_METERS ||
+          leadMeters <= MID_STAGE_METERS + MID_STAGE_SLACK
+        ? 'mid'
+        : 'far'
+  return previous &&
+    STAGE_ORDER.indexOf(previous) > STAGE_ORDER.indexOf(current)
+    ? previous
+    : current
+}
+
+export function nextManeuverStage(stage: ManeuverStage): ManeuverStage | null {
+  return STAGE_ORDER[STAGE_ORDER.indexOf(stage) + 1] ?? null
+}
+
+/** Metros de aproximación que encuadra cada etapa. */
+export function stageApproachMeters(
+  stage: ManeuverStage,
+  leadMeters: number,
+): number {
+  if (stage === 'far') {
+    return Math.min(MAX_APPROACH_METERS, leadMeters + APPROACH_MARGIN)
+  }
+  const [limit, slack] =
+    stage === 'mid'
+      ? [MID_STAGE_METERS, MID_STAGE_SLACK]
+      : [NEAR_STAGE_METERS, NEAR_STAGE_SLACK]
+  return (leadMeters <= limit + slack ? leadMeters : limit) + APPROACH_MARGIN
 }
 
 const ROUNDABOUT_ENTER = 26
@@ -195,7 +297,8 @@ function approachBearingAt(
 export function buildManeuverSceneGeometry(
   candidate: JunctionCandidate,
   route: NavigationRoute | null,
-  approachMeters = 220,
+  stage: ManeuverStage | null = 'mid',
+  leadMeters = 200,
 ): ManeuverSceneGeometry | null {
   if (!route || route.coordinates.length < 2) return null
 
@@ -204,7 +307,8 @@ export function buildManeuverSceneGeometry(
 
   if (
     (candidate.kind === 'tunnel' || candidate.kind === 'bridge') &&
-    candidate.surface
+    candidate.surface &&
+    candidate.distanceMode === 'inside'
   ) {
     const begin = clamp(candidate.surface.beginDistance, 0, total)
     const end = clamp(
@@ -220,6 +324,7 @@ export function buildManeuverSceneGeometry(
     const firstPoint = points[0]
     const lastPoint = points[points.length - 1]
     return {
+      groupId: candidate.id,
       id: `${candidate.id}:${Math.round(sliceStart)}:${Math.round(sliceEnd)}:${firstPoint.lng.toFixed(5)},${firstPoint.lat.toFixed(5)}:${lastPoint.lng.toFixed(5)},${lastPoint.lat.toFixed(5)}`,
       kind: candidate.kind,
       route: points,
@@ -234,18 +339,24 @@ export function buildManeuverSceneGeometry(
     }
   }
 
+  // Al acercarse a un túnel o puente la acción es su entrada, como en un giro.
   const maneuver = candidate.maneuver
-  if (!maneuver) return null
+  const actionBegin = candidate.surface?.beginDistance ?? maneuver?.beginDistance
+  if (actionBegin === undefined) return null
 
-  const begin = clamp(maneuver.beginDistance, 0, total)
+  const begin = clamp(actionBegin, 0, total)
   // En Valhalla `endDistance` es donde empieza la siguiente maniobra, que puede
   // estar a kilómetros. Solo al entrar a una glorieta marca el final real (la
   // salida); en lo demás la acción ocurre en `beginDistance`.
   const end =
-    maneuver.type === ROUNDABOUT_ENTER
+    !candidate.surface && maneuver?.type === ROUNDABOUT_ENTER
       ? clamp(maneuver.endDistance, begin, Math.min(total, begin + MAX_ROUNDABOUT_METERS))
       : begin
-  const safeApproach = clamp(approachMeters, 60, 320)
+  const safeApproach = clamp(
+    stageApproachMeters(stage ?? 'mid', leadMeters),
+    MIN_APPROACH_METERS,
+    MAX_APPROACH_METERS,
+  )
   const exitMeters = clamp(safeApproach * 0.58, 55, 125)
   const sliceStart = Math.max(0, begin - safeApproach)
   const sliceEnd = Math.min(total, end + exitMeters)
@@ -255,6 +366,8 @@ export function buildManeuverSceneGeometry(
   const firstPoint = points[0]
   const lastPoint = points[points.length - 1]
   return {
+    groupId: candidate.id,
+    stage: stage ?? 'mid',
     id: `${candidate.id}:${Math.round(sliceStart)}:${Math.round(sliceEnd)}:${firstPoint.lng.toFixed(5)},${firstPoint.lat.toFixed(5)}:${lastPoint.lng.toFixed(5)},${lastPoint.lat.toFixed(5)}`,
     kind: candidate.kind,
     route: points,
@@ -276,7 +389,8 @@ export type ManeuverCameraFit = {
 const METERS_PER_DEGREE_LAT = 110_540
 const METERS_PER_DEGREE_LNG_EQUATOR = 111_320
 const WORLD_METERS = 40_075_016.686
-const MIN_FIT_ZOOM = 15.6
+/** Suficiente para 1 km de aproximación en un recuadro bajo de teléfono. */
+const MIN_FIT_ZOOM = 13
 const MAX_FIT_ZOOM = 18.8
 
 /**
@@ -395,7 +509,10 @@ export function buildProjectedManeuverScene(
   project: (lng: number, lat: number) => Point2D,
   viewWidth: number,
   viewHeight: number,
-): Omit<ManeuverCapture, 'key' | 'renderer' | 'imageUrl'> {
+): Omit<
+  ManeuverCapture,
+  'key' | 'contentKey' | 'frame' | 'renderer' | 'imageUrl'
+> {
   const route = geometry.route.map((point) => {
     const projected = project(point.lng, point.lat)
     return {

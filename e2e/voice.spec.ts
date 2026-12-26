@@ -201,7 +201,7 @@ test('voz: el panel prueba la voz elegida con volumen y velocidad', async ({
   }
 })
 
-test('voz: compone 300 m y ahora durante la navegación', async ({
+test('voz: avisa según la velocidad durante la navegación', async ({
   page,
 }) => {
   test.setTimeout(120_000)
@@ -289,11 +289,12 @@ test('voz: compone 300 m y ahora durante la navegación', async ({
       window as unknown as {
         __setFakeGeo?: (lat: number, lng: number) => void
       }
-    ).__setFakeGeo?.(24.1443, -110.3128)
+    ).__setFakeGeo?.(24.1448, -110.3128)
   })
+  // A 5 m/s el aviso previo toca a 100 m (20 s) y “Ahora” a 20 m (4 s).
   await expect
     .poll(async () =>
-      (await spoken()).some((item) => item.text.includes('En 150 metros')),
+      (await spoken()).some((item) => item.text.includes('En 90 metros')),
     )
     .toBe(true)
 
@@ -302,7 +303,7 @@ test('voz: compone 300 m y ahora durante la navegación', async ({
       window as unknown as {
         __setFakeGeo?: (lat: number, lng: number) => void
       }
-    ).__setFakeGeo?.(24.14535, -110.3128)
+    ).__setFakeGeo?.(24.14545, -110.3128)
   })
   await expect
     .poll(async () =>

@@ -78,8 +78,36 @@ class NavigationProgressTest {
         assertEquals(VoiceStage.APPROACH, voiceStage(290.0))
         assertEquals(VoiceStage.NOW, voiceStage(20.0))
         com.nortia.app.i18n.AppLocale.current = "es"
-        assertEquals("En 300 metros, gira a la derecha.", voicePrompt(290.0, "Gira a la derecha."))
-        assertEquals("Ahora, gira a la derecha.", voicePrompt(12.0, "Gira a la derecha."))
-        assertEquals("En 1 kilómetro, gira a la derecha.", voicePrompt(990.0, "Gira a la derecha."))
+        assertEquals("En 300 metros, gira a la derecha.", voicePrompt(290.0, "Gira a la derecha.", VoiceStage.APPROACH))
+        assertEquals("Ahora, gira a la derecha.", voicePrompt(110.0, "Gira a la derecha.", VoiceStage.NOW))
+        assertEquals("En 1 kilómetro, gira a la derecha.", voicePrompt(990.0, "Gira a la derecha.", VoiceStage.FAR))
+        assertEquals("En 60 metros, gira a la derecha.", voicePrompt(58.0, "Gira a la derecha.", VoiceStage.APPROACH))
+        assertEquals("En 1.8 kilómetros, gira a la derecha.", voicePrompt(1_800.0, "Gira a la derecha.", VoiceStage.FAR))
+    }
+
+    @Test
+    fun `la antelacion de la voz depende de la velocidad`() {
+        assertEquals(VoiceDistances(null, 60.0, 15.0), voiceDistances(1.4))
+        val city = voiceDistances(40 / 3.6)
+        assertEquals(1_000.0, city.far!!, 0.0)
+        assertEquals(222.0, city.approach, 1.0)
+        assertEquals(44.0, city.now, 1.0)
+        val highway = voiceDistances(110 / 3.6)
+        assertEquals(1_833.0, highway.far!!, 1.0)
+        assertEquals(600.0, highway.approach, 0.0)
+        assertEquals(120.0, highway.now, 0.0)
+
+        assertNull(voiceStage(900.0, 1.4))
+        assertEquals(VoiceStage.FAR, voiceStage(1_700.0, 110 / 3.6))
+        assertNull(voiceStage(700.0, 110 / 3.6))
+    }
+
+    @Test
+    fun `la velocidad se suaviza y se conserva al detenerse`() {
+        assertNull(smoothSpeed(null, 0.0))
+        assertEquals(10.0, smoothSpeed(null, 10.0)!!, 0.0)
+        assertEquals(14.0, smoothSpeed(10.0, 20.0)!!, 0.001)
+        assertEquals(10.0, smoothSpeed(10.0, 0.0)!!, 0.0)
+        assertEquals(10.0, smoothSpeed(10.0, null)!!, 0.0)
     }
 }

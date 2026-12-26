@@ -51,8 +51,15 @@ const serverPort = Number(process.env.NORTIA_PORT ?? 5173)
 
 export default defineConfig({
   envDir: '../../',
+  build: {
+    // Con número de despliegue se generan mapas para leer las trazas. El
+    // Dockerfile los separa: nunca se publican.
+    sourcemap: process.env.NORTIA_BUILD ? 'hidden' : false,
+  },
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version),
+    // Número de despliegue: distingue entregas con la misma versión.
+    __APP_BUILD__: JSON.stringify(process.env.NORTIA_BUILD ?? ''),
   },
   plugins: [
     react(),

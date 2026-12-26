@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./i18n": "./src/i18n/index.ts",
+    "./errors": "./src/errors/index.ts",
     "./styles/tokens.css": "./src/styles/tokens.css"
   },
   "types": "./src/index.ts",

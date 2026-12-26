@@ -10,7 +10,8 @@
     "content": "Content",
     "moderation": "Moderation",
     "tickets": "Tickets",
-    "audit": "Audit"
+    "audit": "Audit",
+    "errors": "Errors"
   },
   "login": {
     "title": "Team access",
@@ -443,5 +444,41 @@
   "markdown": {
     "write": "Write",
     "preview": "Preview"
+  },
+  "errorLog": {
+    "title": "Errors",
+    "subtitle": "Failures in the web app, the panel and Android, grouped and without personal data.",
+    "app": "App",
+    "version": "Version",
+    "error": "Error",
+    "count": "Times",
+    "lastSeen": "Last seen",
+    "state": "Status",
+    "open": "Open",
+    "resolved": "Resolved",
+    "all": "All",
+    "filterApp": "Filter by app",
+    "filterVersion": "Filter by version",
+    "showResolved": "Show resolved",
+    "resolve": "Mark resolved",
+    "reopen": "Reopen",
+    "details": "View trace",
+    "noStack": "No trace",
+    "screen": "Screen: {{screen}}",
+    "firstSeen": "First seen: {{date}}",
+    "loading": "Loading errors…",
+    "empty": "No matching errors.",
+    "loadError": "We could not load the errors.",
+    "saveError": "We could not save the change.",
+    "retry": "Try again",
+    "refresh": "Refresh",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {{page}}",
+    "apps": {
+      "web": "Web",
+      "admin": "Panel",
+      "android": "Android"
+    }
   }
 }

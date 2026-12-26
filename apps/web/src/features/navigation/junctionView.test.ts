@@ -11,6 +11,7 @@ import {
   junctionDisplayMs,
   junctionSettingsEqual,
   laneDirections,
+  laneGuidance,
   laneState,
   parseJunctionViewSettings,
   resolveJunctionCandidate,
@@ -47,6 +48,7 @@ function progress(
     legIndex: 0,
     currentManeuver: null,
     nextManeuver,
+    followingManeuver: null,
     distanceToNext: nextManeuver
       ? Math.max(0, nextManeuver.beginDistance - distanceAlong)
       : 0,
@@ -319,5 +321,24 @@ describe('vista de maniobra', () => {
     expect(
       junctionSettingsEqual(saved, { ...saved, mode: 'fullscreen' }),
     ).toBe(false)
+  })
+})
+
+describe('laneGuidance', () => {
+  it('resalta el sentido útil de cada carril y atenúa el resto', () => {
+    expect(
+      laneGuidance(
+        [
+          { directions: 8 },
+          { directions: 2 | 64, valid: 64 },
+          { directions: 64, valid: 64, active: 64 },
+        ],
+        10,
+      ),
+    ).toEqual([
+      { state: 'invalid', main: 'left', others: [] },
+      { state: 'possible', main: 'right', others: ['straight'] },
+      { state: 'recommended', main: 'right', others: [] },
+    ])
   })
 })

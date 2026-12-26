@@ -4,9 +4,14 @@ import type { NavigationRoute } from './navigation'
 import {
   buildManeuverSceneGeometry,
   buildProjectedManeuverScene,
+  captureFitsFrame,
   fitManeuverCamera,
+  maneuverCaptureKey,
   maneuverProgressFraction,
+  maneuverStage,
+  nextManeuverStage,
   projectPointOnRoute,
+  stageApproachMeters,
 } from './maneuverMap'
 
 function routeFixture(): NavigationRoute {
@@ -162,5 +167,124 @@ describe('motor de mapa de maniobra', () => {
     expect(maneuverProgressFraction(-10, 200)).toBe(0)
     expect(maneuverProgressFraction(500, 200)).toBe(1)
     expect(maneuverProgressFraction(10, 0)).toBe(0)
+  })
+})
+
+describe('etapas del acercamiento', () => {
+  it('cambia de etapa según la distancia', () => {
+    expect(maneuverStage(900, 1000)).toBe('far')
+    expect(maneuverStage(261, 1000)).toBe('far')
+    expect(maneuverStage(260, 1000)).toBe('mid')
+    expect(maneuverStage(90, 1000)).toBe('near')
+    expect(nextManeuverStage('far')).toBe('mid')
+    expect(nextManeuverStage('near')).toBeNull()
+  })
+
+  it('no retrocede aunque el GPS oscile', () => {
+    expect(maneuverStage(95, 200, 'near')).toBe('near')
+    expect(maneuverStage(280, 1000, 'mid')).toBe('mid')
+    expect(maneuverStage(80, 200, 'mid')).toBe('near')
+  })
+
+  it('omite etapas que durarían solo unos metros', () => {
+    expect(maneuverStage(300, 300)).toBe('mid')
+    expect(maneuverStage(100, 100)).toBe('near')
+  })
+
+  it('el auto siempre cabe en la escena al entrar en cada etapa', () => {
+    for (const lead of [100, 150, 200, 300, 400, 700, 1000]) {
+      for (let distance = lead; distance > 0; distance -= 5) {
+        const approach = stageApproachMeters(maneuverStage(distance, lead), lead)
+        expect(approach).toBeGreaterThan(distance)
+      }
+    }
+  })
+
+  it('con 1000 m de antelación la ruta visible cabe en el recuadro', () => {
+    const route: NavigationRoute = {
+      ...routeFixture(),
+      coordinates: [
+        [-105.08, 40.15],
+        [-105.08, 40.1645],
+        [-105.005, 40.1645],
+      ],
+      cumulative: [0, 1612, 8000],
+      totalDistance: 8000,
+    }
+    const base = candidateFixture()
+    const candidate: JunctionCandidate = {
+      ...base,
+      maneuver: { ...base.maneuver!, beginDistance: 1612, endDistance: 8000 },
+    }
+    const far = buildManeuverSceneGeometry(candidate, route, 'far', 1000)!
+    const near = buildManeuverSceneGeometry(candidate, route, 'near', 1000)!
+    expect(far.route[0].distance).toBeLessThanOrEqual(612)
+    expect(far.groupId).toBe(near.groupId)
+    expect(far.id).not.toBe(near.id)
+
+    const height = 230
+    const camera = fitManeuverCamera(far, 380, height)
+    const metersPerPixel =
+      (40_075_016.686 * Math.cos((40.15 * Math.PI) / 180)) /
+      (512 * 2 ** camera.zoom)
+    expect(1018 / metersPerPixel).toBeLessThan(height)
+    expect(fitManeuverCamera(near, 380, height).zoom).toBeGreaterThan(
+      camera.zoom + 1.5,
+    )
+  })
+
+  it('al acercarse a un túnel encuadra su entrada', () => {
+    const surface = {
+      kind: 'tunnel' as const,
+      beginIndex: 1,
+      endIndex: 2,
+      beginDistance: 150,
+      endDistance: 231,
+    }
+    const candidate: JunctionCandidate = {
+      id: 'surface-tunnel-1-2',
+      kind: 'tunnel',
+      distance: 120,
+      distanceMode: 'ahead',
+      instruction: '',
+      direction: 'straight',
+      surface,
+    }
+    const ahead = buildManeuverSceneGeometry(candidate, routeFixture(), 'mid')!
+    expect(ahead.route[0].distance).toBe(0)
+    expect(ahead.actionDistance).toBe(150)
+    const inside = buildManeuverSceneGeometry(
+      { ...candidate, distanceMode: 'inside' },
+      routeFixture(),
+      null,
+    )!
+    expect(inside.actionDistance).toBe(231)
+  })
+
+  it('separa las capturas de día, noche y sin conexión', () => {
+    const geometry = buildManeuverSceneGeometry(
+      candidateFixture(),
+      routeFixture(),
+    )!
+    const base = { geometry, online: true, night: false, width: 300, height: 200 }
+    const keys = new Set([
+      maneuverCaptureKey(base),
+      maneuverCaptureKey({ ...base, night: true }),
+      maneuverCaptureKey({ ...base, online: false }),
+      maneuverCaptureKey({ ...base, width: 301 }),
+    ])
+    expect(keys.size).toBe(4)
+  })
+
+  it('reutiliza capturas de tamaño parecido y descarta las muy distintas', () => {
+    expect(
+      captureFitsFrame({ width: 401, height: 452 }, { width: 399, height: 423 }),
+    ).toBe(true)
+    expect(
+      captureFitsFrame({ width: 400, height: 450 }, { width: 1280, height: 400 }),
+    ).toBe(false)
+    expect(
+      captureFitsFrame({ width: 200, height: 200 }, { width: 400, height: 400 }),
+    ).toBe(false)
   })
 })

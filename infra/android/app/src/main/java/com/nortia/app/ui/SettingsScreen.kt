@@ -56,6 +56,7 @@ import com.nortia.app.go
 import com.nortia.app.openLegal
 import com.nortia.app.openUpdateDialog
 import com.nortia.app.setLanguage
+import com.nortia.app.setErrorReportsEnabled
 import com.nortia.app.setLocationConsent
 import com.nortia.app.setMapStyle
 import com.nortia.app.setNotificationsEnabled
@@ -73,6 +74,7 @@ fun SettingsScreen(vm: NortiaViewModel) {
     val language by vm.language.collectAsState()
     val is3D by vm.is3D.collectAsState()
     val locationConsent by vm.locationConsent.collectAsState()
+    val errorReports by vm.errorReportsEnabled.collectAsState()
     val notificationsEnabled by vm.notificationsEnabled.collectAsState()
     val locationLoading by vm.locationLoading.collectAsState()
     val pendingSync by vm.pendingSyncCount.collectAsState()
@@ -430,6 +432,20 @@ fun SettingsScreen(vm: NortiaViewModel) {
                             Spacer(Modifier.width(8.dp))
                             Text(tr("Obteniendo ubicación…"), style = MaterialTheme.typography.bodySmall)
                         }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tr("Enviar informes de errores"), fontWeight = FontWeight.Medium)
+                            Text(tr("Si la app se cierra sola, envía el error, la versión y la pantalla. No incluye tu cuenta, tu ubicación ni tus búsquedas."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = errorReports,
+                            onCheckedChange = { vm.setErrorReportsEnabled(it) },
+                        )
                     }
                 }
 

@@ -19,6 +19,8 @@ test-results/
 
 # Despliegue
 .deploy-tag
+# Mapas de código de cada despliegue: contienen el código fuente.
+infra/sourcemaps/
 helm/nortia/values.local.yaml
 
 # Carpetas de trabajo de Supabase Studio

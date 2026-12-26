@@ -67,6 +67,10 @@ if [[ ! -f "$APK" ]]; then
   exit 1
 fi
 
+if [[ ! -f "${APK%.apk}.mapping.txt" ]]; then
+  echo "Aviso: falta ${APK%.apk}.mapping.txt; las trazas de error de esta versión no se podrán leer." >&2
+fi
+
 SERVICE_KEY="${NORTIA_SUPABASE_SERVICE_ROLE_KEY:-${SUPABASE_SERVICE_ROLE_KEY:-}}"
 if [[ -z "$SERVICE_KEY" ]] && [[ -f "$ROOT/helm/nortia/values.local.yaml" ]]; then
   SERVICE_KEY="$(python3 - "$ROOT/helm/nortia/values.local.yaml" <<'PY'

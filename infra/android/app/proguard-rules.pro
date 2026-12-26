@@ -2,6 +2,10 @@
 -keep class org.maplibre.** { *; }
 -dontwarn org.maplibre.**
 
+# Las trazas de error se leen con el mapping.txt de cada versión.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
 # WorkManager crea los Worker por reflexión.
 -keep class com.nortia.app.worker.NotificationWorker { *; }
 

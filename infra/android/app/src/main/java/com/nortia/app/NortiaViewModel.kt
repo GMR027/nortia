@@ -3,6 +3,7 @@ package com.nortia.app
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nortia.app.data.CrashReporter
 import com.nortia.app.data.ApiClient
 import com.nortia.app.data.ApiException
 import com.nortia.app.data.AppConfig
@@ -156,6 +157,7 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
     val map3DImmersive = MutableStateFlow(store.map3DImmersive)
     val mapMarkerSize = MutableStateFlow(MarkerSizing.normalizeMapMarkerSize(store.mapMarkerSize))
     val locationConsent = MutableStateFlow(store.locationConsent)
+    val errorReportsEnabled = MutableStateFlow(store.errorReportsEnabled)
     val notificationsEnabled = MutableStateFlow(store.notificationsEnabled)
     val userLocation = MutableStateFlow<GeoPoint?>(null)
     internal var lastMapCamera: CameraPosition? = null
@@ -342,6 +344,10 @@ class NortiaViewModel(application: Application) : AndroidViewModel(application) 
     internal val markerImageRequests = mutableSetOf<String>()
 
     init {
+        // Solo el nombre: algunas pantallas llevan datos dentro.
+        viewModelScope.launch {
+            screen.collectLatest { CrashReporter.screen = it.toString().substringBefore("(") }
+        }
         AppLocale.current = store.language
         language.value = AppLocale.current
         OfflineMapsManager.init(app)

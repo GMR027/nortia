@@ -85,6 +85,13 @@ data class SavedPlace(
     val categoryImagePath: String? = null,
 )
 
+/** Carril de Valhalla; los tres campos son máscaras de sentidos permitidos. */
+data class NavigationLane(
+    val directions: Int,
+    val valid: Int? = null,
+    val active: Int? = null,
+)
+
 data class RouteManeuver(
     val id: String,
     val type: Int,
@@ -95,7 +102,13 @@ data class RouteManeuver(
     val timeSeconds: Double,
     val streetName: String?,
     val roundaboutExit: Int? = null,
+    val lanes: List<NavigationLane> = emptyList(),
+    /** La siguiente maniobra llega enseguida. */
+    val chained: Boolean = false,
 )
+
+/** Geometría codificada de un tramo y dónde empieza dentro de la ruta completa. */
+data class RouteLegShape(val shape: String, val baseIndex: Int)
 
 data class RoutePlan(
     val coordinates: List<GeoPoint>,
@@ -111,6 +124,7 @@ data class RoutePlan(
     val via: List<GeoPoint> = emptyList(),
     /** Lo que la persona pidió evitar; se conserva al recalcular. */
     val avoid: RouteAvoid = RouteAvoid(),
+    val legShapes: List<RouteLegShape> = emptyList(),
 )
 
 data class RouteAvoid(

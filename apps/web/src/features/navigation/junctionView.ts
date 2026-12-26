@@ -430,3 +430,34 @@ export function laneState(
   }
   return 'invalid'
 }
+
+export type NavigationLaneList = readonly NavigationLane[]
+
+export type LaneGuidance = {
+  state: LaneState
+  /** Sentido que se resalta: el de la maniobra si el carril lo permite. */
+  main: LaneDirection
+  /** Resto de sentidos permitidos; se dibujan atenuados. */
+  others: LaneDirection[]
+}
+
+/** Prepara los carriles para dibujarlos, de izquierda a derecha. */
+export function laneGuidance(
+  lanes: NavigationLaneList,
+  maneuverType: number,
+): LaneGuidance[] {
+  return lanes.map((lane) => {
+    const directions = laneDirections(lane.directions)
+    const useful = laneDirections((lane.active || lane.valid) ?? 0)
+    const desired = desiredLaneDirection(maneuverType)
+    const main =
+      useful[0] ??
+      (directions.includes(desired) ? desired : directions[0]) ??
+      'straight'
+    return {
+      state: laneState(lane, maneuverType),
+      main,
+      others: directions.filter((direction) => direction !== main),
+    }
+  })
+}

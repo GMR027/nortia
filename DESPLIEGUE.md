@@ -41,6 +41,12 @@ El script:
 5. Ejecuta `helm upgrade --install nortia ./helm/nortia -n nortia` y espera
    los rollouts.
 
+### Mapas de código
+
+Cada compilación guarda en `infra/sourcemaps/<tag>/` los mapas para leer las
+trazas de la página **Errores** del panel. No se publican ni se suben al
+repositorio; consérvalos mientras esa versión esté en uso.
+
 ## Primer administrador
 
 Después de registrarte en la app:

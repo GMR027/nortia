@@ -198,4 +198,62 @@ class Maneuver2DTest {
         val (geometry, _) = longStretchGeometry(type = 26, end = 90.0)
         assertEquals(geometry.actionDistance + 90.0 + 125.0, geometry.route.last().distance, 1.0)
     }
+
+    @Test
+    fun stagesAdvanceWithDistanceAndNeverGoBack() {
+        assertEquals(ManeuverStage.FAR, Maneuver2DEngine.stageFor(900.0, 1_000.0))
+        assertEquals(ManeuverStage.MID, Maneuver2DEngine.stageFor(260.0, 1_000.0))
+        assertEquals(ManeuverStage.NEAR, Maneuver2DEngine.stageFor(90.0, 1_000.0))
+        assertEquals(ManeuverStage.NEAR, Maneuver2DEngine.stageFor(95.0, 200.0, ManeuverStage.NEAR))
+        assertEquals(ManeuverStage.MID, Maneuver2DEngine.stageFor(280.0, 1_000.0, ManeuverStage.MID))
+        // Etapas que durarían solo unos metros se omiten.
+        assertEquals(ManeuverStage.MID, Maneuver2DEngine.stageFor(300.0, 300.0))
+        assertEquals(ManeuverStage.NEAR, Maneuver2DEngine.stageFor(100.0, 100.0))
+        assertEquals(null, Maneuver2DEngine.nextStage(ManeuverStage.NEAR))
+    }
+
+    @Test
+    fun vehicleIsInsideTheSceneAtEveryStage() {
+        for (lead in listOf(100, 150, 200, 300, 400, 700, 1_000)) {
+            for (distance in lead downTo 1 step 5) {
+                val stage = Maneuver2DEngine.stageFor(distance.toDouble(), lead.toDouble())
+                val approach = Maneuver2DEngine.stageApproachMeters(stage, lead.toDouble())
+                assertTrue("antelación $lead, a $distance m", approach > distance)
+            }
+        }
+    }
+
+    @Test
+    fun longLeadFitsAShortPanelAndNearStageZoomsIn() {
+        val coords = listOf(
+            GeoPoint(40.1500, -105.0800),
+            GeoPoint(40.1645, -105.0800),
+            GeoPoint(40.1645, -105.0050),
+        )
+        val begin = distanceMeters(coords[0], coords[1])
+        val total = begin + distanceMeters(coords[1], coords[2])
+        val nav = NavigationRoute(coords, listOf(0.0, begin, total), total, 400.0, emptyList(), "Destino", "car")
+        val candidate = Maneuver2DEngine.candidateFor(
+            progress(maneuver(begin = begin, end = total), along = begin - 1_000.0),
+            JunctionSettings(distanceM = 1_000),
+        )!!
+        val far = Maneuver2DEngine.buildGeometry(candidate, nav, ManeuverStage.FAR, 1_000.0)!!
+        val near = Maneuver2DEngine.buildGeometry(candidate, nav, ManeuverStage.NEAR, 1_000.0)!!
+        assertTrue(far.route.first().distance <= begin - 1_000.0)
+        assertEquals(far.groupId, near.groupId)
+        assertTrue(far.id != near.id)
+
+        val camera = Maneuver2DEngine.fitCamera(far, 380.0, 230.0)
+        val metersPerPixel = 40_075_016.686 * kotlin.math.cos(Math.toRadians(40.15)) /
+            (512.0 * Math.pow(2.0, camera.zoom))
+        assertTrue(1_018.0 / metersPerPixel < 230.0)
+        assertTrue(Maneuver2DEngine.fitCamera(near, 380.0, 230.0).zoom > camera.zoom + 1.5)
+    }
+
+    @Test
+    fun reusesSnapshotsOfSimilarSizeOnly() {
+        assertTrue(Maneuver2DEngine.captureFitsFrame(1_050, 700, 1_050, 660))
+        assertFalse(Maneuver2DEngine.captureFitsFrame(1_050, 700, 1_050, 1_900))
+        assertFalse(Maneuver2DEngine.captureFitsFrame(0, 0, 1_050, 700))
+    }
 }

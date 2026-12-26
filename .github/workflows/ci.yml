@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -55,3 +56,72 @@ jobs:
       - name: Pruebas y lint
         working-directory: infra/android
         run: ./gradlew :app:testDebugUnitTest :app:lintDebug --continue
+
+  # Pruebas de invitado: no necesitan base de datos ni motor de rutas.
+  e2e-invitado:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Dirección sin servidor a propósito: la app debe funcionar igual.
+      VITE_SUPABASE_URL: http://localhost:59999
+      VITE_SUPABASE_ANON_KEY: sin-servidor
+      E2E_MISSING_BACKEND: http://localhost:59999
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e --project=chromium e2e/home.spec.ts e2e/map-location-search.spec.ts e2e/navigation.spec.ts e2e/routing.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-invitado
+          path: test-results
+          retention-days: 7
+
+  # El resto, con Supabase completo. De momento informa sin bloquear: cuando
+  # lleve un tiempo estable, quita continue-on-error.
+  e2e-completa:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { parte: "1", prueba: "pnpm test:e2e --project=chromium --shard=1/3" }
+          - { parte: "2", prueba: "pnpm test:e2e --project=chromium --shard=2/3" }
+          - { parte: "3", prueba: "pnpm test:e2e --project=chromium --shard=3/3" }
+          # Cambian documentos legales y versiones globales: van en su propia base.
+          - { parte: "datos-globales", prueba: "pnpm db:rls-test && pnpm test:e2e --project=admin-content --no-deps" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Supabase local
+        run: |
+          pnpm run setup
+          pnpm supabase:up --wait --wait-timeout 300
+          pnpm db:migrate
+      - run: ${{ matrix.prueba }}
+      - name: Registros de Supabase
+        if: failure()
+        run: docker compose --env-file .env -f infra/docker-compose.yml logs --tail=200 > supabase.log
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-completa-${{ matrix.parte }}
+          path: |
+            test-results
+            supabase.log
+          retention-days: 7

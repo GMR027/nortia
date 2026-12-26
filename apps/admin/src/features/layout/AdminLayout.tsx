@@ -8,6 +8,7 @@ import {
 } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
+  Bug,
   FileText,
   LayoutDashboard,
   LifeBuoy,
@@ -30,6 +31,7 @@ const LINKS = [
   { to: '/moderation', key: 'sidebar.moderation', icon: ShieldAlert },
   { to: '/tickets', key: 'sidebar.tickets', icon: LifeBuoy },
   { to: '/audit', key: 'sidebar.audit', icon: ScrollText },
+  { to: '/errors', key: 'sidebar.errors', icon: Bug },
 ] as const
 
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {

@@ -33,6 +33,8 @@ export type NavigationManeuver = {
   type: number
   instruction: string
   verbal: string
+  /** La siguiente maniobra llega enseguida. */
+  chained?: boolean
   legIndex: number
   beginIndex: number
   endIndex: number
@@ -84,6 +86,8 @@ export type NavigationProgress = {
   legIndex: number
   currentManeuver: NavigationManeuver | null
   nextManeuver: NavigationManeuver | null
+  /** Maniobra encadenada a la próxima, si llega enseguida. */
+  followingManeuver: NavigationManeuver | null
   distanceToNext: number
   currentStreet?: string
   remainingDistance: number
@@ -191,6 +195,7 @@ export function buildNavigationRoute(trip: ValhallaTrip): NavigationRoute | null
         instruction,
         verbal:
           maneuver.verbal_pre_transition_instruction?.trim() || instruction,
+        ...(maneuver.verbal_multi_cue === true ? { chained: true } : {}),
         legIndex,
         beginIndex,
         endIndex: endIndexSafe,
@@ -358,6 +363,10 @@ export function getNavigationProgress(
         maneuver.type !== 1 && maneuver.beginDistance > distanceAlong + 2,
     ) ?? null
 
+  const followingManeuver = nextManeuver?.chained
+    ? (route.maneuvers[route.maneuvers.indexOf(nextManeuver) + 1] ?? null)
+    : null
+
   const remainingDistance = Math.max(0, route.totalDistance - distanceAlong)
   const destination = toLatLng(route.coordinates[route.coordinates.length - 1])
   const distanceToDestination = distanceMeters(position, destination)
@@ -411,6 +420,7 @@ export function getNavigationProgress(
     legIndex,
     currentManeuver,
     nextManeuver,
+    followingManeuver,
     distanceToNext,
     ...(currentManeuver?.streetName || currentManeuver?.beginStreetName
       ? {

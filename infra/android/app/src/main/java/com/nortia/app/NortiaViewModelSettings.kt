@@ -424,6 +424,11 @@ fun NortiaViewModel.setMapMarkerSize(size: Float) {
     }
 }
 
+fun NortiaViewModel.setErrorReportsEnabled(enabled: Boolean) {
+    errorReportsEnabled.value = enabled
+    store.errorReportsEnabled = enabled
+}
+
 fun NortiaViewModel.setLocationConsent(enabled: Boolean) {
     locationConsent.value = enabled
     store.locationConsent = enabled

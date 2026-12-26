@@ -4,19 +4,23 @@ import { useReducedMotion } from 'framer-motion'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useOnlineStatus } from '../offline/useOnlineStatus'
+import { useMapPreferences } from '../map/MapPreferencesContext'
 import { useUserPreferences } from '../settings/UserPreferencesContext'
 import { formatDistance } from '../routing/format'
 import { JunctionScene } from './JunctionScene'
 import { ManeuverIcon } from './ManeuverIcon'
 import { ManeuverProgressBar } from './ManeuverProgressBar'
-import { ManeuverScene } from './ManeuverScene'
+import { LaneStrip } from './LaneStrip'
+import { ManeuverSceneStack } from './ManeuverSceneStack'
+import { ThenManeuver } from './ThenManeuver'
+import { hasLaneChoice, rememberManeuverFrame } from './maneuverFrame'
 import {
   maneuverProgressFraction,
   type ManeuverSceneGeometry,
 } from './maneuverMap'
 import { useManeuverMapCapture } from './useManeuverMapCapture'
-import type { JunctionCandidate, LaneState } from './junctionView'
-import type { ManeuverIconName } from './navigation'
+import type { JunctionCandidate } from './junctionView'
+import type { ManeuverIconName, NavigationManeuver } from './navigation'
 
 type JunctionViewProps = {
   candidate: JunctionCandidate
@@ -36,6 +40,8 @@ type JunctionViewProps = {
   vehicleAccuracy?: number | null
   /** Distancia fijada al abrir la vista para la barra de aproximación. */
   initialDistance?: number | null
+  /** Maniobra que llega justo después de esta. */
+  following?: NavigationManeuver | null
 }
 
 function kindLabel(
@@ -81,12 +87,6 @@ function iconNameFor(candidate: JunctionCandidate): ManeuverIconName {
   }
 }
 
-const LANE_STATE_DOT: Record<LaneState, string> = {
-  recommended: 'bg-mercedes-accent shadow-[0_0_10px_rgba(242,194,0,.6)]',
-  possible: 'bg-[#d0d0d0]',
-  invalid: 'bg-[#5a5a5a]',
-}
-
 export function JunctionView({
   candidate,
   fullscreen,
@@ -100,9 +100,11 @@ export function JunctionView({
   vehicleDistanceAlong = null,
   vehicleAccuracy = null,
   initialDistance = null,
+  following = null,
 }: JunctionViewProps) {
   const { t } = useTranslation('navigation')
   const online = useOnlineStatus()
+  const night = useMapPreferences().resolvedMapStyle === 'dark'
   const systemReduceMotion = useReducedMotion()
   const { preferences } = useUserPreferences()
   const reduceMotion =
@@ -116,9 +118,10 @@ export function JunctionView({
     if (!element) return
 
     const updateSize = () => {
-      const rect = element.getBoundingClientRect()
-      const width = Math.round(rect.width)
-      const height = Math.round(rect.height)
+      // Sin las transformaciones de la animación de entrada, que falsearían
+      // el tamaño y obligarían a capturar dos veces.
+      const width = element.clientWidth
+      const height = element.clientHeight
       setSceneSize((previous) =>
         previous.width === width && previous.height === height
           ? previous
@@ -132,11 +135,29 @@ export function JunctionView({
     return () => observer.disconnect()
   }, [])
 
+  const showLanes = hasLaneChoice(candidate)
+  const candidateRef = useRef(candidate)
+  candidateRef.current = candidate
+  useEffect(() => {
+    if (preview) return
+    rememberManeuverFrame(
+      {
+        layout,
+        fullscreen,
+        candidate: candidateRef.current,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+      },
+      sceneSize,
+    )
+  }, [fullscreen, layout, preview, sceneSize])
+
   const { capture, failed } = useManeuverMapCapture({
     geometry: sceneRequest,
     width: sceneSize.width,
     height: sceneSize.height,
     online,
+    night,
   })
 
   const stableInitialDistance =
@@ -171,8 +192,9 @@ export function JunctionView({
     candidate.kind === 'roundabout' && candidate.roundaboutExit
       ? t('junctionExit', { number: candidate.roundaboutExit })
       : null
-  const hasRealLanes = Boolean(candidate.lanes?.length)
-  const sceneFrameClass = `relative min-h-0 flex-1 overflow-hidden bg-[#e6e3db] ${
+  const sceneFrameClass = `relative min-h-0 flex-1 overflow-hidden ${
+    night ? 'bg-[#0a1a2b]' : 'bg-[#e6e3db]'
+  } ${
     fullscreen && !preview
       ? ''
       : 'rounded-xl border border-map-border/80 shadow-[0_12px_28px_rgba(0,0,0,.22)]'
@@ -195,7 +217,7 @@ export function JunctionView({
               title={t('junctionExitFullscreen')}
               className={
                 compact
-                  ? 'grid size-10 place-items-center rounded-xl border border-white/25 bg-map-ink/70 text-white backdrop-blur-md transition-colors hover:bg-map-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+                  ? 'grid size-10 place-items-center rounded-xl border border-white/25 bg-map-primary-strong/80 text-white backdrop-blur-md transition-colors hover:bg-map-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
                   : 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border bg-map-primary/70 px-3 text-sm font-semibold text-map-text backdrop-blur transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
               }
             >
@@ -235,13 +257,13 @@ export function JunctionView({
           title={t('junctionFullscreen')}
           className={
             compact
-              ? 'grid size-10 place-items-center rounded-xl border border-white/25 bg-map-ink/70 text-white backdrop-blur-md transition-colors hover:bg-map-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+              ? 'grid size-10 place-items-center rounded-xl border border-white/25 bg-map-primary-strong/80 text-white backdrop-blur-md transition-colors hover:bg-map-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
               : 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-map-border bg-map-primary/70 px-3 text-sm font-semibold text-map-text backdrop-blur transition-colors hover:border-mercedes-blue-gray hover:bg-map-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
           }
         >
           <Maximize2 aria-hidden="true" size={19} />
           {compact ? null : (
-            <span className="hidden whitespace-nowrap lg:inline">
+            <span className="hidden whitespace-nowrap 2xl:inline">
               {t('junctionFullscreen')}
             </span>
           )}
@@ -319,28 +341,38 @@ export function JunctionView({
           ref={sceneFrameRef}
           data-testid="junction-scene-frame"
           data-renderer={renderer}
+          data-stage={sceneRequest?.stage}
+          data-night={night ? 'true' : 'false'}
           className={sceneFrameClass}
         >
           {capture ? (
-            <ManeuverScene
+            <ManeuverSceneStack
               capture={capture}
+              frame={sceneSize}
               kind={candidate.kind}
               direction={candidate.direction}
               label={candidate.instruction || label}
               vehicleDistance={vehicleDistanceAlong}
               vehicleAccuracy={vehicleAccuracy}
               reduceMotion={reduceMotion}
+              night={night}
             />
           ) : renderer === 'fallback' ? (
-            <JunctionScene candidate={candidate} />
+            <JunctionScene candidate={candidate} night={night} />
           ) : (
             <div
               aria-hidden="true"
-              className="relative h-full w-full overflow-hidden bg-[radial-gradient(circle_at_50%_38%,#f8faf8_0%,#e4e9e5_58%,#d1dcd8_100%)]"
+              className={`relative h-full w-full overflow-hidden ${
+                night
+                  ? 'bg-[radial-gradient(circle_at_50%_38%,#16283b_0%,#0e1f31_58%,#0a1a2b_100%)]'
+                  : 'bg-[radial-gradient(circle_at_50%_38%,#f8faf8_0%,#e4e9e5_58%,#d1dcd8_100%)]'
+              }`}
               data-testid="junction-scene-loading"
             >
               <div
                 className={`absolute inset-0 bg-[linear-gradient(125deg,transparent_30%,rgba(255,255,255,.55)_48%,transparent_66%)] ${
+                  night ? 'opacity-10' : ''
+                } ${
                   reduceMotion ? '' : 'animate-pulse'
                 }`}
               />
@@ -360,7 +392,7 @@ export function JunctionView({
             }`}
           >
             {!fullscreen ? (
-              <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-xl border border-white/25 bg-map-ink/70 px-1.5 py-1 text-white shadow-[0_4px_14px_rgba(0,0,0,.28)] backdrop-blur-md">
+              <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-xl border border-white/25 bg-map-primary-strong/85 px-1.5 py-1 text-white shadow-[0_4px_14px_rgba(0,0,0,.28)] backdrop-blur-md">
                 <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-mercedes-accent text-accent-contrast">
                   <ManeuverIcon name={iconNameFor(candidate)} size={18} />
                 </span>
@@ -372,6 +404,10 @@ export function JunctionView({
                   <p className="mt-0.5 whitespace-nowrap text-[11px] font-bold leading-none text-white">
                     {distanceText}
                   </p>
+                  <ThenManeuver
+                    maneuver={following}
+                    className="mt-1 text-[11px] leading-none"
+                  />
                 </div>
               </div>
             ) : null}
@@ -383,44 +419,17 @@ export function JunctionView({
           />
         </div>
 
-        {candidate.kind === 'lanes' ? (
-          <div
-            className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-sm text-map-muted ${
-              fullscreen && !preview ? 'px-3 pb-2' : ''
-            }`}
-          >
-            <span className="inline-flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className={`size-2.5 rounded-full ${LANE_STATE_DOT.recommended}`}
-              />
-              {t('junctionLaneRecommended')}
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className={`size-2.5 rounded-full ${LANE_STATE_DOT.possible}`}
-              />
-              {t('junctionLanePossible')}
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className={`grid size-3 place-items-center rounded-sm text-[10px] leading-none text-white ${LANE_STATE_DOT.invalid}`}
-              >
-                ×
-              </span>
-              {t('junctionLaneInvalid')}
-            </span>
-            {!hasRealLanes ? (
-              <span className="basis-full text-center text-xs text-map-muted">
-                {t('junctionLanesFallback')}
-              </span>
-            ) : null}
+        {showLanes && candidate.lanes ? (
+          <div className={fullscreen && !preview ? 'px-3 pb-2' : ''}>
+            <LaneStrip
+              lanes={candidate.lanes}
+              maneuverType={candidate.maneuver?.type ?? 0}
+            />
           </div>
         ) : null}
 
-        {candidate.kind === 'tunnel' || candidate.kind === 'bridge' ? (
+        {!showLanes &&
+        (candidate.kind === 'tunnel' || candidate.kind === 'bridge') ? (
           <p
             className={`truncate text-center text-sm text-map-muted ${
               fullscreen && !preview ? 'px-3 pb-2' : ''

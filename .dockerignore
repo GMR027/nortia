@@ -22,6 +22,7 @@ infra/valhalla
 infra/certs
 infra/supabase
 infra/scripts
+infra/sourcemaps
 infra/volumes/db
 infra/volumes/api
 infra/volumes/templates

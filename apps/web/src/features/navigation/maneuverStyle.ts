@@ -16,7 +16,7 @@ type LooseStyle = {
   [key: string]: unknown
 }
 
-const PALETTE = {
+const DAY_PALETTE = {
   background: '#edf0ed',
   wood: '#cbdcc9',
   grass: '#dbe7d7',
@@ -26,15 +26,52 @@ const PALETTE = {
   water: '#99c9d9',
   waterOutline: '#75adbf',
   waterway: '#8fc0d0',
-  building: '#c3ced0',
+  buildingRamp: ['#d4dcda', '#c7d1d1', '#bac8ca', '#aebfc2'],
+  buildingEdge: '#8f9ea3',
   buildingOutline: '#899ba0',
   buildingShadow: '#697981',
   road: '#fffefa',
+  roadShadow: '#65747b',
+  laneGuide: '#d8d6cf',
   roadCasing: '#89969b',
   roadCasingSecondary: '#a1aaa9',
   roadCasingLocal: '#b2b9b6',
   roadCasingMinor: '#c2c7c2',
-} as const
+  labelMajor: '#3f3d38',
+  labelSecondary: '#4d4a44',
+  labelLocal: '#5a574f',
+  labelHalo: '#ffffff',
+}
+
+type ManeuverPalette = typeof DAY_PALETTE
+
+/** Misma jerarquía que de día, sobre el azul marino del estilo Noche. */
+const NIGHT_PALETTE: ManeuverPalette = {
+  background: '#0a1a2b',
+  wood: '#0f2b2b',
+  grass: '#113030',
+  sand: '#262c29',
+  residential: '#0e1f31',
+  park: '#123433',
+  water: '#0b3450',
+  waterOutline: '#1f5a75',
+  waterway: '#124360',
+  buildingRamp: ['#1a2938', '#1f3042', '#26394d', '#2e4359'],
+  buildingEdge: '#3a4e63',
+  buildingOutline: '#33465a',
+  buildingShadow: '#02080f',
+  road: '#53677c',
+  roadShadow: '#01060c',
+  laneGuide: '#8395a8',
+  roadCasing: '#05101b',
+  roadCasingSecondary: '#07131f',
+  roadCasingLocal: '#081624',
+  roadCasingMinor: '#0a1927',
+  labelMajor: '#eef4fb',
+  labelSecondary: '#dbe5ef',
+  labelLocal: '#c3d0dd',
+  labelHalo: '#08182a',
+}
 
 const ROAD_FILL_WIDTHS: Record<string, unknown> = {
   'road-major': [
@@ -170,9 +207,13 @@ function sourceStyle(online: boolean): StyleSpecification {
 
 /**
  * Deriva del estilo Mercedes un mapa 2D limpio para la captura de maniobra:
- * sin etiquetas ni 3D, con bloques grises y vialidad blanca ensanchada.
+ * sin 3D, con los nombres de las calles y la vialidad ensanchada.
  */
-export function buildManeuverStyle(online: boolean): StyleSpecification {
+export function buildManeuverStyle(
+  online: boolean,
+  night = false,
+): StyleSpecification {
+  const PALETTE = night ? NIGHT_PALETTE : DAY_PALETTE
   const style = sourceStyle(online) as unknown as LooseStyle
   const layers = style.layers.filter(
     (layer) =>
@@ -206,7 +247,7 @@ export function buildManeuverStyle(online: boolean): StyleSpecification {
     shadow.id = `maneuver-${layer.id}-shadow`
     shadow.paint = {
       ...(shadow.paint ?? {}),
-      'line-color': '#65747b',
+      'line-color': PALETTE.roadShadow,
       'line-opacity': 0.23,
       'line-blur': 2,
       'line-translate': [0.8, 2.4],
@@ -227,7 +268,7 @@ export function buildManeuverStyle(online: boolean): StyleSpecification {
     laneGuide.id = 'maneuver-road-major-lane-guide'
     laneGuide.paint = {
       ...(laneGuide.paint ?? {}),
-      'line-color': '#d8d6cf',
+      'line-color': PALETTE.laneGuide,
       'line-width': [
         'interpolate',
         ['linear'],
@@ -288,19 +329,19 @@ export function buildManeuverStyle(online: boolean): StyleSpecification {
           ['linear'],
           ['to-number', ['coalesce', ['get', 'render_height'], 6]],
           0,
-          '#d4dcda',
+          PALETTE.buildingRamp[0],
           6,
-          '#c7d1d1',
+          PALETTE.buildingRamp[1],
           16,
-          '#bac8ca',
+          PALETTE.buildingRamp[2],
           40,
-          '#aebfc2',
+          PALETTE.buildingRamp[3],
         ]
         layer.paint['fill-opacity'] = 0.94
         layer.paint['fill-outline-color'] = PALETTE.buildingOutline
         break
       case 'building-outline':
-        layer.paint['line-color'] = '#8f9ea3'
+        layer.paint['line-color'] = PALETTE.buildingEdge
         layer.paint['line-width'] = [
           'interpolate',
           ['linear'],
@@ -376,11 +417,11 @@ export function buildManeuverStyle(online: boolean): StyleSpecification {
         layer.layout['text-letter-spacing'] = 0.01
         layer.paint['text-color'] =
           layer.id === 'road-label-major'
-            ? '#3f3d38'
+            ? PALETTE.labelMajor
             : layer.id === 'road-label-secondary'
-              ? '#4d4a44'
-              : '#5a574f'
-        layer.paint['text-halo-color'] = '#ffffff'
+              ? PALETTE.labelSecondary
+              : PALETTE.labelLocal
+        layer.paint['text-halo-color'] = PALETTE.labelHalo
         layer.paint['text-halo-width'] = 2.2
         break
       }

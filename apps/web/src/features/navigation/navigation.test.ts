@@ -136,6 +136,29 @@ describe('navegación', () => {
     expect(progress.eta.getTime()).toBe(now + progress.remainingTime * 1000)
   })
 
+  it('muestra la maniobra encadenada solo si Valhalla la marca', () => {
+    expect(
+      getNavigationProgress(buildNavigationRoute(trip)!, start, 45)
+        .followingManeuver,
+    ).toBeNull()
+
+    const chained = {
+      ...trip,
+      legs: trip.legs.map((leg) => ({
+        ...leg,
+        maneuvers: leg.maneuvers?.map((maneuver) =>
+          maneuver.type === 10
+            ? { ...maneuver, verbal_multi_cue: true }
+            : maneuver,
+        ),
+      })),
+    }
+    expect(
+      getNavigationProgress(buildNavigationRoute(chained)!, start, 45)
+        .followingManeuver?.type,
+    ).toBe(4)
+  })
+
   it('detecta la llegada y la distancia fuera de ruta', () => {
     const route = buildNavigationRoute(trip)!
     const arrived = getNavigationProgress(route, end, 45)

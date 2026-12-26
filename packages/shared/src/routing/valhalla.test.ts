@@ -290,6 +290,7 @@ describe('valhalla', () => {
           'edge.bridge',
           'edge.lanes',
           'edge.road_class',
+          'edge.speed_limit',
         ]),
       },
     })

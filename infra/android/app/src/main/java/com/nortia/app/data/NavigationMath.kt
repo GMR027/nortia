@@ -1,5 +1,6 @@
 package com.nortia.app.data
 
+import com.nortia.app.i18n.AppLocale
 import com.nortia.app.i18n.Strings
 
 import kotlin.math.max
@@ -16,6 +17,8 @@ data class NavigationManeuver(
     val timeSeconds: Double,
     val streetName: String?,
     val roundaboutExit: Int? = null,
+    val lanes: List<NavigationLane> = emptyList(),
+    val chained: Boolean = false,
 )
 
 data class NavigationRoute(
@@ -41,6 +44,8 @@ data class NavigationProgress(
     val remainingTimeSeconds: Double,
     val arrived: Boolean,
     val nearestIndex: Int,
+    /** Maniobra encadenada a la próxima, si llega enseguida. */
+    val followingManeuver: NavigationManeuver? = null,
 )
 
 fun buildNavigationRoute(plan: RoutePlan): NavigationRoute? {
@@ -68,6 +73,8 @@ fun buildNavigationRoute(plan: RoutePlan): NavigationRoute? {
             timeSeconds = m.timeSeconds,
             streetName = m.streetName,
             roundaboutExit = m.roundaboutExit,
+            lanes = m.lanes,
+            chained = m.chained,
         )
     }.sortedBy { it.beginDistance }.toMutableList()
     if (maneuvers.isEmpty()) {
@@ -230,6 +237,8 @@ fun getNavigationProgress(
         remainingTimeSeconds = remainingTime,
         arrived = arrived,
         nearestIndex = bestIndex,
+        followingManeuver = next?.takeIf { it.chained }
+            ?.let { route.maneuvers.getOrNull(route.maneuvers.indexOf(it) + 1) },
     )
 }
 
@@ -238,24 +247,63 @@ fun deviationThreshold(accuracy: Double): Double = max(50.0, accuracy.coerceAtLe
 fun isOffRoute(distanceFromRoute: Double, accuracy: Double): Boolean =
     distanceFromRoute > deviationThreshold(accuracy)
 
+/** Orden de los avisos: después de uno no se da otro anterior. */
 enum class VoiceStage { FAR, APPROACH, NOW }
 
-/** Avisos por maniobra: 1 km, 300 m y “ahora” (igual que en la web). */
-fun voiceStage(distanceMeters: Double): VoiceStage? = when {
-    !distanceMeters.isFinite() || distanceMeters < 0 -> null
-    distanceMeters <= 30.0 -> VoiceStage.NOW
-    distanceMeters <= 300.0 -> VoiceStage.APPROACH
-    distanceMeters > 500.0 && distanceMeters <= 1_000.0 -> VoiceStage.FAR
-    else -> null
+/** Distancias de aviso en metros; [far] es nulo a pie. */
+data class VoiceDistances(val far: Double?, val approach: Double, val now: Double)
+
+private const val MOVING_SPEED_MPS = 0.5
+private const val FAR_MIN_SPEED_MPS = 3.0
+private const val FAR_GAP_M = 200.0
+
+/**
+ * Suaviza la velocidad del GPS. Parado en un semáforo conserva la última en
+ * movimiento, para que los avisos no se retrasen al arrancar.
+ */
+fun smoothSpeed(previous: Double?, speed: Double?): Double? = when {
+    speed == null || !speed.isFinite() || speed < MOVING_SPEED_MPS -> previous
+    previous == null -> speed
+    else -> previous * 0.6 + speed * 0.4
+}
+
+/**
+ * Avisos 60 s, 20 s y 4 s antes (igual que en la web). Sin una velocidad fiable
+ * se usan 1 km, 300 m y 30 m.
+ */
+fun voiceDistances(speedMps: Double?): VoiceDistances =
+    if (speedMps == null) {
+        VoiceDistances(1_000.0, 300.0, 30.0)
+    } else {
+        VoiceDistances(
+            far = if (speedMps < FAR_MIN_SPEED_MPS) null else (speedMps * 60).coerceIn(1_000.0, 2_000.0),
+            approach = (speedMps * 20).coerceIn(60.0, 600.0),
+            now = (speedMps * 4).coerceIn(15.0, 120.0),
+        )
+    }
+
+/** Aviso que toca a esta distancia, o nulo si todavía no toca ninguno. */
+fun voiceStage(distanceMeters: Double, speedMps: Double? = null): VoiceStage? {
+    if (!distanceMeters.isFinite() || distanceMeters < 0) return null
+    val (far, approach, now) = voiceDistances(speedMps)
+    return when {
+        distanceMeters <= now -> VoiceStage.NOW
+        distanceMeters <= approach -> VoiceStage.APPROACH
+        far != null && distanceMeters <= far && distanceMeters > approach + FAR_GAP_M -> VoiceStage.FAR
+        else -> null
+    }
 }
 
 /** Frase con la distancia por delante: “En 300 metros, gira a la derecha…”. */
-fun voicePrompt(distanceMeters: Double, instruction: String): String {
+fun voicePrompt(distanceMeters: Double, instruction: String, stage: VoiceStage): String {
     val prefix = when {
-        distanceMeters <= 30.0 -> Strings.tr("Ahora")
-        distanceMeters < 975.0 ->
-            Strings.trf("En {0} metros", max(50, Math.round(distanceMeters / 50.0).toInt() * 50))
-        else -> Strings.tr("En 1 kilómetro")
+        stage == VoiceStage.NOW -> Strings.tr("Ahora")
+        distanceMeters < 975.0 -> {
+            val step = if (distanceMeters < 100.0) 10 else 50
+            Strings.trf("En {0} metros", max(10, Math.round(distanceMeters / step).toInt() * step))
+        }
+        distanceMeters < 1_050.0 -> Strings.tr("En 1 kilómetro")
+        else -> Strings.trf("En {0} kilómetros", String.format(AppLocale.locale(), "%.1f", distanceMeters / 1_000.0))
     }
     return "$prefix, ${instruction.replaceFirstChar { it.lowercase() }}"
 }

@@ -1,23 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   acquireManeuverMapEngine,
+  getManeuverMapEngine,
   releaseManeuverMapEngine,
 } from './ManeuverMapEngine'
-import type {
-  ManeuverCapture,
-  ManeuverSceneGeometry,
+import {
+  captureFitsFrame,
+  maneuverCaptureKey,
+  maneuverContentKey,
+  type ManeuverCapture,
+  type ManeuverSceneGeometry,
 } from './maneuverMap'
 
-type CaptureState = {
-  key: string
-  capture: ManeuverCapture | null
-  failed: boolean
-}
-
-const INITIAL_STATE: CaptureState = {
-  key: '',
-  capture: null,
-  failed: false,
+type LastCapture = {
+  capture: ManeuverCapture
+  /** Maniobra a la que pertenece; sus etapas se pueden encadenar. */
+  groupId: string
 }
 
 export function useManeuverMapCapture({
@@ -25,11 +23,13 @@ export function useManeuverMapCapture({
   width,
   height,
   online,
+  night,
 }: {
   geometry: ManeuverSceneGeometry | null
   width: number
   height: number
   online: boolean
+  night: boolean
 }): {
   capture: ManeuverCapture | null
   loading: boolean
@@ -37,71 +37,61 @@ export function useManeuverMapCapture({
 } {
   const roundedWidth = Math.round(width)
   const roundedHeight = Math.round(height)
-  const key =
+  const request =
     geometry && roundedWidth >= 60 && roundedHeight >= 60
-      ? `${geometry.id}:${online ? 'online' : 'offline'}:${roundedWidth}x${roundedHeight}`
-      : ''
-  const engineRef = useRef<ReturnType<typeof acquireManeuverMapEngine> | null>(
-    null,
-  )
-  if (!engineRef.current) engineRef.current = acquireManeuverMapEngine()
-  const [state, setState] = useState<CaptureState>(() => {
-    const cached = key ? engineRef.current?.peek(key) ?? null : null
-    return cached
-      ? { key, capture: cached, failed: false }
-      : INITIAL_STATE
-  })
+      ? { geometry, online, night, width: roundedWidth, height: roundedHeight }
+      : null
+  const key = request ? maneuverCaptureKey(request) : ''
+  const groupId = geometry?.groupId ?? geometry?.id ?? ''
+  const [last, setLast] = useState<LastCapture | null>(null)
+  const [failedKey, setFailedKey] = useState('')
+  const requestRef = useRef(request)
+  requestRef.current = request
 
   useEffect(() => {
-    if (!geometry || !key) {
-      setState(INITIAL_STATE)
-      return
-    }
+    acquireManeuverMapEngine()
+    return () => releaseManeuverMapEngine()
+  }, [])
 
-    const engine = engineRef.current
-    if (!engine) return
+  // `key` resume la petición completa: contenido y tamaño.
+  useEffect(() => {
+    const current = requestRef.current
+    if (!key || !current) return
+
     const controller = new AbortController()
-    const request = {
-      key,
-      geometry,
-      online,
-      width: roundedWidth,
-      height: roundedHeight,
-    }
-
-    setState((previous) =>
-      previous.key === key
-        ? previous
-        : { key, capture: null, failed: false },
-    )
-
-    const timer = window.setTimeout(() => {
+    const engine = getManeuverMapEngine()
+    const run = () => {
       void engine
-        .capture(request, controller.signal)
+        .capture({ key, ...current }, controller.signal)
+        .catch(() => null)
         .then((capture) => {
           if (controller.signal.aborted) return
-          setState({
-            key,
-            capture,
-            failed: capture === null,
-          })
+          if (capture) setLast({ capture, groupId })
+          setFailedKey(capture ? '' : key)
         })
-        .catch(() => {
-          if (controller.signal.aborted) return
-          setState({ key, capture: null, failed: true })
-        })
-    }, 60)
+    }
+
+    // La pausa evita capturas intermedias mientras cambia el tamaño.
+    const timer = window.setTimeout(run, engine.find(current) ? 0 : 60)
 
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [geometry, key, online, roundedHeight, roundedWidth])
+  }, [groupId, key])
 
-  useEffect(() => () => releaseManeuverMapEngine(), [])
-
-  const capture = state.key === key ? state.capture : null
-  const failed = state.key === key && state.failed
+  // Mientras llega la siguiente etapa se mantiene la anterior: la escena no
+  // vuelve al indicador de carga a mitad de la aproximación.
+  const usable =
+    request && last?.groupId === groupId && captureFitsFrame(last.capture.frame, request)
+      ? last.capture
+      : null
+  const capture = !request
+    ? null
+    : usable?.contentKey === maneuverContentKey(request)
+      ? usable
+      : (getManeuverMapEngine().find(request) ?? usable)
+  const failed = Boolean(key) && !capture && failedKey === key
   const loading = Boolean(key) && !capture && !failed
 
   return { capture, loading, failed }

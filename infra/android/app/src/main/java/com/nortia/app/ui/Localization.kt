@@ -11,4 +11,4 @@ fun tr(text: String): String = Strings.tr(LocalAppLanguage.current, text)
 
 @Composable
 fun trf(template: String, vararg args: Any?): String =
-    Strings.trf(LocalAppLanguage.current, template, *args)
+    Strings.trfIn(LocalAppLanguage.current, template, *args)

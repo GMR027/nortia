@@ -8,12 +8,15 @@ import type { MarkerAnchor } from '../marker/types'
 
 type ManeuverSceneProps = {
   capture: ManeuverCapture
+  /** Tamaño real del recuadro; puede diferir un poco del de la captura. */
+  frame: { width: number; height: number }
   kind: string
   direction: string
   label: string
   vehicleDistance: number | null
   vehicleAccuracy?: number | null
   reduceMotion: boolean
+  night?: boolean
 }
 
 type RouteCue = {
@@ -82,17 +85,23 @@ function markerAnchorTransform(anchor: MarkerAnchor): string {
 
 export function ManeuverScene({
   capture,
+  frame,
   kind,
   direction,
   label,
   vehicleDistance,
   vehicleAccuracy = null,
   reduceMotion,
+  night = false,
 }: ManeuverSceneProps) {
   const markerId = useId().replace(/:/g, '')
   const { settings: markerSettings, imageUrl: markerImageUrl } =
     useMarkerSettings()
   const { viewWidth, viewHeight, route, routePath } = capture
+  // Mismo ajuste que `object-cover` y `slice`, para colocar el marcador encima.
+  const cover = Math.max(frame.width / viewWidth, frame.height / viewHeight)
+  const offsetX = (frame.width - viewWidth * cover) / 2
+  const offsetY = (frame.height - viewHeight * cover) / 2
   const minDim = Math.min(viewWidth, viewHeight)
   const routeCore = clamp(minDim * 0.033, 10, 23)
   const routeCasing = routeCore + clamp(minDim * 0.015, 5, 9)
@@ -142,6 +151,7 @@ export function ManeuverScene({
   }
   const vehicle = useSmoothedVehicle(vehicleTarget, reduceMotion)
 
+  const vignette = night ? '#01060c' : '#243b4a'
   const arrowSize = clamp(minDim * 0.034, 12, 24)
   const haloRadius = clamp(minDim * 0.088, 29, 59)
   const dotRadius = clamp(routeCore * 0.62, 7, 14)
@@ -175,10 +185,6 @@ export function ManeuverScene({
         draggable={false}
         className="absolute inset-0 h-full w-full select-none object-cover"
       />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,transparent_58%,rgba(36,59,74,.12)_100%)]"
-      />
       <svg
         viewBox={`0 0 ${viewWidth} ${viewHeight}`}
         preserveAspectRatio="xMidYMid slice"
@@ -186,21 +192,31 @@ export function ManeuverScene({
         className="pointer-events-none absolute inset-0 h-full w-full"
       >
         <defs>
-          <linearGradient id={`${markerId}-route`} x1="0" y1="0" x2="0.9" y2="1">
+          {/* En unidades de la vista: con las relativas al trazo, una recta
+              vertical tiene ancho 0 y el navegador no la pinta. */}
+          <linearGradient
+            id={`${markerId}-route`}
+            gradientUnits="userSpaceOnUse"
+            x1="0"
+            y1="0"
+            x2={viewWidth * 0.5}
+            y2={viewHeight}
+          >
             <stop offset="0%" stopColor="#52b7ff" />
             <stop offset="45%" stopColor="#2878f5" />
             <stop offset="100%" stopColor="#1749ba" />
           </linearGradient>
           <radialGradient id={`${markerId}-map-vignette`}>
-            <stop offset="48%" stopColor="#243b4a" stopOpacity="0" />
-            <stop offset="100%" stopColor="#243b4a" stopOpacity="0.12" />
+            <stop offset="48%" stopColor={vignette} stopOpacity="0" />
+            <stop offset="100%" stopColor={vignette} stopOpacity={night ? 0.34 : 0.12} />
           </radialGradient>
           <filter
             id={`${markerId}-route-glow`}
-            x="-30%"
-            y="-30%"
-            width="160%"
-            height="160%"
+            filterUnits="userSpaceOnUse"
+            x="0"
+            y="0"
+            width={viewWidth}
+            height={viewHeight}
           >
             <feGaussianBlur stdDeviation={Math.max(3, routeCore * 0.48)} />
           </filter>
@@ -326,8 +342,8 @@ export function ManeuverScene({
           data-marker-scale={markerSettings.scale}
           className="pointer-events-none absolute z-[2]"
           style={{
-            left: `${(vehicle.x / viewWidth) * 100}%`,
-            top: `${(vehicle.y / viewHeight) * 100}%`,
+            left: offsetX + vehicle.x * cover,
+            top: offsetY + vehicle.y * cover,
             width: markerSize,
             height: markerSize,
             transform: markerAnchorTransform(markerSettings.anchor),
@@ -338,7 +354,7 @@ export function ManeuverScene({
             imageUrl={markerImageUrl}
             bearing={markerSettings.rotation ? vehicle.angle : null}
             accuracy={vehicleAccuracy}
-            night={false}
+            night={night}
           />
         </div>
       ) : null}

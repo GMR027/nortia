@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  shouldAnnounceStage,
+  isLaterStage,
+  smoothSpeed,
   voicePrefix,
+  voiceStageFor,
   type VoiceStage,
 } from '../voice/announcement'
 import { getTTSProvider } from '../voice/provider'
@@ -14,22 +16,24 @@ type UseNavigationVoiceOptions = {
   muted: boolean
   instruction: string | null | undefined
   distance: number | null
+  /** Velocidad del GPS en m/s, si la da. */
+  speed: number | null
   maneuverId: string | null | undefined
   routeKey: string
   enabled: boolean
 }
 
-const STAGES: VoiceStage[] = ['far', 'approach', 'now']
-
 /**
  * Compone las frases de navegación y las envía al proveedor de voz.
- * Anuncia 1 km, 300 m y “ahora”, una vez por maniobra.
+ * Avisa hasta tres veces por maniobra, con una antelación que depende de la
+ * velocidad: a pie basta con unos metros, en carretera hace falta más de 1 km.
  */
 export function useNavigationVoice({
   language,
   muted,
   instruction,
   distance,
+  speed,
   maneuverId,
   routeKey,
   enabled,
@@ -42,7 +46,8 @@ export function useNavigationVoice({
   const { settings } = useVoiceSettings()
   const provider = getTTSProvider()
   const supported = provider.supported
-  const announcedRef = useRef<Map<string, Set<VoiceStage>>>(new Map())
+  const announcedRef = useRef<Map<string, VoiceStage>>(new Map())
+  const speedRef = useRef<number | null>(null)
 
   const speak = useCallback(
     (text: string) => {
@@ -66,6 +71,11 @@ export function useNavigationVoice({
     provider.stop()
   }, [provider, routeKey])
 
+  // Va antes que el aviso para que use la velocidad de esta misma lectura.
+  useEffect(() => {
+    speedRef.current = smoothSpeed(speedRef.current, speed)
+  }, [distance, speed])
+
   useEffect(() => {
     if (
       !supported ||
@@ -78,21 +88,16 @@ export function useNavigationVoice({
       return
     }
 
-    const announced =
-      announcedRef.current.get(maneuverId) ?? new Set<VoiceStage>()
-    announcedRef.current.set(maneuverId, announced)
+    const stage = voiceStageFor(distance, speedRef.current)
+    if (!stage) return
+    if (!isLaterStage(stage, announcedRef.current.get(maneuverId))) return
 
-    for (const stage of STAGES) {
-      if (!shouldAnnounceStage(distance, stage)) continue
-      if (announced.has(stage)) continue
-
-      announced.add(stage)
-      const prefix = voicePrefix(distance)
-      const prefixText = prefix.options
-        ? t(prefix.key, prefix.options)
-        : t(prefix.key)
-      void speak(`${prefixText}, ${instruction}`)
-    }
+    announcedRef.current.set(maneuverId, stage)
+    const prefix = voicePrefix(distance, stage)
+    const prefixText = prefix.options
+      ? t(prefix.key, prefix.options)
+      : t(prefix.key)
+    void speak(`${prefixText}, ${instruction}`)
   }, [
     distance,
     enabled,

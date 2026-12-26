@@ -21,6 +21,7 @@ ARG VITE_VAPID_PUBLIC_KEY
 ARG VITE_VALHALLA_URL=
 ARG VITE_OVERPASS_URL=
 ARG VITE_NOMINATIM_URL=
+ARG NORTIA_BUILD=
 
 ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL \
     VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY \
@@ -28,9 +29,19 @@ ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL \
     VITE_VAPID_PUBLIC_KEY=$VITE_VAPID_PUBLIC_KEY \
     VITE_VALHALLA_URL=$VITE_VALHALLA_URL \
     VITE_OVERPASS_URL=$VITE_OVERPASS_URL \
-    VITE_NOMINATIM_URL=$VITE_NOMINATIM_URL
+    VITE_NOMINATIM_URL=$VITE_NOMINATIM_URL \
+    NORTIA_BUILD=$NORTIA_BUILD
 
 RUN pnpm --filter @nortia/web build && pnpm --filter @nortia/admin build
+
+# Los mapas de código sirven para leer las trazas de error, pero contienen el
+# código fuente: salen de la web publicada y se guardan aparte.
+RUN mkdir -p /sourcemaps \
+  && cd apps \
+  && find web/dist admin/dist -name '*.map' -exec cp --parents {} /sourcemaps/ \; -delete
+
+FROM scratch AS sourcemaps
+COPY --from=builder /sourcemaps /
 
 FROM nginx:alpine
 

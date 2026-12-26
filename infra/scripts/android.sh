@@ -107,6 +107,9 @@ build_apk() {
 
   mkdir -p "$(dirname "$DIST_APK")"
   cp -f "$APK" "$DIST_APK"
+  # Sin este archivo no se pueden leer las trazas de error de esta versión.
+  local mapping="$ANDROID_DIR/app/build/outputs/mapping/release/mapping.txt"
+  [[ -f "$mapping" ]] && cp -f "$mapping" "${DIST_APK%.apk}.mapping.txt"
   echo "APK firmado: $DIST_APK"
   ls -lh "$DIST_APK"
 }

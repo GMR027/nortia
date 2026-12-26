@@ -2,9 +2,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import './i18n'
 import './index.css'
 import App from './App'
+import { ErrorBoundary, ErrorScreen } from '@nortia/shared/errors'
+import { errorReporter } from './lib/errorReporter'
+import i18n from './i18n'
 import { registerOfflineProtocol } from './features/offline/protocol'
 import { registerTerrainProtocol } from './features/map/terrainTiles'
 import { registerOfflineServiceWorker } from './features/offline/serviceWorker'
@@ -14,6 +16,7 @@ if (/NortiaAndroid\//.test(navigator.userAgent)) {
   document.documentElement.dataset.nativeShell = 'true'
 }
 
+errorReporter.install()
 registerOfflineProtocol()
 registerTerrainProtocol()
 registerOfflineServiceWorker()
@@ -31,7 +34,18 @@ if (simulationRequested) {
 } else {
   createRoot(rootElement).render(
     <StrictMode>
-      <App />
+      <ErrorBoundary
+        onError={errorReporter.capture}
+        fallback={(retry) => (
+          <ErrorScreen
+            onRetry={retry}
+            homeHref="/map"
+            homeLabel={i18n.t('errors:crashHomeMap')}
+          />
+        )}
+      >
+        <App />
+      </ErrorBoundary>
     </StrictMode>,
   )
 }

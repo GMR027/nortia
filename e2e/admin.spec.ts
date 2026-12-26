@@ -364,3 +364,54 @@ test('admin: el login cambia de idioma sin recargar', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page).toHaveTitle('Nortia · Admin')
 })
+
+test('admin: revisa y resuelve los errores que informan las apps', async ({
+  page,
+}) => {
+  const stamp = Date.now()
+  const version = `e2e-${stamp}`
+  const env = readEnv()
+  let adminId: string | null = null
+
+  try {
+    adminId = await createConfirmedUser(`admin-errors-${stamp}@nortia.local`, PASSWORD)
+    await promoteAdmin(adminId, 'admin')
+    const anonKey = env.ANON_KEY || env.VITE_SUPABASE_ANON_KEY
+    const response = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/rpc/report_client_error`,
+      {
+        method: 'POST',
+        headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          p_app: 'android',
+          p_version: version,
+          p_message: 'IllegalStateException: prueba',
+          p_stack: 'IllegalStateException: prueba\nat Foo.bar(SourceFile:12)',
+          p_screen: 'Navigation',
+        }),
+      },
+    )
+    expect(response.ok).toBe(true)
+
+    await loginAdmin(page, `admin-errors-${stamp}@nortia.local`)
+    await page.getByRole('link', { name: 'Errores' }).click()
+    await page.getByLabel('Filtrar por versión').fill(version)
+
+    const row = page.getByRole('row').filter({ hasText: version })
+    await expect(row).toContainText('IllegalStateException: prueba')
+    await row.getByText('Ver traza').click()
+    await expect(row.getByText('at Foo.bar(SourceFile:12)')).toBeVisible()
+
+    await row.getByRole('button', { name: 'Marcar resuelto' }).click()
+    await expect(row).toHaveCount(0)
+    await page.getByRole('switch', { name: 'Mostrar resueltos' }).click()
+    await expect(row.getByRole('button', { name: 'Reabrir' })).toBeVisible()
+  } finally {
+    const { headers } = serviceHeaders()
+    await fetch(`${env.SUPABASE_URL}/rest/v1/client_errors?version=eq.${version}`, {
+      method: 'DELETE',
+      headers,
+    })
+    if (adminId) await deleteUser(adminId)
+  }
+})

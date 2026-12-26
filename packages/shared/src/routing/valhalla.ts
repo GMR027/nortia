@@ -177,6 +177,8 @@ export type ValhallaManeuver = {
   type?: number
   instruction?: string
   verbal_pre_transition_instruction?: string
+  /** La siguiente maniobra llega enseguida y la frase ya la incluye. */
+  verbal_multi_cue?: boolean
   verbal_post_transition_instruction?: string
   /** Kilómetros, igual que el resumen de Valhalla. */
   length?: number
@@ -205,6 +207,8 @@ export type ValhallaTraceEdge = {
   lanes?: number | string | null
   /** Jerarquía vial: motorway, primary, secondary, residential… */
   road_class?: string | null
+  /** Límite publicado en km/h; “unlimited” si la vía no tiene. */
+  speed_limit?: number | string | null
   [key: string]: unknown
 }
 
@@ -569,6 +573,7 @@ export async function traceRouteSurfaces(
           'edge.names',
           'edge.lanes',
           'edge.road_class',
+          'edge.speed_limit',
         ],
       },
     },

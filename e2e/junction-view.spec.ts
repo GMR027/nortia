@@ -75,6 +75,68 @@ const session = {
   createdAt: Date.now(),
 }
 
+/** Giro a la derecha a 555 m del origen, con carriles como los da Valhalla. */
+const TURN_LAT = START.lat + 0.005
+const turnTrip = {
+  ...trip,
+  legs: [
+    {
+      shape: encodePolyline6([
+        ...Array.from({ length: 51 }, (_, index) => ({
+          lat: START.lat + index * 0.0001,
+          lng: START.lng,
+        })),
+        ...Array.from({ length: 30 }, (_, index) => ({
+          lat: TURN_LAT,
+          lng: START.lng + (index + 1) * 0.0001,
+        })),
+      ]),
+      summary: { length: 0.86, time: 300 },
+      maneuvers: [
+        {
+          ...trip.legs[0].maneuvers[0],
+          begin_shape_index: 50,
+          end_shape_index: 80,
+          lanes: [
+            { directions: 8 },
+            { directions: 2 | 64, valid: 64 },
+            { directions: 64, valid: 64, active: 64 },
+          ],
+        },
+        {
+          ...trip.legs[0].maneuvers[0],
+          type: 4,
+          instruction: 'Has llegado.',
+          begin_shape_index: 80,
+          end_shape_index: 80,
+        },
+      ],
+    },
+  ],
+}
+const turnSession = { ...session, trip: turnTrip }
+
+/** Cuenta los píxeles del azul de la ruta en una captura del elemento. */
+async function countRoutePixels(page: Page, png: Buffer): Promise<number> {
+  return page.evaluate(async (base64) => {
+    const image = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${base64}`)).blob(),
+    )
+    const canvas = new OffscreenCanvas(image.width, image.height)
+    const context = canvas.getContext('2d')!
+    context.drawImage(image, 0, 0)
+    const { data } = context.getImageData(0, 0, image.width, image.height)
+    let count = 0
+    // Se ignora el borde derecho, donde está la barra azul de aproximación.
+    for (let index = 0; index < data.length; index += 4) {
+      if ((index / 4) % image.width > image.width * 0.85) continue
+      const [red, green, blue] = [data[index], data[index + 1], data[index + 2]]
+      if (blue > 170 && red < 100 && blue - green > 40) count += 1
+    }
+    return count
+  }, png.toString('base64'))
+}
+
 type JunctionSettings = {
   mode: 'split' | 'fullscreen' | 'off'
   layout: 'auto' | 'top_bottom' | 'side_by_side'
@@ -87,6 +149,7 @@ async function prepare(
   page: Page,
   settings: Partial<JunctionSettings> = {},
   latitude = START.lat,
+  options: { session?: typeof session; mapStyle?: 'mercedes' | 'dark' } = {},
 ) {
   await page.addInitScript(
     ({ junctionSettings, start }) => {
@@ -171,7 +234,13 @@ async function prepare(
 
   await page.addInitScript((value) => {
     sessionStorage.setItem('nortia.navigation.session', JSON.stringify(value))
-  }, session)
+  }, options.session ?? session)
+
+  if (options.mapStyle) {
+    await page.addInitScript((mapStyle) => {
+      localStorage.setItem('nortia.map.preferences', JSON.stringify({ mapStyle }))
+    }, options.mapStyle)
+  }
 
   await page.route('**/valhalla/trace_attributes**', async (route) => {
     await route.fulfill({
@@ -513,12 +582,12 @@ test('vista de maniobra: pantalla completa conserva instrucción y hace peek', a
   ).toBeVisible()
 
   await page.getByRole('button', { name: 'Ver mapa' }).click()
+  // El botón vive dentro de la vista: comprobarlo aparte dependía de llegar
+  // antes de que acabaran los 3 s del vistazo.
   await expect(junction).toBeHidden()
-  await expect(
-    page.getByRole('button', { name: 'Ver mapa' }),
-  ).toBeHidden()
 
-  await expect(junction).toBeVisible({ timeout: 5_000 })
+  // Vuelve a los 3 s; el margen cubre los bloqueos del WebGL por CPU.
+  await expect(junction).toBeVisible({ timeout: 15_000 })
 })
 
 test('vista de maniobra: captura el mapa real y la barra se reduce al acercarse', async ({
@@ -602,4 +671,78 @@ test('vista de maniobra: manual no se abre sola y el botón funciona', async ({
 
   await open.click()
   await expect(page.getByTestId('junction-view')).toBeVisible()
+})
+
+test('vista de maniobra: la ruta azul se ve en un tramo completamente recto', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await prepare(page, {}, START.lat + 0.0014)
+  await openNavigation(page)
+
+  const scene = page.getByTestId('junction-scene-frame')
+  await expect(scene).toHaveAttribute('data-renderer', 'map', {
+    timeout: 25_000,
+  })
+  expect(await countRoutePixels(page, await scene.screenshot())).toBeGreaterThan(
+    400,
+  )
+})
+
+test('vista de maniobra: muestra carriles y se acerca al cruce por etapas', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await prepare(page, { distanceM: 400 }, TURN_LAT - 0.0034, {
+    session: turnSession,
+  })
+  await openNavigation(page)
+
+  const scene = page.getByTestId('junction-scene-frame')
+  await expect(scene).toHaveAttribute('data-stage', 'far', { timeout: 15_000 })
+  await expect(scene).toHaveAttribute('data-renderer', 'map', {
+    timeout: 25_000,
+  })
+
+  const lanes = page.getByTestId('junction-lanes').getByRole('listitem')
+  await expect(lanes).toHaveCount(3)
+  await expect(lanes.nth(0)).toHaveAttribute('data-lane-state', 'invalid')
+  await expect(lanes.nth(2)).toHaveAttribute('data-lane-state', 'recommended')
+  await expect(lanes.nth(2)).toHaveAccessibleName('Carril 3 de 3: Recomendado')
+
+  const sceneUrl = () =>
+    scene.locator('img[src^="blob:"]').last().getAttribute('src')
+  const farUrl = await sceneUrl()
+
+  await move(page, TURN_LAT - 0.0018)
+  await expect(scene).toHaveAttribute('data-stage', 'mid')
+  // Nunca vuelve al indicador de carga entre etapas.
+  await expect(scene).toHaveAttribute('data-renderer', 'map', { timeout: 250 })
+  await expect.poll(sceneUrl, { timeout: 25_000 }).not.toBe(farUrl)
+  const midUrl = await sceneUrl()
+
+  await move(page, TURN_LAT - 0.0006)
+  await expect(scene).toHaveAttribute('data-stage', 'near')
+  await expect.poll(sceneUrl, { timeout: 25_000 }).not.toBe(midUrl)
+
+  // Un salto del GPS hacia atrás no aleja la escena.
+  await move(page, TURN_LAT - 0.0009)
+  await expect(scene).toHaveAttribute('data-stage', 'near')
+})
+
+test('vista de maniobra: usa la escena oscura con el estilo Noche', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await prepare(page, {}, TURN_LAT - 0.0015, {
+    session: turnSession,
+    mapStyle: 'dark',
+  })
+  await openNavigation(page)
+
+  const scene = page.getByTestId('junction-scene-frame')
+  await expect(scene).toHaveAttribute('data-night', 'true', { timeout: 15_000 })
+  await expect(scene).toHaveAttribute('data-renderer', 'map', {
+    timeout: 25_000,
+  })
 })

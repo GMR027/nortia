@@ -239,7 +239,9 @@ Estilo **Nortia Design** (claro, por defecto):
 - Llegada: se detecta con la distancia al destino y la precisión del GPS (radio de 25 a 75 m). Al llegar, el mapa sustituye el pin por una bandera a cuadros **Meta**, la barra inferior muestra la bandera a cuadros y **“Ruta terminada”**, y la tarjeta superior **“Ruta terminada”** permanece visible hasta pulsar **Terminar**; se detienen voz, vista de maniobra y recálculo por desvío.
 - Punto de parking temporal: desde la tarjeta de llegada, **Marcar como punto de parking** guarda la ubicación actual (o el destino como respaldo) en `localStorage` (`nortia.parking.point`) con confirmación y **Deshacer**. No caduca ni requiere cuenta y funciona sin conexión. Si la ruta termina en el punto guardado, la tarjeta muestra **“Has llegado a tu auto”** con opción de quitar el punto.
 - En el mapa, el punto de parking se marca con un pin ámbar con **P** y una tarjeta de proximidad con la distancia, **Centrar en mi auto**, rutas rápidas **A pie** y **En auto** (preseleccionan el modo en el planificador) y **Quitar** con confirmación.
-- La voz anuncia cada maniobra a 1 km, 300 m y ahora; usa Piper local o la voz del navegador y se puede silenciar.
+- **Luego:** si la maniobra siguiente llega enseguida, se muestra una fila con su icono y su calle bajo la instrucción principal y en la vista de maniobra.
+- **Velocidad (auto y camión):** indicador al costado del mapa con la velocidad y, solo si se conoce, la señal del límite. Al superarlo en más de 5 km/h pasa a rojo y añade texto accesible; no suena. Desaparece la cifra tras 8 s sin GPS.
+- La voz anuncia cada maniobra según la velocidad (60 s, 20 s y 4 s antes); usa Piper local o la voz del navegador y se puede silenciar.
 - Marcador del usuario: icono personalizable con halo de precisión. Por defecto, flecha roja con borde blanco.
 - Todo con objetivos de 44 px, alto contraste y respeto a `prefers-reduced-motion`.
 
@@ -253,11 +255,13 @@ Estilo **Nortia Design** (claro, por defecto):
 - **Desactivada:** no se muestra nada.
 - **Manual:** no se abre sola; aparece **Ver vista de cruce** cuando hay una maniobra cerca.
 - **Glorieta:** círculo, entrada y salida resaltada en ámbar; número de salida si Valhalla lo trae.
-- **Rampa/incorporación:** carriles con flechas. Recomendado `#f2c200`, posible `#d0d0d0`, no válido `#5a5a5a` con **×**.
+- **Acercamiento por etapas:** lejos (más de 260 m), media (260–90 m) y cerca (menos de 90 m). Cada etapa es una captura propia, enlazada con un fundido de 280 ms; solo avanza, y se omiten las que durarían unos metros. Mientras llega la siguiente se mantiene la anterior.
+- **Carriles:** franja bajo la escena en cualquier maniobra con 2 o más carriles reales. Recomendado relleno en `#f2c200`, posible con contorno claro y no válido atenuado. Si el carril permite varios sentidos se resalta el útil. Sin datos no se muestra.
+- **Noche:** con el estilo Noche (o un perfil de color basado en él) la escena usa una paleta azul marino con calles grises y textos claros. Satélite usa la de día.
 - **Túnel/puente:** icono, nombre si existe y distancia. La detección es best-effort con `/trace_attributes`; si falla, no bloquea.
 - **Giro genérico:** flecha ámbar de izquierda, derecha, recto o cambio de sentido.
 - Animación con `framer-motion`; sin animación si `prefers-reduced-motion`.
-- Botones de 44 px, leyenda de carriles, texto alternativo y alto contraste; nunca depender solo del color.
+- Botones de 44 px, estado de cada carril en texto para lectores de pantalla y alto contraste; nunca depender solo del color.
 
 **Ajustes de navegación:**
 
@@ -301,9 +305,10 @@ Estilo **Nortia Design** (claro, por defecto):
 - Volumen de 0 a 100 % (inicial 90 %) y velocidad de 0.7× a 1.3× (inicial 1.00×).
 - Botón **Probar voz** con frase de ejemplo. Usa la voz, el volumen y la velocidad de la pantalla.
 - `useNavigationVoice` compone `{prefijo}, {instrucción}`:
-  - **1 km:** “En 1 kilómetro…”.
-  - **300 m:** “En 300 metros…”.
-  - **Ahora:** en los últimos 30 m.
+  - **Lejano:** 60 s antes, entre 1 y 2 km. “En 1 kilómetro…”. No se da a pie.
+  - **Previo:** 20 s antes, entre 60 y 600 m. “En 300 metros…”.
+  - **Ahora:** 4 s antes, entre 15 y 120 m.
+  - Sin velocidad fiable: 1 km, 300 m y 30 m. Un aviso dado no se repite.
 - En inglés se usa `en-US`; en español, la voz española elegida.
 - La voz de llegada usa el mismo proveedor y se detiene al silenciar, salir, llegar o desviarse.
 - El shell de la app se guarda con el service worker de los mapas offline; los WASM de Piper no se precargan, pero tras la primera descarga quedan en la caché del navegador.
@@ -348,7 +353,7 @@ Estilo **Nortia Design** (claro, por defecto):
 
 - Vive en `apps/admin` y usa el mismo sistema Nortia: navy, grafito, acero, papel y ámbar.
 - **Acceso:** pantalla centrada con marca, selector de idioma, tarjeta de 420 px, campos de correo y contraseña, botón ámbar **Entrar** y enlace **Volver al mapa**. Solo entran cuentas con `profiles.is_admin`; una cuenta normal se desconecta y ve un aviso.
-- **Shell:** barra lateral fija de 256 px con la marca, las secciones **Resumen**, **Usuarios**, **Contenido**, **Moderación**, **Tickets** y **Auditoría**, y al pie el perfil, una píldora **Super-admin** o **Admin**, el selector de idioma y **Cerrar sesión**. La sección activa se rellena de ámbar con texto navy. En móvil la barra desaparece y la navegación se abre como tarjeta desde la cabecera.
+- **Shell:** barra lateral fija de 256 px con la marca, las secciones **Resumen**, **Usuarios**, **Contenido**, **Moderación**, **Tickets**, **Auditoría** y **Errores**, y al pie el perfil, una píldora **Super-admin** o **Admin**, el selector de idioma y **Cerrar sesión**. La sección activa se rellena de ámbar con texto navy. En móvil la barra desaparece y la navegación se abre como tarjeta desde la cabecera.
 - **Resumen:** seis tarjetas con icono lineal y cifra grande: usuarios totales, activos en 7 días, lugares, fotos, recorridos y tickets abiertos. En móvil se apilan en una columna.
 - **Usuarios:** búsqueda con retardo de 300 ms y tabla paginada con correo, usuario, Premium, rol, alta, último acceso y acciones. En móvil la tabla se sustituye por tarjetas apiladas con los mismos datos. Los interruptores miden 44 px; el de rol solo aparece para el super-admin y nunca sobre su propia cuenta ni sobre otro super-admin.
 - **Contenido:** pestañas **Legal**, **Avisos**, **Versiones**, **Regiones** y **Categorías**. Tablas con estado, acciones y formularios en diálogo. Legal y Versiones usan un editor Markdown con pestañas **Escribir / Vista previa**. Publicar una versión avisa a todas las cuentas; activar un documento legal desactiva el anterior del mismo tipo.
@@ -357,6 +362,8 @@ Estilo **Nortia Design** (claro, por defecto):
 - **Baneo:** el super-admin y los admins pueden banear solo cuentas normales, con motivo y duración de 24 h, 7 días, 30 días o permanente. La cuenta baneada muestra una píldora roja y pierde el acceso; desbanear la reactiva.
 - **Detalle:** diálogo con identidad, píldoras de rol, Premium y baneo, fechas y cuatro conteos (lugares, fotos, recorridos, tickets abiertos). El borrado pide confirmación y explica que se eliminarán perfil, lugares, fotos, recorridos y sesiones.
 - **Auditoría:** tabla paginada de `admin_audit_log` con filtros por acción, entidad y rango de fechas. Los detalles JSON se muestran truncados en una caja monoespaciada.
+- **Errores:** fallos agrupados con app, versión, pantalla, veces y fechas; traza desplegable, filtros por app y versión, **Marcar resuelto** y **Reabrir**. Un error resuelto que vuelve a ocurrir se reabre solo.
+- **Pantalla de recuperación:** si algo falla al dibujar, tarjeta centrada con mensaje claro, **Reintentar** y **Volver al mapa**. Nunca queda la pantalla en blanco.
 - **Estados:** carga con texto e icono giratorio, vacío con explicación y error con botón **Reintentar**. Las acciones exitosas usan un aviso verde con texto; los fallos, un aviso rojo. Nunca se depende solo del color.
 - **Límites de rol:** el admin normal gestiona Premium y borra cuentas que no sean administradoras; el super-admin también promueve y degrada administradores. Nadie puede cambiarse el rol a sí mismo, modificar a otro super-admin ni asignar `super_admin` desde el panel.
 

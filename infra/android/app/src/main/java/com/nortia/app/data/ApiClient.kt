@@ -17,6 +17,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.URLEncoder
@@ -1001,6 +1002,7 @@ object ApiClient {
         val legs = trip.optJSONArray("legs") ?: JSONArray()
         val coordinates = ArrayList<GeoPoint>()
         val maneuvers = ArrayList<RouteManeuver>()
+        val legShapes = ArrayList<RouteLegShape>()
         var totalMeters = 0.0
         var legStartIndex = 0
         for (legIndex in 0 until legs.length()) {
@@ -1016,6 +1018,7 @@ object ApiClient {
             val legIndexBase = coordinates.size - if (skipFirst) 1 else 0
             coordinates.addAll(if (skipFirst) decoded.drop(1) else decoded)
             val legEndIndex = coordinates.size - 1
+            legShapes.add(RouteLegShape(shape, legIndexBase))
             val legManeuvers = leg.optJSONArray("maneuvers") ?: JSONArray()
             for (mIndex in 0 until legManeuvers.length()) {
                 val maneuver = legManeuvers.optJSONObject(mIndex) ?: continue
@@ -1038,6 +1041,8 @@ object ApiClient {
                         timeSeconds = maneuver.optDouble("time", 0.0),
                         streetName = street,
                         roundaboutExit = roundaboutExit,
+                        lanes = LaneGuidance.parse(maneuver.optJSONArray("lanes")),
+                        chained = maneuver.optBoolean("verbal_multi_cue"),
                     ),
                 )
             }
@@ -1063,7 +1068,48 @@ object ApiClient {
             destinationLng = destination.lng,
             via = via,
             avoid = avoid,
+            legShapes = legShapes,
         )
+    }
+
+    /**
+     * Límites de velocidad de la ruta. Es un extra: sin conexión, o si el
+     * servidor no responde, devuelve lo que haya y la navegación sigue igual.
+     */
+    suspend fun speedLimits(plan: RoutePlan): List<SpeedLimitEdge> = withContext(Dispatchers.IO) {
+        if (!RoutePacksManager.hasNetwork()) return@withContext emptyList()
+        plan.legShapes.flatMap { leg ->
+            val body = JSONObject()
+                .put("encoded_polyline", leg.shape)
+                .put("costing", valhallaProfile(plan.mode))
+                .put("shape_match", "map_snap")
+                .put(
+                    "filters",
+                    JSONObject().put("action", "include").put(
+                        "attributes",
+                        JSONArray(listOf("edge.speed_limit", "edge.begin_shape_index", "edge.end_shape_index")),
+                    ),
+                )
+            val request = Request.Builder()
+                .url("${AppConfig.VALHALLA_URL}/trace_attributes")
+                .post(body.toString().toRequestBody(JSON_MEDIA))
+                .build()
+            try {
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) emptyList()
+                    else SpeedLimits.parse(JSONObject(response.body?.string().orEmpty()), leg.baseIndex)
+                }
+            } catch (_: IOException) {
+                emptyList()
+            } catch (_: JSONException) {
+                emptyList()
+            }
+        }
+    }
+
+    /** Informe de un cierre inesperado. Va sin sesión para no asociarlo a una cuenta. */
+    suspend fun reportClientError(report: JSONObject) {
+        rest("POST", "/rpc/report_client_error", token = null, body = report)
     }
 
     // ── Cuenta, MFA y sesiones ─────────────────────────────────────────────

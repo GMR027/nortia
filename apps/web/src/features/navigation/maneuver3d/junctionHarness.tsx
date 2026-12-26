@@ -21,7 +21,7 @@ const params = new URLSearchParams(window.location.search)
 const sceneId = params.get('scene') ?? 'roundabout'
 
 // El banco de pruebas activa el interruptor como lo haría Ajustes:
-// ?scene=turn|bridge|roundabout&immersive=0&perf=fast
+// ?scene=turn|bridge|roundabout&immersive=0&perf=fast&theme=dark&lanes=1
 if (typeof window !== 'undefined') {
   try {
     const current = JSON.parse(
@@ -31,7 +31,7 @@ if (typeof window !== 'undefined') {
       'nortia.map.preferences',
       JSON.stringify({
         ...current,
-        mapStyle: 'mercedes',
+        mapStyle: params.get('theme') === 'dark' ? 'dark' : 'mercedes',
         is3D: true,
         immersive3D: params.get('immersive') !== '0',
       }),
@@ -65,6 +65,16 @@ const scenarios: Record<
       distanceMode: 'ahead',
       instruction: 'Gira a la derecha en Antonio Navarro',
       direction: 'right',
+      ...(params.get('lanes') === '1'
+        ? {
+            lanes: [
+              { directions: 8 },
+              { directions: 2 },
+              { directions: 2 | 64, valid: 64 },
+              { directions: 64, valid: 64, active: 64 },
+            ],
+          }
+        : {}),
     },
   },
   bridge: {

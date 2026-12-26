@@ -53,8 +53,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -75,6 +77,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +89,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nortia.app.AppScreen
 import com.nortia.app.R
+import com.nortia.app.data.ApiClient
 import com.nortia.app.data.AppConfig
 import com.nortia.app.NortiaViewModel
 import com.nortia.app.clearRoute
@@ -105,12 +109,17 @@ import com.nortia.app.data.LocationHelper
 import com.nortia.app.data.Maneuver2DCandidate
 import com.nortia.app.data.Maneuver2DEngine
 import com.nortia.app.data.Maneuver2DGeometry
+import com.nortia.app.data.ManeuverStage
 import com.nortia.app.data.MarkerAssets
 import com.nortia.app.data.MarkerSettings
 import com.nortia.app.data.MarkerSizing
 import com.nortia.app.data.NAVIGATION_BASE_ZOOM
+import com.nortia.app.data.NavigationManeuver
 import com.nortia.app.data.NavigationMotion
 import com.nortia.app.data.NavigationProgress
+import com.nortia.app.data.SpeedLimitSpan
+import com.nortia.app.data.SpeedLimits
+import com.nortia.app.data.VoiceStage
 import com.nortia.app.data.buildNavigationRoute
 import com.nortia.app.data.formatDistance
 import com.nortia.app.data.formatDuration
@@ -119,6 +128,7 @@ import com.nortia.app.data.isOffRoute
 import com.nortia.app.data.maneuverIconName
 import com.nortia.app.data.routeBearingAround
 import com.nortia.app.data.remainingStops
+import com.nortia.app.data.smoothSpeed
 import com.nortia.app.data.voicePrompt
 import com.nortia.app.data.voiceStage
 import com.nortia.app.data.NavigationRoute
@@ -135,6 +145,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+
+private const val STALE_SPEED_MS = 8_000L
+
+/** Una misma maniobra en otra ruta se vuelve a anunciar. */
+private fun maneuverKey(route: NavigationRoute, maneuver: NavigationManeuver): String =
+    "${System.identityHashCode(route)}:${maneuver.id}"
 
 internal fun maneuverArrow(type: Int?): String = when (maneuverIconName(type ?: 0)) {
     "right" -> "➜"
@@ -222,7 +238,9 @@ fun NavigationScreen(vm: NortiaViewModel) {
     var arrived by remember { mutableStateOf(false) }
     var locationAvailable by remember { mutableStateOf(true) }
     var showExitConfirm by remember { mutableStateOf(false) }
-    val announced = remember { HashSet<String>() }
+    // Último aviso de cada maniobra: no se repite ni se vuelve a uno anterior.
+    val announced = remember { HashMap<String, VoiceStage>() }
+    val voiceSpeed = remember { arrayOfNulls<Double>(1) }
     // Último avance sobre la ruta actual: evita saltar de tramo en cruces y vueltas.
     val lastMatch = remember { arrayOfNulls<Pair<NavigationRoute, Double>>(1) }
     var lastRecalcAt by remember { mutableStateOf(0L) }
@@ -233,6 +251,8 @@ fun NavigationScreen(vm: NortiaViewModel) {
     var maneuverMinimized by remember { mutableStateOf(false) }
     val motion = remember { NavigationMotion() }
     var vehiclePose by remember { mutableStateOf<VehiclePose?>(null) }
+    var speedMps by remember { mutableStateOf<Double?>(null) }
+    var fixCount by remember { mutableIntStateOf(0) }
     var shownDistance by remember { mutableStateOf<Double?>(null) }
     var cameraPausedUntilMs by remember { mutableLongStateOf(0L) }
     var mapSize by remember { mutableStateOf(IntSize.Zero) }
@@ -270,6 +290,22 @@ fun NavigationScreen(vm: NortiaViewModel) {
         }
     }
 
+    // Sin lecturas nuevas del GPS la velocidad deja de ser cierta.
+    LaunchedEffect(fixCount) {
+        delay(STALE_SPEED_MS)
+        speedMps = null
+    }
+
+    val motorized = currentPlan?.mode == "car" || currentPlan?.mode == "truck"
+    val speedLimits by produceState(emptyList<SpeedLimitSpan>(), navRoute, currentPlan) {
+        value = emptyList()
+        val target = navRoute
+        val source = currentPlan
+        if (motorized && target != null && source != null) {
+            value = SpeedLimits.spans(target, ApiClient.speedLimits(source))
+        }
+    }
+
     val latestTitle = rememberUpdatedState(
         progress?.let { p ->
             if (p.arrived) Strings.tr("Has llegado a tu destino")
@@ -303,6 +339,9 @@ fun NavigationScreen(vm: NortiaViewModel) {
             currentPoint = point
             heading = newHeading
             accuracy = acc
+            speedMps = if (location.hasSpeed()) location.speed.toDouble() else null
+            fixCount++
+            voiceSpeed[0] = smoothSpeed(voiceSpeed[0], speedMps)
             vm.onNavigationLocation(point, newHeading)
             val route = latestNavRoute.value
             if (route != null) {
@@ -335,7 +374,7 @@ fun NavigationScreen(vm: NortiaViewModel) {
 
                 if (fresh && !latestMuted.value && latestTtsReady.value) {
                     val next = prog.nextManeuver
-                    val stage = voiceStage(prog.distanceToNext)
+                    val stage = voiceStage(prog.distanceToNext, voiceSpeed[0])
                     if (prog.arrived) {
                         if (!arrivedAnnounced) {
                             arrivedAnnounced = true
@@ -343,10 +382,11 @@ fun NavigationScreen(vm: NortiaViewModel) {
                         }
                     } else if (next != null && stage != null &&
                         !isOffRoute(prog.distanceFromRoute, acc) &&
-                        announced.add("${System.identityHashCode(route)}:${next.id}:$stage")
+                        announced[maneuverKey(route, next)].let { it == null || stage > it }
                     ) {
+                        announced[maneuverKey(route, next)] = stage
                         val text = next.verbal.ifBlank { next.instruction }.ifBlank { Strings.tr("Continúa por la ruta.") }
-                        speak(latestTts.value, voicePrompt(prog.distanceToNext, text), latestVoice.value.volume, next.id)
+                        speak(latestTts.value, voicePrompt(prog.distanceToNext, text, stage), latestVoice.value.volume, next.id)
                     }
                 }
                 if (fresh && prog.arrived) arrived = true
@@ -429,9 +469,15 @@ fun NavigationScreen(vm: NortiaViewModel) {
     val prog = progress
     val next = prog?.nextManeuver
     val maneuverCandidate = Maneuver2DEngine.candidateFor(prog, junction)
-    val maneuverGeometry = remember(maneuverCandidate?.id, navRoute) {
-        if (maneuverCandidate != null && navRoute != null) {
-            Maneuver2DEngine.buildGeometry(maneuverCandidate, navRoute)
+    val leadMeters = junction.distanceM.toDouble()
+    val reachedStage = remember(maneuverCandidate?.id, navRoute) { arrayOfNulls<ManeuverStage>(1) }
+    val maneuverStage = maneuverCandidate?.let {
+        Maneuver2DEngine.stageFor(it.distanceMeters, leadMeters, reachedStage[0])
+    }
+    reachedStage[0] = maneuverStage
+    val maneuverGeometry = remember(maneuverCandidate?.id, navRoute, maneuverStage, leadMeters) {
+        if (maneuverCandidate != null && navRoute != null && maneuverStage != null) {
+            Maneuver2DEngine.buildGeometry(maneuverCandidate, navRoute, maneuverStage, leadMeters)
         } else {
             null
         }
@@ -494,6 +540,46 @@ fun NavigationScreen(vm: NortiaViewModel) {
         lastPanel[0] = ManeuverPanelContent(maneuverCandidate, maneuverGeometry, maneuverArrow(next?.type))
     }
     val panelContent = lastPanel[0]
+
+    // Misma regla que el mapa: el perfil de color activo manda sobre el estilo.
+    val maneuverNight = remember(mapStyle, colorProfiles, activeColorProfileId) {
+        (vm.profileById(activeColorProfileId)?.let(vm::baseAssetForProfile) ?: mapStyle) == "dark"
+    }
+    val snapshots = remember { ManeuverSnapshots(context, scope) }
+    val density = LocalDensity.current.density
+
+    // Prepara la siguiente captura: la primera etapa antes de abrir la vista y,
+    // con la vista abierta, el acercamiento que viene después.
+    val prefetchEnabled = junction.mode != "off" && junction.trigger != "manual" && prog != null && !prog.arrived
+    val upcoming = when {
+        !prefetchEnabled -> null
+        maneuverCandidate != null && maneuverStage != null ->
+            Maneuver2DEngine.nextStage(maneuverStage)?.let { maneuverCandidate to it }
+        else -> {
+            val lead = Maneuver2DEngine.prefetchLeadMeters(speedMps)
+            Maneuver2DEngine.candidateFor(prog, junction.copy(distanceM = (leadMeters + lead).roundToInt()))
+                ?.let { it to Maneuver2DEngine.stageFor(leadMeters, leadMeters) }
+        }
+    }
+    val frameKey = { candidate: Maneuver2DCandidate, fullscreen: Boolean ->
+        "$landscape:$fullscreen:${candidate.lanes.size > 1}"
+    }
+    val upcomingFullscreen = if (maneuverCandidate != null) fullscreenVisible else junction.mode == "fullscreen"
+    LaunchedEffect(
+        upcoming?.first?.id, upcoming?.second, navRoute, leadMeters, maneuverNight, landscape, upcomingFullscreen,
+    ) {
+        val (candidate, stage) = upcoming ?: return@LaunchedEffect
+        val route = navRoute ?: return@LaunchedEffect
+        // Deja pasar antes la captura que ya hace falta en pantalla.
+        delay(150L)
+        val geometry = Maneuver2DEngine.buildGeometry(candidate, route, stage, leadMeters) ?: return@LaunchedEffect
+        val frame = snapshots.frame(frameKey(candidate, upcomingFullscreen))
+            ?: estimatedManeuverFrame(
+                mapSize, density, landscape, upcomingFullscreen, lanes = candidate.lanes.size > 1,
+            )
+            ?: return@LaunchedEffect
+        snapshots.load(ManeuverSnapshotRequest(geometry, maneuverNight, frame))
+    }
 
     LaunchedEffect(controller, reduceMotion, landscape) {
         val target = controller ?: return@LaunchedEffect
@@ -672,22 +758,32 @@ fun NavigationScreen(vm: NortiaViewModel) {
                 }
             }
 
-            Box(
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                NavigationStatusCapsule(
-                    prog = prog,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .widthIn(max = if (landscape) 260.dp else 240.dp),
-                )
-                NavigationStopButton(
-                    onClick = finishNavigation,
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                )
+                if (motorized && prog != null && !arrived) {
+                    SpeedIndicator(
+                        speedMps = speedMps,
+                        limitKmh = if (isOffRoute(prog.distanceFromRoute, accuracy)) null
+                        else SpeedLimits.at(speedLimits, prog.distanceAlong),
+                    )
+                }
+                Box(Modifier.fillMaxWidth()) {
+                    NavigationStatusCapsule(
+                        prog = prog,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .widthIn(max = if (landscape) 260.dp else 240.dp),
+                    )
+                    NavigationStopButton(
+                        onClick = finishNavigation,
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    )
+                }
             }
         }
     }
@@ -750,6 +846,12 @@ fun NavigationScreen(vm: NortiaViewModel) {
                         distanceLimitM = junction.distanceM,
                         marker = marker,
                         markerLocalFile = markerLocalFile,
+                        snapshots = snapshots,
+                        night = maneuverNight,
+                        onFrameMeasured = {
+                            // A media animación el panel ya tiene su tamaño final.
+                            snapshots.rememberFrame(frameKey(panelContent.candidate, false), it)
+                        },
                         reduceMotion = reduceMotion,
                         topInset = landscape,
                         bottomInset = true,
@@ -778,6 +880,11 @@ fun NavigationScreen(vm: NortiaViewModel) {
                         distanceLimitM = junction.distanceM,
                         marker = marker,
                         markerLocalFile = markerLocalFile,
+                        snapshots = snapshots,
+                        night = maneuverNight,
+                        onFrameMeasured = {
+                            snapshots.rememberFrame(frameKey(panelContent.candidate, true), it)
+                        },
                         reduceMotion = reduceMotion,
                         topInset = true,
                         bottomInset = true,
@@ -795,6 +902,28 @@ fun NavigationScreen(vm: NortiaViewModel) {
     }
 }
 
+/**
+ * Tamaño aproximado de la escena antes de abrirla por primera vez. Si no acierta,
+ * la captura al menos deja descargadas las teselas.
+ */
+private fun estimatedManeuverFrame(
+    map: IntSize,
+    density: Float,
+    landscape: Boolean,
+    fullscreen: Boolean,
+    lanes: Boolean,
+): IntSize? {
+    if (map.width <= 0 || map.height <= 0) return null
+    val width = if (landscape && !fullscreen) map.width * PANEL_FRACTION else map.width.toFloat()
+    val height = if (landscape || fullscreen) map.height.toFloat() else map.height * PANEL_FRACTION
+    val header = 62f + 8f + (if (lanes) LANE_STRIP_DP else 0f) + (if (landscape || fullscreen) 24f else 0f)
+    return IntSize(
+        (width - 16f * density).roundToInt().coerceAtLeast(1),
+        (height - header * density).roundToInt().coerceAtLeast(1),
+    )
+}
+
+private const val LANE_STRIP_DP = 44f
 private const val PANEL_FRACTION = 0.40f
 private const val PANEL_ANIMATION_MS = 320
 /** Margen superior de la cámara: deja el vehículo al 68 % de la altura visible. */
@@ -873,6 +1002,9 @@ private fun Maneuver2DPanel(
     distanceLimitM: Int,
     marker: com.nortia.app.data.MarkerSettings,
     markerLocalFile: String?,
+    snapshots: ManeuverSnapshots,
+    night: Boolean,
+    onFrameMeasured: (IntSize) -> Unit,
     reduceMotion: Boolean,
     topInset: Boolean,
     bottomInset: Boolean,
@@ -979,12 +1111,26 @@ private fun Maneuver2DPanel(
                 Maneuver2DView(
                     candidate = candidate,
                     geometry = geometry,
+                    snapshots = snapshots,
+                    night = night,
+                    onFrameMeasured = onFrameMeasured,
                     vehicleDistance = vehicleDistance,
                     progressFraction = Maneuver2DEngine.progressFraction(candidate.distanceMeters, distanceLimitM),
                     marker = marker,
                     markerLocalFile = markerLocalFile,
                     modifier = Modifier.fillMaxSize(),
                     reduceMotion = reduceMotion,
+                )
+            }
+            // Con un solo carril no hay nada que elegir.
+            if (candidate.lanes.size > 1) {
+                LaneStrip(
+                    lanes = candidate.lanes,
+                    maneuverType = candidate.type,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(LANE_STRIP_DP.dp)
+                        .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
                 )
             }
         }

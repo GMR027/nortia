@@ -2,6 +2,10 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Download } from 'lucide-react'
+import {
+  errorReportsEnabled,
+  setErrorReportsEnabled,
+} from '../../lib/errorReporter'
 import { useUserPreferences } from './UserPreferencesContext'
 import type { ProfileVisibility } from './preferences'
 import {
@@ -33,6 +37,7 @@ export function PrivacySettingsPage() {
   const { t } = useTranslation('settings')
   const { preferences, loading, updatePreferences } = useUserPreferences()
   const [busy, setBusy] = useState(false)
+  const [errorReports, setErrorReports] = useState(errorReportsEnabled)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -137,6 +142,21 @@ export function PrivacySettingsPage() {
             <p className="mt-3 text-sm leading-snug text-map-muted">
               {t('privacyVisibilityNote')}
             </p>
+          </SettingsSection>
+
+          <SettingsSection
+            title={t('privacyErrorsTitle')}
+            description={t('privacyErrorsBody')}
+          >
+            <SettingsToggle
+              label={t('privacyErrorsToggle')}
+              description={t('privacyErrorsToggleBody')}
+              checked={errorReports}
+              onChange={(checked) => {
+                setErrorReportsEnabled(checked)
+                setErrorReports(checked)
+              }}
+            />
           </SettingsSection>
 
           <SettingsSection
